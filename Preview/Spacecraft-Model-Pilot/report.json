@@ -1,0 +1,378 @@
+{
+  "nasaJWST": {
+    "file": "originals/nasa-goddard-jwst-a.glb",
+    "bytes": 4710016,
+    "sha256": "ea4a53f71f1e7477d8b90e30d1299b2cb33faea18acdcaf831dc9d3ebf1b7750",
+    "generator": "Khronos glTF Blender I/O v4.2.57",
+    "nodes": 1882,
+    "meshes": 1600,
+    "meshInstances": 1600,
+    "primitives": 1657,
+    "materials": 46,
+    "vertices": 508474,
+    "triangles": 493785,
+    "textures": [],
+    "textureCount": 0,
+    "gpuGeometryBytes": 19117014,
+    "gpuTextureBytes": 0,
+    "sceneBounds": {
+      "min": [
+        -18.64100749749146,
+        -0.7869346030458377,
+        -7.386680845544729
+      ],
+      "max": [
+        9.721705436706543,
+        11.245917616742204,
+        7.38668013879508
+      ],
+      "size": [
+        28.362712934198004,
+        12.032852219788042,
+        14.773360984339808
+      ]
+    },
+    "extensionsRequired": [
+      "KHR_draco_mesh_compression"
+    ],
+    "externalBuffers": 0,
+    "failures": []
+  },
+  "nasaJWSTB": {
+    "file": "originals/nasa-jwst-b.glb",
+    "bytes": 1004248,
+    "sha256": "4958e61e5a564f2efcc32cd516b9d36ea0b9bc644f64dbcfe182ce8a422ae526",
+    "generator": "Khronos glTF Blender I/O v4.2.57",
+    "nodes": 2,
+    "meshes": 1,
+    "meshInstances": 1,
+    "primitives": 36,
+    "materials": 36,
+    "vertices": 297717,
+    "triangles": 99239,
+    "textures": [],
+    "textureCount": 0,
+    "gpuGeometryBytes": 10447374,
+    "gpuTextureBytes": 0,
+    "sceneBounds": {
+      "min": [
+        -6.435308933258057,
+        -3.1614186763763428,
+        -10.597030639648438
+      ],
+      "max": [
+        6.435308933258057,
+        8.09609317779541,
+        10.399120330810547
+      ],
+      "size": [
+        12.870617866516113,
+        11.257511854171753,
+        20.996150970458984
+      ]
+    },
+    "extensionsRequired": [
+      "KHR_draco_mesh_compression"
+    ],
+    "externalBuffers": 0,
+    "failures": []
+  },
+  "nasaISS": {
+    "file": "originals/nasa-vtad-iss-stationary.glb",
+    "bytes": 44495916,
+    "sha256": "26dba905b4b7555edbcb0c5f5a61b5c18659f5166076ab27dbb0e64025759fca",
+    "generator": "Khronos Blender glTF 2.0 I/O",
+    "nodes": 132,
+    "meshes": 131,
+    "meshInstances": 131,
+    "primitives": 343,
+    "materials": 28,
+    "vertices": 325374,
+    "triangles": 247547,
+    "textures": [
+      {
+        "index": 0,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1863800
+      },
+      {
+        "index": 1,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 984717
+      },
+      {
+        "index": 2,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 2150700
+      },
+      {
+        "index": 3,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1894823
+      },
+      {
+        "index": 4,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1894823
+      },
+      {
+        "index": 5,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 927413
+      },
+      {
+        "index": 6,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 924183
+      },
+      {
+        "index": 7,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 629989
+      },
+      {
+        "index": 8,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 981338
+      },
+      {
+        "index": 9,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 669488
+      },
+      {
+        "index": 10,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 2150700
+      },
+      {
+        "index": 11,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 2150700
+      },
+      {
+        "index": 12,
+        "format": "image/png",
+        "width": 512,
+        "height": 512,
+        "fileBytes": 464767
+      },
+      {
+        "index": 13,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 929148
+      },
+      {
+        "index": 14,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1632330
+      },
+      {
+        "index": 15,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1894823
+      },
+      {
+        "index": 16,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 934334
+      },
+      {
+        "index": 17,
+        "format": "image/png",
+        "width": 512,
+        "height": 512,
+        "fileBytes": 234984
+      },
+      {
+        "index": 18,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 574517
+      },
+      {
+        "index": 19,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1863800
+      },
+      {
+        "index": 20,
+        "format": "image/png",
+        "width": 512,
+        "height": 512,
+        "fileBytes": 430210
+      },
+      {
+        "index": 21,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1908129
+      },
+      {
+        "index": 22,
+        "format": "image/png",
+        "width": 512,
+        "height": 512,
+        "fileBytes": 108102
+      },
+      {
+        "index": 23,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 1873092
+      },
+      {
+        "index": 24,
+        "format": "image/png",
+        "width": 512,
+        "height": 512,
+        "fileBytes": 108102
+      },
+      {
+        "index": 25,
+        "format": "image/png",
+        "width": 1024,
+        "height": 1024,
+        "fileBytes": 2150700
+      }
+    ],
+    "textureCount": 26,
+    "gpuGeometryBytes": 11897250,
+    "gpuTextureBytes": 124431019,
+    "sceneBounds": {
+      "min": [
+        -55.99421215057373,
+        -29.05088061786561,
+        -33.167805194854736
+      ],
+      "max": [
+        55.99421691894531,
+        39.80159214953615,
+        25.56828585417817
+      ],
+      "size": [
+        111.98842906951904,
+        68.85247276740176,
+        58.73609104903291
+      ]
+    },
+    "extensionsRequired": [],
+    "externalBuffers": 0,
+    "failures": []
+  },
+  "currentJWST": {
+    "file": "../../public/models/jwst.glb",
+    "bytes": 4710016,
+    "sha256": "ea4a53f71f1e7477d8b90e30d1299b2cb33faea18acdcaf831dc9d3ebf1b7750",
+    "generator": "Khronos glTF Blender I/O v4.2.57",
+    "nodes": 1882,
+    "meshes": 1600,
+    "meshInstances": 1600,
+    "primitives": 1657,
+    "materials": 46,
+    "vertices": 508474,
+    "triangles": 493785,
+    "textures": [],
+    "textureCount": 0,
+    "gpuGeometryBytes": 19117014,
+    "gpuTextureBytes": 0,
+    "sceneBounds": {
+      "min": [
+        -18.64100749749146,
+        -0.7869346030458377,
+        -7.386680845544729
+      ],
+      "max": [
+        9.721705436706543,
+        11.245917616742204,
+        7.38668013879508
+      ],
+      "size": [
+        28.362712934198004,
+        12.032852219788042,
+        14.773360984339808
+      ]
+    },
+    "extensionsRequired": [
+      "KHR_draco_mesh_compression"
+    ],
+    "externalBuffers": 0,
+    "failures": []
+  },
+  "currentISS": {
+    "file": "../../public/models/iss.glb",
+    "bytes": 39708,
+    "sha256": "70d0619a69312a45cbf740ba9a491fad854e10226dc5936c213fb1f93f063678",
+    "generator": "Khronos glTF Blender I/O v4.2.57",
+    "nodes": 1,
+    "meshes": 1,
+    "meshInstances": 1,
+    "primitives": 6,
+    "materials": 6,
+    "vertices": 7565,
+    "triangles": 6642,
+    "textures": [],
+    "textureCount": 0,
+    "gpuGeometryBytes": 281932,
+    "gpuTextureBytes": 0,
+    "sceneBounds": {
+      "min": [
+        -12.80600393261102,
+        -6.492197643187464,
+        -11.565965149884152
+      ],
+      "max": [
+        12.808235070611772,
+        9.470254909563579,
+        3.807675841378456
+      ],
+      "size": [
+        25.614239003222792,
+        15.962452552751042,
+        15.373640991262608
+      ]
+    },
+    "extensionsRequired": [
+      "KHR_draco_mesh_compression"
+    ],
+    "externalBuffers": 0,
+    "failures": []
+  }
+}
