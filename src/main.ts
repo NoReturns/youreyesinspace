@@ -31,6 +31,7 @@ import { ReachScaleComparison, scalePreviewEnabled } from './reach/ReachScaleCom
 import { ReachOdometerOverlay, readOdometerContract } from './reach/ReachOdometer';
 import { reachInfoOpacity, reachInfoPlacement, reachInfoTarget, type ReachInfoSide } from './reach/ReachInfoCard';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget } from './reach/ReachPanorama';
+import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
 import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, saveReachJourney, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
 import { ReachTiming } from './reach/ReachTiming';
 import { ReachArrivalTrace } from './reach/ReachArrivalTrace';
@@ -157,11 +158,13 @@ class App implements UIHost {
   private alphaMarkers: HTMLDivElement[] = [];
   private alphaDiagnostics: HTMLPreElement | null = null;
   private readonly panorama = REACH_MODE ? readReachPanorama() : null;
+  private readonly projectionMode = REACH_MODE ? readReachDeveloperProjection(this.panorama) : 'rectilinear';
   private readonly panoramaSync = this.panorama ? new ReachPanoramaSync(this.panorama) : null;
   private lastPanoramaSequence = -1;
   private compositionShiftX = 0;
   private compositionInitialized = false;
   private readonly reachStore: ReachJourneyStore | null = REACH_MODE && !REACH_FLICKER
+    && this.projectionMode === 'rectilinear'
     && (!REACH_PREVIEW_ROUTE || REACH_ROUND_TRIP_PREVIEW) && !REACH_SURFACE_PREVIEW && !REACH_INSPECT_ID
     && this.panorama?.isPrimaryDisplay !== false
     ? new LocalStorageReachJourneyStore(REACH_ROUND_TRIP_PREVIEW
@@ -223,9 +226,10 @@ class App implements UIHost {
       sceneCanvas.addEventListener('webglcontextlost', () => this.arrivalTrace!.event('webgl-context-lost'));
       sceneCanvas.addEventListener('webglcontextrestored', () => this.arrivalTrace!.event('webgl-context-restored'));
     }
-    this.engine = new Engine(sceneCanvas);
+    this.engine = new Engine(sceneCanvas,
+      this.projectionMode === 'cylindrical' ? this.panorama! : undefined);
     initializeSpacecraftModelLoader(this.engine.renderer, REACH_MODE);
-    if (this.panorama) this.engine.setPanorama(this.panorama);
+    if (this.panorama && this.projectionMode === 'rectilinear') this.engine.setPanorama(this.panorama);
     const scene = this.engine.scene;
     const gl = this.engine.renderer.getContext();
     const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | number[];
@@ -279,13 +283,15 @@ class App implements UIHost {
       this.universe.update(this.time.jd, this.time.t);
     }
 
-    this.galaxySprites = new GalaxySprites(this.universe.galaxies, scene, this.maxPointPx);
+    this.galaxySprites = new GalaxySprites(this.universe.galaxies, scene, this.maxPointPx,
+      0, this.projectionMode === 'cylindrical');
     this.landmarkSprites = new LandmarkSprites(this.universe.landmarks, scene);
     this.nebulaClouds = new NebulaClouds(this.universe.landmarks, scene, this.maxPointPx);
     this.nebulaClouds.onReady = () => this.landmarkSprites.setCloudHandover(true);
     this.farUniverse = new FarUniverse();
     this.farSprites = this.farUniverse.tiers.map((t) => {
-      const s = new GalaxySprites(t, scene, this.maxPointPx, t.spec.boostMag);
+      const s = new GalaxySprites(t, scene, this.maxPointPx, t.spec.boostMag,
+        this.projectionMode === 'cylindrical');
       s.setFade(0);
       return s;
     });
@@ -438,6 +444,7 @@ class App implements UIHost {
         projection: this.engine.camera.projectionMatrix.elements,
         canvas: [this.engine.renderer.domElement.width, this.engine.renderer.domElement.height],
         contract: this.panorama,
+        developerProjection: this.engine.cylindricalStatus,
       }),
       configurable: false,
     });
@@ -451,6 +458,15 @@ class App implements UIHost {
     this.lastReachSave = performance.now();
   }
 
+  /** The only display projection used for developer cylindrical screen coordinates. */
+  private projectScenePoint(relative: Vector3): Vector3 {
+    if (this.engine.projectionMode === 'rectilinear') return relative.project(this.engine.camera);
+    const point = this.engine.projectDirection(relative, this.camera.quaternion);
+    if (!point) throw new Error('Cylindrical screen projection is unavailable');
+    return relative.set(2 * point.x / this.engine.width - 1,
+      1 - 2 * point.y / this.engine.height, point.visible ? 0 : 2);
+  }
+
   /** Development-only binary shot diagnostics, in the active system's km frame. */
   private alphaPreviewStatus(): object {
     const cinematic = this.reach?.alphaCinematic;
@@ -458,7 +474,7 @@ class App implements UIHost {
     if (binary !== this.universe.current) binary.update(this.time.jd, this.time.t);
     const project = (relative: Vector3) => {
       const distanceKm = relative.length();
-      const ndc = relative.clone().normalize().multiplyScalar(1e11).project(this.engine.camera);
+      const ndc = this.projectScenePoint(relative.clone().normalize().multiplyScalar(1e11));
       return { distanceKm, x: (ndc.x + 1) * this.engine.width / 2,
         y: (1 - ndc.y) * this.engine.height / 2,
         visible: ndc.z >= -1 && ndc.z <= 1 && Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 };
@@ -516,7 +532,7 @@ class App implements UIHost {
         continue;
       }
       const direction = body.position.clone().sub(this.camera.position).normalize();
-      const projected = direction.multiplyScalar(1e11).project(this.engine.camera);
+      const projected = this.projectScenePoint(direction.multiplyScalar(1e11));
       marker.hidden = projected.z < -1 || projected.z > 1
         || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1;
       if (!marker.hidden) {
@@ -1231,6 +1247,8 @@ class App implements UIHost {
 
   /* ---------------- Input ---------------- */
   private onClick(x: number, y: number, dbl: boolean): void {
+    // Perspective-only star/galaxy pickers are intentionally unavailable in the developer display.
+    if (this.engine.projectionMode === 'cylindrical') return;
     // fingers are less precise than a mouse pointer
     const tol = this.input.coarse ? 2 : 1;
     const b = this.overlay.pick(x, y, 22 * tol);
@@ -1568,6 +1586,7 @@ class App implements UIHost {
     const bodiesStarted = this.arrivalTrace ? performance.now() : 0;
     this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height, fovRad, star.position, star.radius, this.sunColor, this.time.t / 3600, {
       atmospheres: s.atmospheres, clouds: ov.clouds ?? s.clouds, rings: s.rings, shadows: s.shadows, imagery: s.imagery,
+      tileCameras: eng.tileCameras,
       fill: this.fillOut.size ? this.fillOut : null,
       ghost: g ? { id: g.body.id, alpha: g.alpha * g.alpha * (3 - 2 * g.alpha) } : null,
     });
@@ -1745,10 +1764,12 @@ class App implements UIHost {
         pin.alpha = this.pinAlpha;
       }
     }
-    this.overlay.draw(this.bodies.views, eng.camera, this.selected, namedStars, starSel, this.uiVisible, s.galaxies ? this.galaxySprites.named : [], this.blackHoleMarkers(camPos), this.landmarkSprites.named, pin.visible ? pin : null);
+    this.overlay.draw(this.bodies.views, eng.camera, this.selected, namedStars, starSel, this.uiVisible, s.galaxies ? this.galaxySprites.named : [], this.blackHoleMarkers(camPos), this.landmarkSprites.named, pin.visible ? pin : null,
+      eng.projectionMode === 'cylindrical' ? (relative) => this.projectScenePoint(relative) : undefined);
     if (this.reachScale && this.reach?.terminalObservation
       && visualDestinationId === REACH_PREVIEW_ROUTE?.stops[1]?.id && starView)
-      this.reachScale.draw(starView, eng.camera, eng.width, eng.height, this.overlay.dpr);
+      this.reachScale.draw(starView, eng.camera, eng.width, eng.height, this.overlay.dpr,
+        eng.projectionMode === 'cylindrical' ? (relative) => this.projectScenePoint(relative) : undefined);
     const selDist = this.selected ? this.bodies.byId.get(this.selected.id)?.distance ?? 0 : 0;
     if (!REACH_MODE) this.ui.update(now, dt, selDist);
     else if (this.reach) {
@@ -1766,7 +1787,7 @@ class App implements UIHost {
         const landmark = landmarkIndex >= 0 ? this.universe.landmarks[landmarkIndex] : null;
         const relative = landmark ? this.universe.landmarkRelative(landmarkIndex, camPos)
           : new Vector3().subVectors(body!.position, camPos);
-        const projected = relative.project(eng.camera);
+        const projected = this.projectScenePoint(relative);
         const radius = landmark ? this.landmarkSprites.angularRadius(landmarkIndex) * pxPerRad
           : this.bodies.byId.get(body!.id)?.apparentRadiusPx
             ?? Math.atan2(body!.radius, body!.position.distanceTo(camPos)) * pxPerRad;

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Reach cylindrical panorama - isolated phase 2B boundaries</title>
+  <style>
+    :root { color-scheme: dark; font: 14px system-ui, sans-serif; background: #111723; color: #eaf0fa; }
+    body { margin: 0; padding: 16px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { margin: 6px 0 12px; color: #bbc8db; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 12px 0; }
+    label { display: inline-flex; align-items: center; gap: 6px; }
+    input[type=range] { width: 125px; }
+    select, button, input { font: inherit; }
+    button, select { background: #26354d; border: 1px solid #536885; border-radius: 4px; color: inherit; padding: 5px 8px; }
+    button { cursor: pointer; }
+    #stage { position: relative; width: 100%; aspect-ratio: 8320 / 2160; overflow: hidden; background: black; border: 1px solid #536885; box-sizing: border-box; }
+    #stage canvas { position: absolute; display: block; height: auto; }
+    #overlay { pointer-events: none; }
+    pre { white-space: pre-wrap; background: #1b2738; padding: 10px; overflow: auto; max-height: 42vh; }
+    .note { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Reach panorama sector-boundary comparison - phase 2B</h1>
+  <p>Production Reach planet, atmosphere, ring, star-point, and nebula shader materials in an isolated fixture. No journey state or native host is loaded.</p>
+  <div class="controls">
+    <label>Projection <select id="mode"><option value="rect">Rectilinear control</option><option value="cyl">Cylindrical sectors</option></select></label>
+    <label>View <select id="view"><option value="all">Combined</option><option value="left">Left 4K</option><option value="primary">Primary 1440p</option><option value="right">Right 1080p</option><option value="single">Single 2560x1440</option></select></label>
+    <label>Output scale <select id="scale"><option value="0.25">25% preview</option><option value="0.5">50% preview</option><option value="1">100% physical pixels</option></select></label>
+    <label>Cylinder focal scale <input id="focal" type="range" min="1800" max="5000" step="1" value="2316"><output id="focalValue">2316 px</output></label>
+    <label>Yaw <input id="yaw" type="range" min="-30" max="30" step="1" value="0"><output id="yawValue">0 deg</output></label>
+    <label>Roll <input id="roll" type="range" min="-90" max="90" step="1" value="0"><output id="rollValue">0 deg</output></label>
+    <label><input id="diagnostics" type="checkbox" checked> Diagnostics</label>
+    <label><input id="post" type="checkbox"> Reach bloom/output passes</label>
+    <label><input id="sectorMsaa" type="checkbox"> 4x sector MSAA</label>
+    <label>Sector raster scale <select id="sourceScale"><option value="auto">Auto: 1.25x preview, 1.0x native</option><option value="1">1.0x baseline</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option></select></label>
+    <label><input id="animate" type="checkbox"> Animate seam crossing</label>
+    <label><input id="cameraMotion" type="checkbox"> Slow camera yaw</label>
+    <button id="measure">Geometry seam control</button>
+    <button id="measureMaterials">Measure material overlap</button>
+    <button id="measureReference">Compare 90-degree reference</button>
+    <button id="measureInternalGeometry">Measure sector geometry</button>
+    <button id="measureMotion">Measure yaw sequence</button>
+    <label>Layer <select id="layer"><option value="all">All, including seam bar</option><option value="materials">All Reach materials</option><option value="surface">Opaque surfaces</option><option value="atmosphere">Atmospheres only</option><option value="rings">Saturn rings only</option><option value="stars">Star points only</option><option value="nebula">Nebula points only</option><option value="galaxy">Galaxy sprite only</option></select></label>
+    <button id="measureComposition">Measure body framing</button>
+    <button id="capture">Save PNG</button>
+  </div>
+  <div id="stage"><canvas id="scene"></canvas><canvas id="overlay"></canvas></div>
+  <p class="note">The 1216-pixel composition shift and 50-degree vertical rectilinear FOV are fixed. Cylinder focal scale is explicit; no object rescaling is applied. Production materials use fixed synthetic world positions. Native mode may exceed available GPU resources.</p>
+  <pre id="status">Initializing WebGL...</pre>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>

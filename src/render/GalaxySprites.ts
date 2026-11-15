@@ -23,7 +23,8 @@ export class GalaxySprites {
   private readonly camPc = new Vector3();
 
   /** @param boostMag magnitude offset of the boosted-visibility scale (0 for individual galaxies) */
-  constructor(readonly galaxies: GalaxySource, scene: Scene, maxPointPx: number, boostMag = 0) {
+  constructor(readonly galaxies: GalaxySource, scene: Scene, maxPointPx: number,
+    boostMag = 0, cylindrical = false) {
     const n = galaxies.count;
     const idx = new Float32Array(n);
     const type = new Float32Array(n);
@@ -52,7 +53,7 @@ export class GalaxySprites {
     geo.setAttribute('seed', new BufferAttribute(seed, 1));
     geo.setAttribute('gindex', new BufferAttribute(idx, 1));
     this.mat = new ShaderMaterial({
-      vertexShader: Shaders.galaxyVert,
+      vertexShader: cylindrical ? Shaders.galaxyCylindricalVert : Shaders.galaxyVert,
       fragmentShader: Shaders.galaxyFrag,
       uniforms: {
         uCamPc: { value: new Vector3() },

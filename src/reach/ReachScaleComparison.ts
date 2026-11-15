@@ -43,10 +43,13 @@ export class ReachScaleComparison {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  draw(view: BodyView, camera: PerspectiveCamera, width: number, height: number, dpr: number): void {
+  draw(view: BodyView, camera: PerspectiveCamera, width: number, height: number, dpr: number,
+    projectPoint?: (relative: Vector3) => Vector3): void {
     const reference = selectOrbitReference(view.body.radius);
     if (!reference || view.distance <= view.body.radius || view.apparentRadiusPx <= 0) return;
-    _centre.copy(view.relPos).project(camera);
+    _centre.copy(view.relPos);
+    if (projectPoint) projectPoint(_centre);
+    else _centre.project(camera);
     if (_centre.z < -1 || _centre.z > 1) return;
     const x = (_centre.x * 0.5 + 0.5) * width;
     const y = (-_centre.y * 0.5 + 0.5) * height;

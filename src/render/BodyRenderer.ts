@@ -24,6 +24,8 @@ export interface RenderSettings {
   shadows: boolean;
   /** real imagery tiles (NASA GIBS / Solar System Treks) on bodies listed in IMAGERY */
   imagery: boolean;
+  /** Experimental panorama: cull imagery tiles against every selected source sector. */
+  tileCameras?: readonly Camera[];
   /** tour work light: lift the night side of these bodies (0 = off, 1 = lit as at noon) */
   fill?: ReadonlyMap<string, number> | null;
   /** tour comparison body fading in / out (brightness 0..1) */
@@ -581,7 +583,7 @@ export class BodyView {
     // Imagery tiles take over from the procedural globe as soon as the base level is loaded
     if (this.tiles && this.surface) {
       if (settings.imagery && this.meshVisible) {
-        this.tiles.update(camPos, camera, pxPerRad);
+        this.tiles.update(camPos, camera, pxPerRad, settings.tileCameras);
         this.imageryActive = this.tiles.active;
       } else {
         this.tiles.hide();

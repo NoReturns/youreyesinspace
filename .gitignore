@@ -8,3 +8,10 @@ dist
 /validation/star-stability/**/*.png
 
 /validation/star-stability/**/*.png
+# Generated cylindrical fixture output and downloaded spacecraft pilot assets.
+/development/cylindrical-stage-a1/build/
+/Preview/Spacecraft-Model-Pilot/live-dist/
+/Preview/Spacecraft-Model-Pilot/originals/
+/Preview/Spacecraft-Model-Pilot/working/
+/Preview/Spacecraft-Model-Pilot/variants/
+/Preview/Spacecraft-Model-Pilot/toolchain/ktx/

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Reach Phase 2F independent display comparison</title>
+  <style>
+    :root { color-scheme:dark; background:#111723; color:#eaf0fa; font:14px system-ui,sans-serif; }
+    body { margin:0; padding:16px; }
+    h1 { margin:0 0 8px; font-size:20px; }
+    p { color:#bbc8db; }
+    .controls { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+    label { display:inline-flex; gap:5px; align-items:center; }
+    input[type=range] { width:110px; }
+    button,select { background:#26354d; border:1px solid #536885; color:inherit; border-radius:4px; padding:5px 8px; }
+    button { cursor:pointer; }
+    .frames { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+    .frames iframe { width:100%; height:220px; border:1px solid #536885; background:black; }
+    .images { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    canvas { width:100%; height:auto; background:black; border:1px solid #536885; box-sizing:border-box; }
+    pre { white-space:pre-wrap; max-height:35vh; overflow:auto; background:#1b2738; padding:10px; }
+  </style>
+</head>
+<body>
+  <h1>Reach per-display rendering - Phase 2F</h1>
+  <p>Baseline and three independent WebGL contexts share one deterministic virtual panorama pose. The comparison assembles physical display pixels at their virtual desktop coordinates.</p>
+  <div class="controls">
+    <label>Scale <select id="scale"><option value="0.25">25% preview</option><option value="1">100% physical pixels</option></select></label>
+    <label>Yaw <input id="yaw" type="range" min="-30" max="30" value="0"><output id="yawValue">0</output></label>
+    <label>Roll <input id="roll" type="range" min="-30" max="30" value="0"><output id="rollValue">0</output></label>
+    <label>Hole angle <input id="bhAngle" type="range" min="-130" max="70" value="17"><output id="bhAngleValue">17</output></label>
+    <label>Hole elevation <input id="bhElevation" type="range" min="-25" max="25" value="0"><output id="bhElevationValue">0</output></label>
+    <label>Hole distance <select id="bhDistance"><option value="180">180 radii</option><option value="240" selected>240 radii</option><option value="400">400 radii</option></select></label>
+    <label>Cube face <select id="bhCubeSize"><option value="256">256 px</option><option value="512" selected>512 px</option><option value="1024">1024 px</option></select></label>
+    <label>Lensing <select id="bhMode"><option value="panorama" selected>Panorama-aware</option><option value="off">No black hole</option></select></label>
+    <button id="compare">Capture baseline and independent slices</button>
+    <button id="motion">Compare synchronized yaw sequence</button>
+    <button id="performance">Run repeated 300-frame study</button>
+    <button id="faces">Measure requested cube faces</button>
+    <button id="baselineData">Expose baseline PNG data</button>
+    <button id="assembledData">Expose assembled PNG data</button>
+  </div>
+  <div id="frames" class="frames"></div>
+  <div class="images"><div><h2>Full panorama reference</h2><canvas id="baseline"></canvas></div>
+    <div><h2>Independent displays assembled</h2><canvas id="assembled"></canvas></div></div>
+  <pre id="status">Ready.</pre>
+  <script type="module" src="./dashboard.js"></script>
+</body>
+</html>

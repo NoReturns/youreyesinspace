@@ -205,7 +205,6 @@ const _q = new Quaternion();
 const _camLocal = new Vector3();
 const _p = new Vector3();
 const _m4 = new Matrix4();
-const _frustum = new Frustum();
 const _sphere = new Sphere();
 
 /**
@@ -276,7 +275,8 @@ export class TileGlobe {
    * Per-frame LOD selection. `camPos` is the absolute camera position; the body's own
    * `position`/`rotation` are used to move into the body frame in double precision.
    */
-  update(camPos: Vector3, camera: Camera, pxPerRad: number): void {
+  update(camPos: Vector3, camera: Camera, pxPerRad: number,
+    sectorCameras?: readonly Camera[]): void {
     this.frame++;
     const now = performance.now();
     const b = this.body;
@@ -287,8 +287,10 @@ export class TileGlobe {
     const camLon = Math.atan2(-_camLocal.z, _camLocal.x) / DEG;
     const horizon = Math.acos(Math.min(1, this.Re / Math.max(camDist, this.Re))) / DEG;
 
-    _m4.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix);
-    _frustum.setFromProjectionMatrix(_m4);
+    const frustums = (sectorCameras ?? [camera]).map(source => {
+      _m4.copy(source.matrixWorld).invert().premultiply(source.projectionMatrix);
+      return new Frustum().setFromProjectionMatrix(_m4);
+    });
 
     this.active = this.roots.every((r) => r.day.status === 'ready');
 
@@ -309,7 +311,7 @@ export class TileGlobe {
       _p.copy(n.center).applyQuaternion(b.rotation).add(b.position).sub(camPos);
       _sphere.center.copy(_p);
       _sphere.radius = n.boundRadius;
-      if (!_frustum.intersectsSphere(_sphere)) return;
+      if (!frustums.some(frustum => frustum.intersectsSphere(_sphere))) return;
 
       // --- LOD: screen size of one texel at the nearest point of the patch
       this.surfacePoint(lat, lon, _p);
