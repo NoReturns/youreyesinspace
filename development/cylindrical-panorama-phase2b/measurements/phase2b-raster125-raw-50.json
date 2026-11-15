@@ -1,0 +1,337 @@
+{
+  "scale": 0.5,
+  "post": false,
+  "sectorSamples": 0,
+  "sectorRasterScale": 1.25,
+  "results": {
+    "materials": [
+      {
+        "layer": "materials",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 3163,
+        "meanRgbDelta8bit": 1.06,
+        "p95RgbDelta8bit": 1.67,
+        "p99RgbDelta8bit": 10.33,
+        "worstRgbDelta8bit": 83.33,
+        "over20Fraction": 0.0066
+      },
+      {
+        "layer": "materials",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 3863,
+        "meanRgbDelta8bit": 4.91,
+        "p95RgbDelta8bit": 16.33,
+        "p99RgbDelta8bit": 38.33,
+        "worstRgbDelta8bit": 75.67,
+        "over20Fraction": 0.0324
+      },
+      {
+        "layer": "materials",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 2,
+        "meanRgbDelta8bit": 1,
+        "p95RgbDelta8bit": 1,
+        "p99RgbDelta8bit": 1,
+        "worstRgbDelta8bit": 1,
+        "over20Fraction": 0
+      }
+    ],
+    "surface": [
+      {
+        "layer": "surface",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 3030,
+        "meanRgbDelta8bit": 1.66,
+        "p95RgbDelta8bit": 3.33,
+        "p99RgbDelta8bit": 11.67,
+        "worstRgbDelta8bit": 98.67,
+        "over20Fraction": 0.0086
+      },
+      {
+        "layer": "surface",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 3449,
+        "meanRgbDelta8bit": 4.59,
+        "p95RgbDelta8bit": 14,
+        "p99RgbDelta8bit": 27,
+        "worstRgbDelta8bit": 73.67,
+        "over20Fraction": 0.02
+      },
+      {
+        "layer": "surface",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      }
+    ],
+    "atmosphere": [
+      {
+        "layer": "atmosphere",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 3153,
+        "meanRgbDelta8bit": 0.28,
+        "p95RgbDelta8bit": 0.67,
+        "p99RgbDelta8bit": 3.67,
+        "worstRgbDelta8bit": 36.33,
+        "over20Fraction": 0.0038
+      },
+      {
+        "layer": "atmosphere",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 1057,
+        "meanRgbDelta8bit": 1.57,
+        "p95RgbDelta8bit": 6.67,
+        "p99RgbDelta8bit": 26.67,
+        "worstRgbDelta8bit": 31.33,
+        "over20Fraction": 0.017
+      },
+      {
+        "layer": "atmosphere",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      }
+    ],
+    "rings": [
+      {
+        "layer": "rings",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      },
+      {
+        "layer": "rings",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 9,
+        "meanRgbDelta8bit": 3,
+        "p95RgbDelta8bit": 5,
+        "p99RgbDelta8bit": 5,
+        "worstRgbDelta8bit": 5,
+        "over20Fraction": 0
+      },
+      {
+        "layer": "rings",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      }
+    ],
+    "stars": [
+      {
+        "layer": "stars",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 5,
+        "meanRgbDelta8bit": 5.53,
+        "p95RgbDelta8bit": 11.33,
+        "p99RgbDelta8bit": 11.33,
+        "worstRgbDelta8bit": 11.33,
+        "over20Fraction": 0
+      },
+      {
+        "layer": "stars",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 28,
+        "meanRgbDelta8bit": 14.14,
+        "p95RgbDelta8bit": 35,
+        "p99RgbDelta8bit": 61,
+        "worstRgbDelta8bit": 61,
+        "over20Fraction": 0.2143
+      },
+      {
+        "layer": "stars",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 2,
+        "meanRgbDelta8bit": 1,
+        "p95RgbDelta8bit": 1,
+        "p99RgbDelta8bit": 1,
+        "worstRgbDelta8bit": 1,
+        "over20Fraction": 0
+      }
+    ],
+    "nebula": [
+      {
+        "layer": "nebula",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      },
+      {
+        "layer": "nebula",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      },
+      {
+        "layer": "nebula",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      }
+    ],
+    "galaxy": [
+      {
+        "layer": "galaxy",
+        "boundaryDeg": -83,
+        "physicalX": 2021.1,
+        "sourcePair": [
+          0,
+          1
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      },
+      {
+        "layer": "galaxy",
+        "boundaryDeg": -33,
+        "physicalX": 4042.2,
+        "sourcePair": [
+          1,
+          2
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      },
+      {
+        "layer": "galaxy",
+        "boundaryDeg": 17,
+        "physicalX": 6063.3,
+        "sourcePair": [
+          2,
+          3
+        ],
+        "activePixels": 0,
+        "meanRgbDelta8bit": null,
+        "p95RgbDelta8bit": null,
+        "p99RgbDelta8bit": null,
+        "worstRgbDelta8bit": 0,
+        "over20Fraction": null
+      }
+    ]
+  }
+}

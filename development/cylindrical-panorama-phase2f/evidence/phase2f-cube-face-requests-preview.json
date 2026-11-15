@@ -1,0 +1,428 @@
+{
+  "scale": 0.25,
+  "cubeFace": 512,
+  "faceOrder": [
+    "+X",
+    "-X",
+    "+Y",
+    "-Y",
+    "+Z",
+    "-Z"
+  ],
+  "results": [
+    {
+      "pose": {
+        "name": "rearward-left",
+        "bhAngle": -125,
+        "bhElevation": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            24,
+            23,
+            11,
+            14,
+            123,
+            4
+          ],
+          "totalRequested": 199
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        }
+      ]
+    },
+    {
+      "pose": {
+        "name": "left-monitor-join",
+        "bhAngle": -38,
+        "bhElevation": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            8,
+            0,
+            2,
+            10,
+            2,
+            94
+          ],
+          "totalRequested": 116
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            1,
+            17,
+            5,
+            9,
+            8,
+            4
+          ],
+          "totalRequested": 44
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        }
+      ]
+    },
+    {
+      "pose": {
+        "name": "internal-join",
+        "bhAngle": 17,
+        "bhElevation": 0,
+        "yaw": 0,
+        "roll": 0
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            7,
+            8,
+            8,
+            17,
+            14,
+            33
+          ],
+          "totalRequested": 87
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        }
+      ]
+    },
+    {
+      "pose": {
+        "name": "right-monitor-join",
+        "bhAngle": 25,
+        "bhElevation": -8,
+        "yaw": 0,
+        "roll": 0
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            7,
+            2,
+            9,
+            14,
+            6,
+            31
+          ],
+          "totalRequested": 69
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            0,
+            17,
+            0,
+            2,
+            0,
+            73
+          ],
+          "totalRequested": 92
+        }
+      ]
+    },
+    {
+      "pose": {
+        "name": "right-galaxy",
+        "bhAngle": 49,
+        "bhElevation": -12,
+        "yaw": 0,
+        "roll": 0
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            86,
+            12,
+            14,
+            26,
+            9,
+            40
+          ],
+          "totalRequested": 187
+        }
+      ]
+    },
+    {
+      "pose": {
+        "name": "rolled",
+        "bhAngle": 17,
+        "bhElevation": 0,
+        "yaw": 0,
+        "roll": 15
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            13,
+            6,
+            9,
+            18,
+            15,
+            53
+          ],
+          "totalRequested": 114
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        }
+      ]
+    },
+    {
+      "pose": {
+        "name": "yawed",
+        "bhAngle": 49,
+        "bhElevation": -12,
+        "yaw": 15,
+        "roll": 0
+      },
+      "perDisplay": [
+        {
+          "display": "left",
+          "output": [
+            960,
+            540
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "primary",
+          "output": [
+            640,
+            360
+          ],
+          "requestedPixelsByFace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "totalRequested": 0
+        },
+        {
+          "display": "right",
+          "output": [
+            480,
+            270
+          ],
+          "requestedPixelsByFace": [
+            326,
+            13,
+            12,
+            26,
+            13,
+            39
+          ],
+          "totalRequested": 429
+        }
+      ]
+    }
+  ],
+  "note": "Diagnostic pixel counts approximate unique output rays whose deflected source lookup required the cube. They do not prove unused faces are unnecessary at untested camera poses."
+}

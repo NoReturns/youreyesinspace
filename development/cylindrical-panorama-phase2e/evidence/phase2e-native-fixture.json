@@ -1,0 +1,227 @@
+{
+  "mode": "cyl",
+  "view": "all",
+  "outputScale": 1,
+  "galaxyShader": "corrected",
+  "galaxyDistanceRadii": 15,
+  "virtualDesktop": [
+    8320,
+    2160
+  ],
+  "outputBuffer": [
+    8320,
+    2160
+  ],
+  "displays": [
+    {
+      "id": "left",
+      "label": "Left 4K",
+      "x": 0,
+      "y": 0,
+      "width": 3840,
+      "height": 2160,
+      "dpr": 1.5
+    },
+    {
+      "id": "primary",
+      "label": "Primary 1440p",
+      "x": 3840,
+      "y": 720,
+      "width": 2560,
+      "height": 1440,
+      "dpr": 1
+    },
+    {
+      "id": "right",
+      "label": "Right 1080p",
+      "x": 6400,
+      "y": 1080,
+      "width": 1920,
+      "height": 1080,
+      "dpr": 1
+    }
+  ],
+  "rectVerticalFovDeg": 50,
+  "compositionShiftPx": 1216,
+  "cylinderFocalPx": 2316,
+  "cylinderCoverageDeg": [
+    "-133.00",
+    "72.83"
+  ],
+  "sectorCentersDeg": [
+    -108,
+    -58,
+    -8,
+    42
+  ],
+  "sectorTarget": [
+    3244,
+    2675
+  ],
+  "sectorRasterScale": 1,
+  "postprocessing": "both per source view",
+  "sectorSamples": 0,
+  "sceneRenderSubmissions": 10,
+  "blackHole": {
+    "mode": "panorama",
+    "angleDeg": 17,
+    "distanceRadii": 240,
+    "quality": 1,
+    "fallbackCubeFace": 512
+  },
+  "reachFixtures": [
+    {
+      "id": "earth",
+      "angleDeg": -38,
+      "meshVisible": true,
+      "atmosphereVisible": true,
+      "ringsVisible": false
+    },
+    {
+      "id": "saturn",
+      "angleDeg": -33,
+      "meshVisible": true,
+      "atmosphereVisible": true,
+      "ringsVisible": true
+    },
+    {
+      "id": "mars",
+      "angleDeg": 31,
+      "meshVisible": true,
+      "atmosphereVisible": true,
+      "ringsVisible": false
+    },
+    {
+      "id": "venus",
+      "angleDeg": -83,
+      "meshVisible": true,
+      "atmosphereVisible": true,
+      "ringsVisible": false
+    }
+  ],
+  "browserErrors": [],
+  "estimatedSectorColorDepthMiB": 397.2,
+  "estimatedFallbackCubeColorDepthMiB": 18,
+  "estimatedOutputRGBA8MiB": 68.6,
+  "postComposerSizes": [
+    [
+      960,
+      540
+    ],
+    [
+      640,
+      360
+    ],
+    [
+      480,
+      270
+    ],
+    [
+      811,
+      669
+    ],
+    [
+      811,
+      669
+    ],
+    [
+      811,
+      669
+    ],
+    [
+      3244,
+      2675
+    ],
+    [
+      3244,
+      2675
+    ],
+    [
+      3244,
+      2675
+    ]
+  ],
+  "lensComposerSizes": [
+    [
+      960,
+      540
+    ],
+    [
+      640,
+      360
+    ],
+    [
+      480,
+      270
+    ],
+    [
+      960,
+      540
+    ],
+    [
+      640,
+      360
+    ],
+    [
+      480,
+      270
+    ],
+    [
+      1920,
+      1080
+    ],
+    [
+      1280,
+      720
+    ],
+    [
+      3840,
+      2160
+    ],
+    [
+      2560,
+      1440
+    ],
+    [
+      3840,
+      2160
+    ],
+    [
+      2560,
+      1440
+    ],
+    [
+      1920,
+      1080
+    ]
+  ],
+  "estimatedCachedPostPingPongRGBA16FMiB": 435.5,
+  "maxTextureSize": 16384,
+  "maxRenderbufferSize": 16384,
+  "maxSamples": 8,
+  "frameInterval": {
+    "rect": null,
+    "cyl": {
+      "averageMs": 5.56,
+      "worstMs": 5.7,
+      "samples": 59
+    }
+  },
+  "cpuSubmission": {
+    "rect": null,
+    "cyl": {
+      "averageMs": 0.58,
+      "worstMs": 0.9,
+      "samples": 59
+    }
+  },
+  "gpuElapsed": {
+    "rect": null,
+    "cyl": {
+      "averageMs": 4.9,
+      "worstMs": 6.75,
+      "samples": 60
+    }
+  },
+  "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+}

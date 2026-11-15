@@ -1,0 +1,1724 @@
+{
+  "settings": {
+    "mode": "cyl",
+    "scale": "1",
+    "focal": 2316,
+    "yaw": "0",
+    "roll": "0",
+    "bhMode": "panorama",
+    "bhAngle": "17",
+    "bhElevation": "0",
+    "bhDistance": "240",
+    "bhQuality": 1,
+    "bhCubeSize": "512",
+    "galaxyShader": "corrected",
+    "galaxyDistance": 15,
+    "animate": false,
+    "cameraMotion": false,
+    "diagnostics": false
+  },
+  "baseline": {
+    "display": "all",
+    "output": [
+      8320,
+      2160
+    ],
+    "warmup": 60,
+    "frames": 300,
+    "repeats": 2,
+    "sceneSubmissions": 10,
+    "sectorCentersDeg": [
+      -108,
+      -58,
+      -8,
+      42
+    ],
+    "fixture": {
+      "mode": "cyl",
+      "view": "all",
+      "outputScale": 1,
+      "galaxyShader": "corrected",
+      "galaxyDistanceRadii": 15,
+      "virtualDesktop": [
+        8320,
+        2160
+      ],
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "displays": [
+        {
+          "id": "left",
+          "label": "Left 4K",
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.5
+        },
+        {
+          "id": "primary",
+          "label": "Primary 1440p",
+          "x": 3840,
+          "y": 720,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        },
+        {
+          "id": "right",
+          "label": "Right 1080p",
+          "x": 6400,
+          "y": 1080,
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 1216,
+      "cylinderFocalPx": 2316,
+      "cylinderCoverageDeg": [
+        "-133.00",
+        "72.83"
+      ],
+      "sectorCentersDeg": [
+        -108,
+        -58,
+        -8,
+        42
+      ],
+      "sectorTarget": [
+        3244,
+        2675
+      ],
+      "sectorRasterScale": 1,
+      "postprocessing": "both per source view",
+      "sectorSamples": 0,
+      "sceneRenderSubmissions": 10,
+      "blackHole": {
+        "mode": "panorama",
+        "angleDeg": 17,
+        "elevationDeg": 0,
+        "distanceRadii": 240,
+        "quality": 1,
+        "fallbackCubeFace": 512
+      },
+      "reachFixtures": [
+        {
+          "id": "earth",
+          "angleDeg": -38,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "saturn",
+          "angleDeg": -33,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": true
+        },
+        {
+          "id": "mars",
+          "angleDeg": 31,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "venus",
+          "angleDeg": -83,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        }
+      ],
+      "browserErrors": [],
+      "estimatedSectorColorDepthMiB": 397.2,
+      "estimatedFallbackCubeColorDepthMiB": 18,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ]
+      ],
+      "lensComposerSizes": [
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "estimatedCachedPostPingPongRGBA16FMiB": 13.4,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "maxSamples": 8,
+      "frameInterval": {
+        "rect": {
+          "averageMs": 30.55,
+          "worstMs": 55.6,
+          "samples": 2
+        },
+        "cyl": {
+          "averageMs": 11.15,
+          "worstMs": 16.8,
+          "samples": 2
+        }
+      },
+      "cpuSubmission": {
+        "rect": {
+          "averageMs": 16.2,
+          "worstMs": 46.2,
+          "samples": 3
+        },
+        "cyl": {
+          "averageMs": 1.55,
+          "worstMs": 2,
+          "samples": 2
+        }
+      },
+      "gpuElapsed": {
+        "rect": {
+          "averageMs": 11.22,
+          "worstMs": 13.89,
+          "samples": 2
+        },
+        "cyl": null
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    },
+    "runs": [
+      {
+        "frameIntervalMs": {
+          "samples": 299,
+          "mean": 5.556,
+          "p50": 5.6,
+          "p95": 5.7,
+          "p99": 5.7,
+          "worst": 5.7
+        },
+        "cpuSubmissionMs": {
+          "samples": 300,
+          "mean": 0.856,
+          "p50": 0.8,
+          "p95": 1.2,
+          "p99": 1.3,
+          "worst": 1.4
+        },
+        "gpuElapsedMs": {
+          "samples": 30,
+          "mean": 2.809,
+          "p50": 2.447,
+          "p95": 4.156,
+          "p99": 4.946,
+          "worst": 4.946
+        },
+        "gpuQueriesAvailable": 30,
+        "gpuDisjoint": false
+      },
+      {
+        "frameIntervalMs": {
+          "samples": 299,
+          "mean": 5.556,
+          "p50": 5.6,
+          "p95": 5.6,
+          "p99": 5.7,
+          "worst": 5.7
+        },
+        "cpuSubmissionMs": {
+          "samples": 300,
+          "mean": 0.852,
+          "p50": 0.8,
+          "p95": 1.2,
+          "p99": 1.3,
+          "worst": 1.4
+        },
+        "gpuElapsedMs": {
+          "samples": 30,
+          "mean": 2.735,
+          "p50": 2.51,
+          "p95": 4.114,
+          "p99": 4.33,
+          "worst": 4.33
+        },
+        "gpuQueriesAvailable": 30,
+        "gpuDisjoint": false
+      }
+    ]
+  },
+  "individual": [
+    {
+      "display": "left",
+      "output": [
+        3840,
+        2160
+      ],
+      "warmup": 60,
+      "frames": 300,
+      "repeats": 2,
+      "sceneSubmissions": 8,
+      "sectorCentersDeg": [
+        -108,
+        -58
+      ],
+      "fixture": {
+        "mode": "cyl",
+        "view": "left",
+        "outputScale": 1,
+        "galaxyShader": "corrected",
+        "galaxyDistanceRadii": 15,
+        "virtualDesktop": [
+          8320,
+          2160
+        ],
+        "outputBuffer": [
+          3840,
+          2160
+        ],
+        "displays": [
+          {
+            "id": "left",
+            "label": "Left 4K",
+            "x": 0,
+            "y": 0,
+            "width": 3840,
+            "height": 2160,
+            "dpr": 1.5
+          }
+        ],
+        "rectVerticalFovDeg": 50,
+        "compositionShiftPx": 1216,
+        "cylinderFocalPx": 2316,
+        "cylinderCoverageDeg": [
+          "-133.00",
+          "72.83"
+        ],
+        "sectorCentersDeg": [
+          -108,
+          -58
+        ],
+        "sectorTarget": [
+          3244,
+          2675
+        ],
+        "sectorRasterScale": 1,
+        "postprocessing": "both per source view",
+        "sectorSamples": 0,
+        "sceneRenderSubmissions": 8,
+        "blackHole": {
+          "mode": "panorama",
+          "angleDeg": 17,
+          "elevationDeg": 0,
+          "distanceRadii": 240,
+          "quality": 1,
+          "fallbackCubeFace": 512
+        },
+        "reachFixtures": [
+          {
+            "id": "earth",
+            "angleDeg": -38,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "saturn",
+            "angleDeg": -33,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": true
+          },
+          {
+            "id": "mars",
+            "angleDeg": 31,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "venus",
+            "angleDeg": -83,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          }
+        ],
+        "browserErrors": [],
+        "estimatedSectorColorDepthMiB": 198.6,
+        "estimatedFallbackCubeColorDepthMiB": 18,
+        "estimatedOutputRGBA8MiB": 31.6,
+        "postComposerSizes": [
+          [
+            960,
+            540
+          ]
+        ],
+        "lensComposerSizes": [
+          [
+            3840,
+            2160
+          ]
+        ],
+        "estimatedCachedPostPingPongRGBA16FMiB": 7.9,
+        "maxTextureSize": 16384,
+        "maxRenderbufferSize": 16384,
+        "maxSamples": 8,
+        "frameInterval": {
+          "rect": {
+            "averageMs": 55.6,
+            "worstMs": 55.6,
+            "samples": 1
+          },
+          "cyl": {
+            "averageMs": 5.55,
+            "worstMs": 5.6,
+            "samples": 2
+          }
+        },
+        "cpuSubmission": {
+          "rect": {
+            "averageMs": 23.55,
+            "worstMs": 46,
+            "samples": 2
+          },
+          "cyl": {
+            "averageMs": 1.25,
+            "worstMs": 1.3,
+            "samples": 2
+          }
+        },
+        "gpuElapsed": {
+          "rect": {
+            "averageMs": 3.46,
+            "worstMs": 6.74,
+            "samples": 2
+          },
+          "cyl": null
+        },
+        "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+      },
+      "runs": [
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.7,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.627,
+            "p50": 0.6,
+            "p95": 1,
+            "p99": 1.1,
+            "worst": 1.2
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 1.259,
+            "p50": 1.16,
+            "p95": 1.497,
+            "p99": 1.636,
+            "worst": 1.636
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        },
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.6,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.594,
+            "p50": 0.5,
+            "p95": 1,
+            "p99": 1.1,
+            "worst": 1.2
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 1.553,
+            "p50": 1.548,
+            "p95": 1.664,
+            "p99": 1.711,
+            "worst": 1.711
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        }
+      ]
+    },
+    {
+      "display": "primary",
+      "output": [
+        2560,
+        1440
+      ],
+      "warmup": 60,
+      "frames": 300,
+      "repeats": 2,
+      "sceneSubmissions": 9,
+      "sectorCentersDeg": [
+        -58,
+        -8,
+        42
+      ],
+      "fixture": {
+        "mode": "cyl",
+        "view": "primary",
+        "outputScale": 1,
+        "galaxyShader": "corrected",
+        "galaxyDistanceRadii": 15,
+        "virtualDesktop": [
+          8320,
+          2160
+        ],
+        "outputBuffer": [
+          2560,
+          1440
+        ],
+        "displays": [
+          {
+            "id": "primary",
+            "label": "Primary 1440p",
+            "x": 3840,
+            "y": 720,
+            "width": 2560,
+            "height": 1440,
+            "dpr": 1
+          }
+        ],
+        "rectVerticalFovDeg": 50,
+        "compositionShiftPx": 1216,
+        "cylinderFocalPx": 2316,
+        "cylinderCoverageDeg": [
+          "-133.00",
+          "72.83"
+        ],
+        "sectorCentersDeg": [
+          -58,
+          -8,
+          42
+        ],
+        "sectorTarget": [
+          3244,
+          2675
+        ],
+        "sectorRasterScale": 1,
+        "postprocessing": "both per source view",
+        "sectorSamples": 0,
+        "sceneRenderSubmissions": 9,
+        "blackHole": {
+          "mode": "panorama",
+          "angleDeg": 17,
+          "elevationDeg": 0,
+          "distanceRadii": 240,
+          "quality": 1,
+          "fallbackCubeFace": 512
+        },
+        "reachFixtures": [
+          {
+            "id": "earth",
+            "angleDeg": -38,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "saturn",
+            "angleDeg": -33,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": true
+          },
+          {
+            "id": "mars",
+            "angleDeg": 31,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "venus",
+            "angleDeg": -83,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          }
+        ],
+        "browserErrors": [],
+        "estimatedSectorColorDepthMiB": 297.9,
+        "estimatedFallbackCubeColorDepthMiB": 18,
+        "estimatedOutputRGBA8MiB": 14.1,
+        "postComposerSizes": [
+          [
+            640,
+            360
+          ]
+        ],
+        "lensComposerSizes": [
+          [
+            2560,
+            1440
+          ]
+        ],
+        "estimatedCachedPostPingPongRGBA16FMiB": 3.5,
+        "maxTextureSize": 16384,
+        "maxRenderbufferSize": 16384,
+        "maxSamples": 8,
+        "frameInterval": {
+          "rect": {
+            "averageMs": 50,
+            "worstMs": 50,
+            "samples": 1
+          },
+          "cyl": {
+            "averageMs": 11.1,
+            "worstMs": 16.4,
+            "samples": 2
+          }
+        },
+        "cpuSubmission": {
+          "rect": {
+            "averageMs": 24.35,
+            "worstMs": 46.8,
+            "samples": 2
+          },
+          "cyl": {
+            "averageMs": 1.7,
+            "worstMs": 2,
+            "samples": 2
+          }
+        },
+        "gpuElapsed": {
+          "rect": {
+            "averageMs": 1.81,
+            "worstMs": 3.39,
+            "samples": 2
+          },
+          "cyl": null
+        },
+        "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+      },
+      "runs": [
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.7,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.742,
+            "p50": 0.7,
+            "p95": 1.1,
+            "p99": 1.2,
+            "worst": 1.3
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 2.325,
+            "p50": 1.492,
+            "p95": 4.048,
+            "p99": 4.103,
+            "worst": 4.103
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        },
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.6,
+            "p99": 5.7,
+            "worst": 6
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.666,
+            "p50": 0.6,
+            "p95": 1,
+            "p99": 1.2,
+            "worst": 1.3
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 2.682,
+            "p50": 1.597,
+            "p95": 5.091,
+            "p99": 5.388,
+            "worst": 5.388
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        }
+      ]
+    },
+    {
+      "display": "right",
+      "output": [
+        1920,
+        1080
+      ],
+      "warmup": 60,
+      "frames": 300,
+      "repeats": 2,
+      "sceneSubmissions": 7,
+      "sectorCentersDeg": [
+        42
+      ],
+      "fixture": {
+        "mode": "cyl",
+        "view": "right",
+        "outputScale": 1,
+        "galaxyShader": "corrected",
+        "galaxyDistanceRadii": 15,
+        "virtualDesktop": [
+          8320,
+          2160
+        ],
+        "outputBuffer": [
+          1920,
+          1080
+        ],
+        "displays": [
+          {
+            "id": "right",
+            "label": "Right 1080p",
+            "x": 6400,
+            "y": 1080,
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1
+          }
+        ],
+        "rectVerticalFovDeg": 50,
+        "compositionShiftPx": 1216,
+        "cylinderFocalPx": 2316,
+        "cylinderCoverageDeg": [
+          "-133.00",
+          "72.83"
+        ],
+        "sectorCentersDeg": [
+          42
+        ],
+        "sectorTarget": [
+          3244,
+          2675
+        ],
+        "sectorRasterScale": 1,
+        "postprocessing": "both per source view",
+        "sectorSamples": 0,
+        "sceneRenderSubmissions": 7,
+        "blackHole": {
+          "mode": "panorama",
+          "angleDeg": 17,
+          "elevationDeg": 0,
+          "distanceRadii": 240,
+          "quality": 1,
+          "fallbackCubeFace": 512
+        },
+        "reachFixtures": [
+          {
+            "id": "earth",
+            "angleDeg": -38,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "saturn",
+            "angleDeg": -33,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": true
+          },
+          {
+            "id": "mars",
+            "angleDeg": 31,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "venus",
+            "angleDeg": -83,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          }
+        ],
+        "browserErrors": [],
+        "estimatedSectorColorDepthMiB": 99.3,
+        "estimatedFallbackCubeColorDepthMiB": 18,
+        "estimatedOutputRGBA8MiB": 7.9,
+        "postComposerSizes": [
+          [
+            480,
+            270
+          ]
+        ],
+        "lensComposerSizes": [
+          [
+            1920,
+            1080
+          ]
+        ],
+        "estimatedCachedPostPingPongRGBA16FMiB": 2,
+        "maxTextureSize": 16384,
+        "maxRenderbufferSize": 16384,
+        "maxSamples": 8,
+        "frameInterval": {
+          "rect": {
+            "averageMs": 27.7,
+            "worstMs": 49.9,
+            "samples": 2
+          },
+          "cyl": {
+            "averageMs": 5.55,
+            "worstMs": 5.6,
+            "samples": 2
+          }
+        },
+        "cpuSubmission": {
+          "rect": {
+            "averageMs": 16.53,
+            "worstMs": 47.6,
+            "samples": 3
+          },
+          "cyl": {
+            "averageMs": 1.1,
+            "worstMs": 1.1,
+            "samples": 2
+          }
+        },
+        "gpuElapsed": {
+          "rect": {
+            "averageMs": 1.07,
+            "worstMs": 2.99,
+            "samples": 3
+          },
+          "cyl": null
+        },
+        "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+      },
+      "runs": [
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.558,
+            "p50": 5.6,
+            "p95": 7,
+            "p99": 7.1,
+            "worst": 7.1
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.59,
+            "p50": 0.5,
+            "p95": 1,
+            "p99": 1.1,
+            "worst": 1.2
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 2.158,
+            "p50": 2.554,
+            "p95": 4.187,
+            "p99": 4.759,
+            "worst": 4.759
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        },
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 6.8,
+            "p99": 7,
+            "worst": 7.1
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.583,
+            "p50": 0.5,
+            "p95": 0.9,
+            "p99": 1,
+            "worst": 1.3
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 2.605,
+            "p50": 2.872,
+            "p95": 4.205,
+            "p99": 4.422,
+            "worst": 4.422
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        }
+      ]
+    }
+  ],
+  "concurrent": [
+    {
+      "display": "left",
+      "output": [
+        3840,
+        2160
+      ],
+      "warmup": 60,
+      "frames": 300,
+      "repeats": 2,
+      "sceneSubmissions": 8,
+      "sectorCentersDeg": [
+        -108,
+        -58
+      ],
+      "fixture": {
+        "mode": "cyl",
+        "view": "left",
+        "outputScale": 1,
+        "galaxyShader": "corrected",
+        "galaxyDistanceRadii": 15,
+        "virtualDesktop": [
+          8320,
+          2160
+        ],
+        "outputBuffer": [
+          3840,
+          2160
+        ],
+        "displays": [
+          {
+            "id": "left",
+            "label": "Left 4K",
+            "x": 0,
+            "y": 0,
+            "width": 3840,
+            "height": 2160,
+            "dpr": 1.5
+          }
+        ],
+        "rectVerticalFovDeg": 50,
+        "compositionShiftPx": 1216,
+        "cylinderFocalPx": 2316,
+        "cylinderCoverageDeg": [
+          "-133.00",
+          "72.83"
+        ],
+        "sectorCentersDeg": [
+          -108,
+          -58
+        ],
+        "sectorTarget": [
+          3244,
+          2675
+        ],
+        "sectorRasterScale": 1,
+        "postprocessing": "both per source view",
+        "sectorSamples": 0,
+        "sceneRenderSubmissions": 8,
+        "blackHole": {
+          "mode": "panorama",
+          "angleDeg": 17,
+          "elevationDeg": 0,
+          "distanceRadii": 240,
+          "quality": 1,
+          "fallbackCubeFace": 512
+        },
+        "reachFixtures": [
+          {
+            "id": "earth",
+            "angleDeg": -38,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "saturn",
+            "angleDeg": -33,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": true
+          },
+          {
+            "id": "mars",
+            "angleDeg": 31,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "venus",
+            "angleDeg": -83,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          }
+        ],
+        "browserErrors": [],
+        "estimatedSectorColorDepthMiB": 198.6,
+        "estimatedFallbackCubeColorDepthMiB": 18,
+        "estimatedOutputRGBA8MiB": 31.6,
+        "postComposerSizes": [
+          [
+            960,
+            540
+          ]
+        ],
+        "lensComposerSizes": [
+          [
+            3840,
+            2160
+          ]
+        ],
+        "estimatedCachedPostPingPongRGBA16FMiB": 7.9,
+        "maxTextureSize": 16384,
+        "maxRenderbufferSize": 16384,
+        "maxSamples": 8,
+        "frameInterval": {
+          "rect": {
+            "averageMs": 11.8,
+            "worstMs": 61.1,
+            "samples": 24
+          },
+          "cyl": {
+            "averageMs": 30.6,
+            "worstMs": 55.5,
+            "samples": 2
+          }
+        },
+        "cpuSubmission": {
+          "rect": {
+            "averageMs": 2.39,
+            "worstMs": 47.1,
+            "samples": 25
+          },
+          "cyl": {
+            "averageMs": 2.55,
+            "worstMs": 4.2,
+            "samples": 2
+          }
+        },
+        "gpuElapsed": {
+          "rect": {
+            "averageMs": 0.89,
+            "worstMs": 4.25,
+            "samples": 25
+          },
+          "cyl": null
+        },
+        "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+      },
+      "runs": [
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.7,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.61,
+            "p50": 0.6,
+            "p95": 1,
+            "p99": 1.1,
+            "worst": 1.2
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 1.387,
+            "p50": 1.141,
+            "p95": 2.138,
+            "p99": 2.207,
+            "worst": 2.207
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        },
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.7,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.6,
+            "p50": 0.5,
+            "p95": 0.9,
+            "p99": 1,
+            "worst": 1.1
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 1.331,
+            "p50": 1.139,
+            "p95": 2.154,
+            "p99": 2.173,
+            "worst": 2.173
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        }
+      ]
+    },
+    {
+      "display": "primary",
+      "output": [
+        2560,
+        1440
+      ],
+      "warmup": 60,
+      "frames": 300,
+      "repeats": 2,
+      "sceneSubmissions": 9,
+      "sectorCentersDeg": [
+        -58,
+        -8,
+        42
+      ],
+      "fixture": {
+        "mode": "cyl",
+        "view": "primary",
+        "outputScale": 1,
+        "galaxyShader": "corrected",
+        "galaxyDistanceRadii": 15,
+        "virtualDesktop": [
+          8320,
+          2160
+        ],
+        "outputBuffer": [
+          2560,
+          1440
+        ],
+        "displays": [
+          {
+            "id": "primary",
+            "label": "Primary 1440p",
+            "x": 3840,
+            "y": 720,
+            "width": 2560,
+            "height": 1440,
+            "dpr": 1
+          }
+        ],
+        "rectVerticalFovDeg": 50,
+        "compositionShiftPx": 1216,
+        "cylinderFocalPx": 2316,
+        "cylinderCoverageDeg": [
+          "-133.00",
+          "72.83"
+        ],
+        "sectorCentersDeg": [
+          -58,
+          -8,
+          42
+        ],
+        "sectorTarget": [
+          3244,
+          2675
+        ],
+        "sectorRasterScale": 1,
+        "postprocessing": "both per source view",
+        "sectorSamples": 0,
+        "sceneRenderSubmissions": 9,
+        "blackHole": {
+          "mode": "panorama",
+          "angleDeg": 17,
+          "elevationDeg": 0,
+          "distanceRadii": 240,
+          "quality": 1,
+          "fallbackCubeFace": 512
+        },
+        "reachFixtures": [
+          {
+            "id": "earth",
+            "angleDeg": -38,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "saturn",
+            "angleDeg": -33,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": true
+          },
+          {
+            "id": "mars",
+            "angleDeg": 31,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "venus",
+            "angleDeg": -83,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          }
+        ],
+        "browserErrors": [],
+        "estimatedSectorColorDepthMiB": 297.9,
+        "estimatedFallbackCubeColorDepthMiB": 18,
+        "estimatedOutputRGBA8MiB": 14.1,
+        "postComposerSizes": [
+          [
+            640,
+            360
+          ]
+        ],
+        "lensComposerSizes": [
+          [
+            2560,
+            1440
+          ]
+        ],
+        "estimatedCachedPostPingPongRGBA16FMiB": 3.5,
+        "maxTextureSize": 16384,
+        "maxRenderbufferSize": 16384,
+        "maxSamples": 8,
+        "frameInterval": {
+          "rect": {
+            "averageMs": 13.09,
+            "worstMs": 61.2,
+            "samples": 14
+          },
+          "cyl": {
+            "averageMs": 30.55,
+            "worstMs": 55.5,
+            "samples": 2
+          }
+        },
+        "cpuSubmission": {
+          "rect": {
+            "averageMs": 3.55,
+            "worstMs": 46.1,
+            "samples": 15
+          },
+          "cyl": {
+            "averageMs": 1,
+            "worstMs": 1.2,
+            "samples": 2
+          }
+        },
+        "gpuElapsed": {
+          "rect": {
+            "averageMs": 0.92,
+            "worstMs": 9.41,
+            "samples": 15
+          },
+          "cyl": null
+        },
+        "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+      },
+      "runs": [
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.7,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.509,
+            "p50": 0.5,
+            "p95": 0.7,
+            "p99": 0.7,
+            "worst": 0.9
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 1.462,
+            "p50": 1.283,
+            "p95": 2.43,
+            "p99": 2.527,
+            "worst": 2.527
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        },
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.6,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.503,
+            "p50": 0.5,
+            "p95": 0.7,
+            "p99": 0.7,
+            "worst": 0.8
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 1.63,
+            "p50": 1.3,
+            "p95": 2.447,
+            "p99": 2.543,
+            "worst": 2.543
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        }
+      ]
+    },
+    {
+      "display": "right",
+      "output": [
+        1920,
+        1080
+      ],
+      "warmup": 60,
+      "frames": 300,
+      "repeats": 2,
+      "sceneSubmissions": 7,
+      "sectorCentersDeg": [
+        42
+      ],
+      "fixture": {
+        "mode": "cyl",
+        "view": "right",
+        "outputScale": 1,
+        "galaxyShader": "corrected",
+        "galaxyDistanceRadii": 15,
+        "virtualDesktop": [
+          8320,
+          2160
+        ],
+        "outputBuffer": [
+          1920,
+          1080
+        ],
+        "displays": [
+          {
+            "id": "right",
+            "label": "Right 1080p",
+            "x": 6400,
+            "y": 1080,
+            "width": 1920,
+            "height": 1080,
+            "dpr": 1
+          }
+        ],
+        "rectVerticalFovDeg": 50,
+        "compositionShiftPx": 1216,
+        "cylinderFocalPx": 2316,
+        "cylinderCoverageDeg": [
+          "-133.00",
+          "72.83"
+        ],
+        "sectorCentersDeg": [
+          42
+        ],
+        "sectorTarget": [
+          3244,
+          2675
+        ],
+        "sectorRasterScale": 1,
+        "postprocessing": "both per source view",
+        "sectorSamples": 0,
+        "sceneRenderSubmissions": 7,
+        "blackHole": {
+          "mode": "panorama",
+          "angleDeg": 17,
+          "elevationDeg": 0,
+          "distanceRadii": 240,
+          "quality": 1,
+          "fallbackCubeFace": 512
+        },
+        "reachFixtures": [
+          {
+            "id": "earth",
+            "angleDeg": -38,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "saturn",
+            "angleDeg": -33,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": true
+          },
+          {
+            "id": "mars",
+            "angleDeg": 31,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          },
+          {
+            "id": "venus",
+            "angleDeg": -83,
+            "meshVisible": true,
+            "atmosphereVisible": true,
+            "ringsVisible": false
+          }
+        ],
+        "browserErrors": [],
+        "estimatedSectorColorDepthMiB": 99.3,
+        "estimatedFallbackCubeColorDepthMiB": 18,
+        "estimatedOutputRGBA8MiB": 7.9,
+        "postComposerSizes": [
+          [
+            480,
+            270
+          ]
+        ],
+        "lensComposerSizes": [
+          [
+            1920,
+            1080
+          ]
+        ],
+        "estimatedCachedPostPingPongRGBA16FMiB": 2,
+        "maxTextureSize": 16384,
+        "maxRenderbufferSize": 16384,
+        "maxSamples": 8,
+        "frameInterval": {
+          "rect": {
+            "averageMs": 30.5,
+            "worstMs": 55.4,
+            "samples": 2
+          },
+          "cyl": {
+            "averageMs": 30.55,
+            "worstMs": 55.5,
+            "samples": 2
+          }
+        },
+        "cpuSubmission": {
+          "rect": {
+            "averageMs": 16.1,
+            "worstMs": 46.5,
+            "samples": 3
+          },
+          "cyl": {
+            "averageMs": 0.95,
+            "worstMs": 1.2,
+            "samples": 2
+          }
+        },
+        "gpuElapsed": {
+          "rect": {
+            "averageMs": 3.1,
+            "worstMs": 8.17,
+            "samples": 3
+          },
+          "cyl": null
+        },
+        "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+      },
+      "runs": [
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.6,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.402,
+            "p50": 0.4,
+            "p95": 0.5,
+            "p99": 0.6,
+            "worst": 0.8
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 0.466,
+            "p50": 0.435,
+            "p95": 0.653,
+            "p99": 0.71,
+            "worst": 0.71
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        },
+        {
+          "frameIntervalMs": {
+            "samples": 299,
+            "mean": 5.556,
+            "p50": 5.6,
+            "p95": 5.7,
+            "p99": 5.7,
+            "worst": 5.7
+          },
+          "cpuSubmissionMs": {
+            "samples": 300,
+            "mean": 0.387,
+            "p50": 0.4,
+            "p95": 0.5,
+            "p99": 0.6,
+            "worst": 0.7
+          },
+          "gpuElapsedMs": {
+            "samples": 30,
+            "mean": 0.437,
+            "p50": 0.432,
+            "p95": 0.487,
+            "p99": 0.507,
+            "worst": 0.507
+          },
+          "gpuQueriesAvailable": 30,
+          "gpuDisjoint": false
+        }
+      ]
+    }
+  ],
+  "singleControl": {
+    "display": "single",
+    "output": [
+      2560,
+      1440
+    ],
+    "warmup": 60,
+    "frames": 300,
+    "repeats": 2,
+    "sceneSubmissions": 1,
+    "sectorCentersDeg": [],
+    "fixture": {
+      "mode": "rect",
+      "view": "single",
+      "outputScale": 1,
+      "galaxyShader": "corrected",
+      "galaxyDistanceRadii": 15,
+      "virtualDesktop": [
+        2560,
+        1440
+      ],
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "displays": [
+        {
+          "id": "single",
+          "x": 0,
+          "y": 0,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 0,
+      "cylinderFocalPx": 1544,
+      "cylinderCoverageDeg": [
+        "-47.50",
+        "47.50"
+      ],
+      "sectorCentersDeg": [],
+      "sectorTarget": null,
+      "sectorRasterScale": 1,
+      "postprocessing": "both per source view",
+      "sectorSamples": 0,
+      "sceneRenderSubmissions": 1,
+      "blackHole": {
+        "mode": "off",
+        "angleDeg": 17,
+        "elevationDeg": 0,
+        "distanceRadii": 240,
+        "quality": 1,
+        "fallbackCubeFace": null
+      },
+      "reachFixtures": [
+        {
+          "id": "earth",
+          "angleDeg": -38,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "saturn",
+          "angleDeg": -33,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": true
+        },
+        {
+          "id": "mars",
+          "angleDeg": 31,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "venus",
+          "angleDeg": -83,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        }
+      ],
+      "browserErrors": [],
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedFallbackCubeColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          2560,
+          1440
+        ]
+      ],
+      "lensComposerSizes": [],
+      "estimatedCachedPostPingPongRGBA16FMiB": 69.7,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "maxSamples": 8,
+      "frameInterval": {
+        "rect": {
+          "averageMs": 18.05,
+          "worstMs": 55.6,
+          "samples": 4
+        },
+        "cyl": null
+      },
+      "cpuSubmission": {
+        "rect": {
+          "averageMs": 10.46,
+          "worstMs": 49.2,
+          "samples": 5
+        },
+        "cyl": null
+      },
+      "gpuElapsed": {
+        "rect": {
+          "averageMs": 2.39,
+          "worstMs": 6.44,
+          "samples": 3
+        },
+        "cyl": null
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    },
+    "runs": [
+      {
+        "frameIntervalMs": {
+          "samples": 299,
+          "mean": 5.556,
+          "p50": 5.6,
+          "p95": 5.6,
+          "p99": 5.7,
+          "worst": 5.7
+        },
+        "cpuSubmissionMs": {
+          "samples": 300,
+          "mean": 0.283,
+          "p50": 0.3,
+          "p95": 0.4,
+          "p99": 0.5,
+          "worst": 0.9
+        },
+        "gpuElapsedMs": {
+          "samples": 30,
+          "mean": 2.677,
+          "p50": 2.815,
+          "p95": 3.616,
+          "p99": 3.862,
+          "worst": 3.862
+        },
+        "gpuQueriesAvailable": 30,
+        "gpuDisjoint": false
+      },
+      {
+        "frameIntervalMs": {
+          "samples": 299,
+          "mean": 5.556,
+          "p50": 5.6,
+          "p95": 5.6,
+          "p99": 5.7,
+          "worst": 6
+        },
+        "cpuSubmissionMs": {
+          "samples": 300,
+          "mean": 0.286,
+          "p50": 0.3,
+          "p95": 0.4,
+          "p99": 0.5,
+          "worst": 0.6
+        },
+        "gpuElapsedMs": {
+          "samples": 30,
+          "mean": 2.641,
+          "p50": 2.703,
+          "p95": 3.411,
+          "p99": 3.729,
+          "worst": 3.729
+        },
+        "gpuQueriesAvailable": 30,
+        "gpuDisjoint": false
+      }
+    ]
+  },
+  "note": "Concurrent GPU timings are per context. Do not sum them as wall-clock frame time. No GPU residency API was available."
+}

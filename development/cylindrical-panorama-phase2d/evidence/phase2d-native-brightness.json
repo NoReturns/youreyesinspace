@@ -1,0 +1,124 @@
+{
+  "projection": "cyl",
+  "view": "all",
+  "outputScale": 1,
+  "lineSearch": {
+    "row": 723,
+    "count": 1341
+  },
+  "note": "Luminance is display RGB after each pipeline. Bloom-only omits OutputPass and is not directly colour-equivalent to the other display buffers.",
+  "results": [
+    {
+      "bar": true,
+      "pass": "raw",
+      "barInScene": true,
+      "cpuRenderMs": 0.5,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 35.23,
+        "p99Luma8": 255,
+        "peakLuma8": 255,
+        "pixelsAbove220": 9712,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": true,
+      "pass": "bloom",
+      "barInScene": true,
+      "cpuRenderMs": 1.6,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 49.3,
+        "p99Luma8": 255,
+        "peakLuma8": 255,
+        "pixelsAbove220": 10019,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": true,
+      "pass": "output",
+      "barInScene": true,
+      "cpuRenderMs": 0.8,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 30.82,
+        "p99Luma8": 226,
+        "peakLuma8": 226,
+        "pixelsAbove220": 9593,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": true,
+      "pass": "both",
+      "barInScene": true,
+      "cpuRenderMs": 0.6,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 66.17,
+        "p99Luma8": 241,
+        "peakLuma8": 243,
+        "pixelsAbove220": 10309,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": false,
+      "pass": "raw",
+      "barInScene": false,
+      "cpuRenderMs": 3.9,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 0.87,
+        "p99Luma8": 1.07,
+        "peakLuma8": 106.88,
+        "pixelsAbove220": 0,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": false,
+      "pass": "bloom",
+      "barInScene": false,
+      "cpuRenderMs": 0.6,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 0.87,
+        "p99Luma8": 1.07,
+        "peakLuma8": 107.09,
+        "pixelsAbove220": 0,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": false,
+      "pass": "output",
+      "barInScene": false,
+      "cpuRenderMs": 4,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 0.29,
+        "p99Luma8": 1.08,
+        "peakLuma8": 170.44,
+        "pixelsAbove220": 0,
+        "sampledPixels": 74880
+      }
+    },
+    {
+      "bar": false,
+      "pass": "both",
+      "barInScene": false,
+      "cpuRenderMs": 0.7,
+      "line": {
+        "rowPhysicalFromBottom": 723,
+        "meanLuma8": 0.3,
+        "p99Luma8": 1.08,
+        "peakLuma8": 170.44,
+        "pixelsAbove220": 0,
+        "sampledPixels": 74880
+      }
+    }
+  ]
+}

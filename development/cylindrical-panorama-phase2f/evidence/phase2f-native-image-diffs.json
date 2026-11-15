@@ -1,0 +1,167 @@
+{
+  "materials-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "primary": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    }
+  },
+  "left-monitor-bh-native": {
+    "left": {
+      "meanRGB": 0.000715,
+      "maxRGB": 107.667,
+      "pixelsOver20": 31,
+      "bboxOver20Physical": [
+        3710,
+        1011,
+        3811,
+        1125
+      ]
+    },
+    "primary": {
+      "meanRGB": 3.6e-05,
+      "maxRGB": 80.0,
+      "pixelsOver20": 2,
+      "bboxOver20Physical": [
+        3871,
+        1067,
+        3871,
+        1073
+      ]
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    }
+  },
+  "right-monitor-bh-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "primary": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "right": {
+      "meanRGB": 0.000213,
+      "maxRGB": 178.333,
+      "pixelsOver20": 3,
+      "bboxOver20Physical": [
+        6412,
+        1387,
+        6453,
+        1402
+      ]
+    }
+  },
+  "roll15-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "primary": {
+      "meanRGB": 7.4e-05,
+      "maxRGB": 215.667,
+      "pixelsOver20": 2,
+      "bboxOver20Physical": [
+        6065,
+        891,
+        6066,
+        892
+      ]
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    }
+  },
+  "rearward-native": {
+    "left": {
+      "meanRGB": 0.00013,
+      "maxRGB": 105.333,
+      "pixelsOver20": 12,
+      "bboxOver20Physical": [
+        297,
+        1056,
+        348,
+        1094
+      ]
+    },
+    "primary": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    }
+  },
+  "galaxy-monitor-seam-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "primary": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    }
+  },
+  "galaxy-sector-boundary-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "primary": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0,
+      "bboxOver20Physical": null
+    }
+  }
+}

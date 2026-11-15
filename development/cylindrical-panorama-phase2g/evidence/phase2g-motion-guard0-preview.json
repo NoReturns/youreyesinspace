@@ -1,0 +1,937 @@
+{
+  "scale": 0.25,
+  "stepDeg": 1,
+  "sequence": [
+    {
+      "yaw": -7,
+      "fullLeftSeam": {
+        "mean": 11.585,
+        "max": 75.261,
+        "rowsOver20": 26
+      },
+      "assembledLeftSeam": {
+        "mean": 11.585,
+        "max": 75.261,
+        "rowsOver20": 26
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 21.667,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": -6,
+      "fullLeftSeam": {
+        "mean": 1.403,
+        "max": 20.879,
+        "rowsOver20": 1
+      },
+      "assembledLeftSeam": {
+        "mean": 1.403,
+        "max": 20.879,
+        "rowsOver20": 1
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 32.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": -5,
+      "fullLeftSeam": {
+        "mean": 3.226,
+        "max": 55.371,
+        "rowsOver20": 8
+      },
+      "assembledLeftSeam": {
+        "mean": 3.226,
+        "max": 55.371,
+        "rowsOver20": 8
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 40.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": -4,
+      "fullLeftSeam": {
+        "mean": 2.786,
+        "max": 49.098,
+        "rowsOver20": 8
+      },
+      "assembledLeftSeam": {
+        "mean": 2.786,
+        "max": 49.098,
+        "rowsOver20": 8
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 19.667,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": -3,
+      "fullLeftSeam": {
+        "mean": 2.563,
+        "max": 53.883,
+        "rowsOver20": 6
+      },
+      "assembledLeftSeam": {
+        "mean": 2.563,
+        "max": 53.883,
+        "rowsOver20": 6
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 36,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": -2,
+      "fullLeftSeam": {
+        "mean": 2.225,
+        "max": 38.137,
+        "rowsOver20": 2
+      },
+      "assembledLeftSeam": {
+        "mean": 2.225,
+        "max": 38.137,
+        "rowsOver20": 2
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.001,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 88.333,
+          "activeOver20Percent": 0.001
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": -1,
+      "fullLeftSeam": {
+        "mean": 3.042,
+        "max": 25.94,
+        "rowsOver20": 5
+      },
+      "assembledLeftSeam": {
+        "mean": 3.042,
+        "max": 25.94,
+        "rowsOver20": 5
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.001,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 90.667,
+          "activeOver20Percent": 0.001
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 0,
+      "fullLeftSeam": {
+        "mean": 5.82,
+        "max": 33.111,
+        "rowsOver20": 12
+      },
+      "assembledLeftSeam": {
+        "mean": 5.82,
+        "max": 33.111,
+        "rowsOver20": 12
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.001,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 32.333,
+          "activeOver20Percent": 0.001
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 1,
+      "fullLeftSeam": {
+        "mean": 8.492,
+        "max": 36.89,
+        "rowsOver20": 25
+      },
+      "assembledLeftSeam": {
+        "mean": 8.492,
+        "max": 36.89,
+        "rowsOver20": 25
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.002,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 37.333,
+          "activeOver20Percent": 0.002
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 2,
+      "fullLeftSeam": {
+        "mean": 8.541,
+        "max": 50.527,
+        "rowsOver20": 20
+      },
+      "assembledLeftSeam": {
+        "mean": 8.57,
+        "max": 50.527,
+        "rowsOver20": 19
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.003,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 49,
+          "activeOver20Percent": 0.003
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.333,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 3,
+      "fullLeftSeam": {
+        "mean": 6.007,
+        "max": 57.429,
+        "rowsOver20": 10
+      },
+      "assembledLeftSeam": {
+        "mean": 6.083,
+        "max": 62.31,
+        "rowsOver20": 10
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.003,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 39.333,
+          "activeOver20Percent": 0.002
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 80.667,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 4,
+      "fullLeftSeam": {
+        "mean": 4.17,
+        "max": 72.074,
+        "rowsOver20": 8
+      },
+      "assembledLeftSeam": {
+        "mean": 4.446,
+        "max": 84.389,
+        "rowsOver20": 8
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0.002,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 76.667,
+          "activeOver20Percent": 0.002
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 5,
+      "fullLeftSeam": {
+        "mean": 2.321,
+        "max": 24.309,
+        "rowsOver20": 2
+      },
+      "assembledLeftSeam": {
+        "mean": 2.378,
+        "max": 24.309,
+        "rowsOver20": 2
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 3.667,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.667,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.334,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 6,
+      "fullLeftSeam": {
+        "mean": 3.328,
+        "max": 44.165,
+        "rowsOver20": 3
+      },
+      "assembledLeftSeam": {
+        "mean": 3.328,
+        "max": 44.165,
+        "rowsOver20": 3
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    },
+    {
+      "yaw": 7,
+      "fullLeftSeam": {
+        "mean": 2.688,
+        "max": 74.914,
+        "rowsOver20": 3
+      },
+      "assembledLeftSeam": {
+        "mean": 2.688,
+        "max": 74.914,
+        "rowsOver20": 3
+      },
+      "perDisplay": [
+        {
+          "id": "left",
+          "pixels": 518400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0.667,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "primary",
+          "pixels": 230400,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        },
+        {
+          "id": "right",
+          "pixels": 129600,
+          "meanRGB": 0,
+          "p95RGB": 0,
+          "p99RGB": 0,
+          "maxRGB": 0,
+          "activeOver20Percent": 0
+        }
+      ],
+      "seamBands": [
+        {
+          "x": 3840,
+          "pixels": 540,
+          "meanRGB": 0.333,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        },
+        {
+          "x": 6400,
+          "pixels": 540,
+          "meanRGB": 0.5,
+          "p95RGB": 1,
+          "p99RGB": 1,
+          "maxRGB": 1,
+          "activeOver20Percent": 0
+        }
+      ]
+    }
+  ],
+  "note": "One authoritative yaw is sent to all four contexts at each step. This is a sampled motion sequence, not a 60 Hz voyage certification."
+}

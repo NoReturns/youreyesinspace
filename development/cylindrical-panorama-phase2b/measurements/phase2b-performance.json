@@ -1,0 +1,188 @@
+[
+  {
+    "name": "2a",
+    "scale": "0.5",
+    "sectorRasterScale": 1,
+    "output": [
+      4160,
+      1080
+    ],
+    "target": [
+      1622,
+      1338
+    ],
+    "sceneSubmissions": 4,
+    "gpu": {
+      "averageMs": 1.72,
+      "worstMs": 4.26,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.68,
+      "worstMs": 1.2,
+      "samples": 120
+    },
+    "frame": {
+      "averageMs": 5.56,
+      "worstMs": 5.7,
+      "samples": 120
+    },
+    "sectorMemoryEstimateMiB": 66.2,
+    "outputEstimateMiB": 17.1
+  },
+  {
+    "name": "2a",
+    "scale": "1",
+    "sectorRasterScale": 1,
+    "output": [
+      8320,
+      2160
+    ],
+    "target": [
+      3244,
+      2675
+    ],
+    "sceneSubmissions": 4,
+    "gpu": {
+      "averageMs": 3.1,
+      "worstMs": 5.52,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.71,
+      "worstMs": 1.2,
+      "samples": 120
+    },
+    "frame": {
+      "averageMs": 5.56,
+      "worstMs": 5.7,
+      "samples": 120
+    },
+    "sectorMemoryEstimateMiB": 264.8,
+    "outputEstimateMiB": 68.6
+  },
+  {
+    "name": "2b-baseline",
+    "scale": "0.5",
+    "sectorRasterScale": 1,
+    "output": [
+      4160,
+      1080
+    ],
+    "target": [
+      1622,
+      1338
+    ],
+    "sceneSubmissions": 4,
+    "gpu": {
+      "averageMs": 1.31,
+      "worstMs": 3.27,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.72,
+      "worstMs": 1.3,
+      "samples": 120
+    },
+    "frame": {
+      "averageMs": 5.55,
+      "worstMs": 5.7,
+      "samples": 120
+    },
+    "sectorMemoryEstimateMiB": 66.2,
+    "outputEstimateMiB": 17.1
+  },
+  {
+    "name": "2b-baseline",
+    "scale": "1",
+    "sectorRasterScale": 1,
+    "output": [
+      8320,
+      2160
+    ],
+    "target": [
+      3244,
+      2675
+    ],
+    "sceneSubmissions": 4,
+    "gpu": {
+      "averageMs": 2.64,
+      "worstMs": 3.36,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.69,
+      "worstMs": 1.2,
+      "samples": 120
+    },
+    "frame": {
+      "averageMs": 5.83,
+      "worstMs": 11.3,
+      "samples": 120
+    },
+    "sectorMemoryEstimateMiB": 264.8,
+    "outputEstimateMiB": 68.6
+  },
+  {
+    "name": "2b-auto",
+    "scale": "0.5",
+    "sectorRasterScale": 1.25,
+    "output": [
+      4160,
+      1080
+    ],
+    "target": [
+      2028,
+      1672
+    ],
+    "sceneSubmissions": 4,
+    "gpu": {
+      "averageMs": 1.52,
+      "worstMs": 3.84,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.62,
+      "worstMs": 1.1,
+      "samples": 120
+    },
+    "frame": {
+      "averageMs": 5.56,
+      "worstMs": 5.7,
+      "samples": 120
+    },
+    "sectorMemoryEstimateMiB": 103.5,
+    "outputEstimateMiB": 17.1
+  },
+  {
+    "name": "2b-auto",
+    "scale": "1",
+    "sectorRasterScale": 1,
+    "output": [
+      8320,
+      2160
+    ],
+    "target": [
+      3244,
+      2675
+    ],
+    "sceneSubmissions": 4,
+    "gpu": {
+      "averageMs": 2.6,
+      "worstMs": 3.44,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.67,
+      "worstMs": 1.3,
+      "samples": 120
+    },
+    "frame": {
+      "averageMs": 5.79,
+      "worstMs": 11.1,
+      "samples": 120
+    },
+    "sectorMemoryEstimateMiB": 264.8,
+    "outputEstimateMiB": 68.6
+  }
+]

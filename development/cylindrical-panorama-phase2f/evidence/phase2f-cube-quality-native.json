@@ -1,0 +1,48 @@
+{
+  "roi": "native 1200x850 crop, right galaxy and black hole",
+  "cubeFaceMiBPerContext": {
+    "256": 4.5,
+    "512": 18.0,
+    "1024": 72.0
+  },
+  "comparisons": {
+    "256-512": {
+      "meanRGB": 0.0297,
+      "p95RGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 126.667,
+      "pixelsOver20": 470,
+      "pixels": 1020000
+    },
+    "512-1024": {
+      "meanRGB": 0.0033,
+      "p95RGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 119.667,
+      "pixelsOver20": 6,
+      "pixels": 1020000
+    },
+    "256-1024": {
+      "meanRGB": 0.033,
+      "p95RGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 182.667,
+      "pixelsOver20": 511,
+      "pixels": 1020000
+    }
+  },
+  "luminance8": {
+    "256": {
+      "mean": 3.788,
+      "peak": 246.932
+    },
+    "512": {
+      "mean": 3.759,
+      "peak": 246.932
+    },
+    "1024": {
+      "mean": 3.755,
+      "peak": 246.932
+    }
+  }
+}

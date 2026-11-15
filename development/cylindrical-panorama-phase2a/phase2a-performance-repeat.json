@@ -1,0 +1,85 @@
+{
+  "description": "Independent second 120-frame native panorama sample after preview restart.",
+  "cases": [
+    {
+      "post": false,
+      "mode": "rect",
+      "gpuElapsed": {
+        "averageMs": 2.6,
+        "worstMs": 4.24,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.19,
+        "worstMs": 0.5,
+        "samples": 120
+      },
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "sceneRenderSubmissions": 3
+    },
+    {
+      "post": false,
+      "mode": "cyl",
+      "gpuElapsed": {
+        "averageMs": 3.52,
+        "worstMs": 5.4,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.27,
+        "worstMs": 0.5,
+        "samples": 120
+      },
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "sceneRenderSubmissions": 4
+    },
+    {
+      "post": true,
+      "mode": "rect",
+      "gpuElapsed": {
+        "averageMs": 3.42,
+        "worstMs": 5.19,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.43,
+        "worstMs": 0.7,
+        "samples": 120
+      },
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "sceneRenderSubmissions": 3
+    },
+    {
+      "post": true,
+      "mode": "cyl",
+      "gpuElapsed": {
+        "averageMs": 4.7,
+        "worstMs": 6.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.49,
+        "worstMs": 1,
+        "samples": 120
+      },
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "sceneRenderSubmissions": 4
+    }
+  ]
+}

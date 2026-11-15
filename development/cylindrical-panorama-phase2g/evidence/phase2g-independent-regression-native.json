@@ -1,0 +1,142 @@
+{
+  "left-guard128-native": {
+    "left": {
+      "meanRGB": 0.000723,
+      "p99RGB": 0.0,
+      "maxRGB": 109.333,
+      "pixelsOver20": 31
+    },
+    "primary": {
+      "meanRGB": 3.4e-05,
+      "p99RGB": 0.0,
+      "maxRGB": 73.667,
+      "pixelsOver20": 2
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    }
+  },
+  "right-guard128-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.333,
+      "pixelsOver20": 0
+    },
+    "primary": {
+      "meanRGB": 1.2e-05,
+      "p99RGB": 0.0,
+      "maxRGB": 1.0,
+      "pixelsOver20": 0
+    },
+    "right": {
+      "meanRGB": 0.000197,
+      "p99RGB": 0.0,
+      "maxRGB": 164.667,
+      "pixelsOver20": 3
+    }
+  },
+  "internal-guard128-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    },
+    "primary": {
+      "meanRGB": 6e-06,
+      "p99RGB": 0.0,
+      "maxRGB": 14.667,
+      "pixelsOver20": 0
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    }
+  },
+  "away-guard128-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    },
+    "primary": {
+      "meanRGB": 4.2e-05,
+      "p99RGB": 0.0,
+      "maxRGB": 150.333,
+      "pixelsOver20": 1
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    }
+  },
+  "galaxy-stars-guard128-native": {
+    "left": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.333,
+      "pixelsOver20": 0
+    },
+    "primary": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.333,
+      "pixelsOver20": 0
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    }
+  },
+  "roll15-guard128-native": {
+    "left": {
+      "meanRGB": 0.00107,
+      "p99RGB": 0.0,
+      "maxRGB": 54.333,
+      "pixelsOver20": 20
+    },
+    "primary": {
+      "meanRGB": 7.6e-05,
+      "p99RGB": 0.0,
+      "maxRGB": 214.333,
+      "pixelsOver20": 2
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    }
+  },
+  "rearward-guard128-native": {
+    "left": {
+      "meanRGB": 0.00013,
+      "p99RGB": 0.0,
+      "maxRGB": 105.333,
+      "pixelsOver20": 12
+    },
+    "primary": {
+      "meanRGB": 1e-06,
+      "p99RGB": 0.0,
+      "maxRGB": 0.333,
+      "pixelsOver20": 0
+    },
+    "right": {
+      "meanRGB": 0.0,
+      "p99RGB": 0.0,
+      "maxRGB": 0.0,
+      "pixelsOver20": 0
+    }
+  }
+}

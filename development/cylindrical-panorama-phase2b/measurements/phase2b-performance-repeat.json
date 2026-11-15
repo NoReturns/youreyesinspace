@@ -1,0 +1,70 @@
+[
+  {
+    "sourceScale": "1",
+    "target": [
+      1622,
+      1338
+    ],
+    "gpu": {
+      "averageMs": 1.14,
+      "worstMs": 3.19,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.61,
+      "worstMs": 1.1,
+      "samples": 120
+    }
+  },
+  {
+    "sourceScale": "auto",
+    "target": [
+      2028,
+      1672
+    ],
+    "gpu": {
+      "averageMs": 1.48,
+      "worstMs": 3.8,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.63,
+      "worstMs": 1,
+      "samples": 120
+    }
+  },
+  {
+    "sourceScale": "1",
+    "target": [
+      1622,
+      1338
+    ],
+    "gpu": {
+      "averageMs": 1.14,
+      "worstMs": 2.44,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.64,
+      "worstMs": 1.1,
+      "samples": 120
+    }
+  },
+  {
+    "sourceScale": "auto",
+    "target": [
+      2028,
+      1672
+    ],
+    "gpu": {
+      "averageMs": 1.45,
+      "worstMs": 2.69,
+      "samples": 120
+    },
+    "cpu": {
+      "averageMs": 0.64,
+      "worstMs": 1.4,
+      "samples": 120
+    }
+  }
+]

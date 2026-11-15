@@ -1,0 +1,247 @@
+{
+  "description": "Mask silhouettes use the exact fixture positions and equatorial radii; source-overlap RGB compares identical cylindrical output pixels forced through adjacent sectors. Coordinates are top-left virtual physical pixels.",
+  "bodyFraming50Percent": [
+    {
+      "id": "earth",
+      "angleDeg": -38,
+      "rect": {
+        "centerPhysical": [
+          3547,
+          1289
+        ],
+        "silhouettePhysical": [
+          588,
+          464
+        ],
+        "pixels": 53378
+      },
+      "cyl": {
+        "centerPhysical": [
+          3840,
+          1245
+        ],
+        "silhouettePhysical": [
+          362,
+          364
+        ],
+        "pixels": 25775
+      }
+    },
+    {
+      "id": "saturn",
+      "angleDeg": -33,
+      "rect": {
+        "centerPhysical": [
+          3865,
+          1226
+        ],
+        "silhouettePhysical": [
+          340,
+          286
+        ],
+        "pixels": 19195
+      },
+      "cyl": {
+        "centerPhysical": [
+          4042,
+          1203
+        ],
+        "silhouettePhysical": [
+          238,
+          240
+        ],
+        "pixels": 11171
+      }
+    },
+    {
+      "id": "mars",
+      "angleDeg": 31,
+      "rect": {
+        "centerPhysical": [
+          6770,
+          1414
+        ],
+        "silhouettePhysical": [
+          242,
+          210
+        ],
+        "pixels": 9918
+      },
+      "cyl": {
+        "centerPhysical": [
+          6627,
+          1366
+        ],
+        "silhouettePhysical": [
+          176,
+          178
+        ],
+        "pixels": 6169
+      }
+    },
+    {
+      "id": "venus",
+      "angleDeg": -83,
+      "rect": {
+        "visible": false
+      },
+      "cyl": {
+        "centerPhysical": [
+          2020,
+          878
+        ],
+        "silhouettePhysical": [
+          182,
+          186
+        ],
+        "pixels": 6700
+      }
+    }
+  ],
+  "overlap50PercentRaw": [
+    {
+      "boundaryDeg": -83,
+      "physicalX": 2021.1,
+      "sourcePair": [
+        0,
+        1
+      ],
+      "activePixels": 3168,
+      "meanRgbDelta8bit": 1.7,
+      "worstRgbDelta8bit": 99,
+      "over20Fraction": 0.0095
+    },
+    {
+      "boundaryDeg": -33,
+      "physicalX": 4042.2,
+      "sourcePair": [
+        1,
+        2
+      ],
+      "activePixels": 4126,
+      "meanRgbDelta8bit": 6.25,
+      "worstRgbDelta8bit": 187,
+      "over20Fraction": 0.0533
+    },
+    {
+      "boundaryDeg": 17,
+      "physicalX": 6063.3,
+      "sourcePair": [
+        2,
+        3
+      ],
+      "activePixels": 292,
+      "meanRgbDelta8bit": 17.74,
+      "worstRgbDelta8bit": 226,
+      "over20Fraction": 0.2021
+    }
+  ],
+  "overlap50PercentReachPost": [
+    {
+      "boundaryDeg": -83,
+      "physicalX": 2021.1,
+      "sourcePair": [
+        0,
+        1
+      ],
+      "activePixels": 3278,
+      "meanRgbDelta8bit": 0.89,
+      "worstRgbDelta8bit": 77,
+      "over20Fraction": 0.0031
+    },
+    {
+      "boundaryDeg": -33,
+      "physicalX": 4042.2,
+      "sourcePair": [
+        1,
+        2
+      ],
+      "activePixels": 12537,
+      "meanRgbDelta8bit": 1.4,
+      "worstRgbDelta8bit": 65.67,
+      "over20Fraction": 0.0035
+    },
+    {
+      "boundaryDeg": 17,
+      "physicalX": 6063.3,
+      "sourcePair": [
+        2,
+        3
+      ],
+      "activePixels": 12357,
+      "meanRgbDelta8bit": 0.61,
+      "worstRgbDelta8bit": 46.33,
+      "over20Fraction": 0.0015
+    }
+  ],
+  "nativeGeometrySeams": {
+    "rect": [
+      {
+        "seamX": 3840,
+        "monitorEdgeDeltaPx": 0
+      },
+      {
+        "seamX": 6400,
+        "monitorEdgeDeltaPx": 0
+      }
+    ],
+    "cylindrical": [
+      {
+        "seamX": 3840,
+        "monitorEdgeDeltaPx": 0,
+        "overlapSectorPair": [
+          1,
+          2
+        ],
+        "samePixelSectorDeltaPx": 0.5
+      },
+      {
+        "seamX": 6400,
+        "monitorEdgeDeltaPx": 0,
+        "overlapSectorPair": [
+          3,
+          2
+        ],
+        "samePixelSectorDeltaPx": 0
+      }
+    ]
+  },
+  "blackHoleOverlap25Percent": [
+    {
+      "boundaryDeg": -83,
+      "physicalX": 2021.1,
+      "sourcePair": [
+        0,
+        1
+      ],
+      "activePixels": 1443,
+      "meanRgbDelta8bit": 8.12,
+      "worstRgbDelta8bit": 152,
+      "over20Fraction": 0.1192
+    },
+    {
+      "boundaryDeg": -33,
+      "physicalX": 4042.2,
+      "sourcePair": [
+        1,
+        2
+      ],
+      "activePixels": 3015,
+      "meanRgbDelta8bit": 4.66,
+      "worstRgbDelta8bit": 112.67,
+      "over20Fraction": 0.0507
+    },
+    {
+      "boundaryDeg": 17,
+      "physicalX": 6063.3,
+      "sourcePair": [
+        2,
+        3
+      ],
+      "activePixels": 3235,
+      "meanRgbDelta8bit": 2.52,
+      "worstRgbDelta8bit": 84.67,
+      "over20Fraction": 0.0244
+    }
+  ]
+}

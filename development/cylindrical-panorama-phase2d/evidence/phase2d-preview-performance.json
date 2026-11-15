@@ -1,0 +1,61 @@
+{
+  "outputScale": 0.25,
+  "output": [
+    2080,
+    540
+  ],
+  "sectorTargets": [
+    [
+      811,
+      669
+    ],
+    [
+      811,
+      669
+    ],
+    [
+      811,
+      669
+    ],
+    [
+      811,
+      669
+    ]
+  ],
+  "samplesPerCondition": 12,
+  "timerAvailable": true,
+  "results": [
+    {
+      "bar": true,
+      "cpuSubmission": {
+        "averageMs": 0.45,
+        "worstMs": 0.9,
+        "samples": 12
+      },
+      "gpuElapsed": {
+        "averageMs": 0.66,
+        "worstMs": 0.86,
+        "samples": 12
+      },
+      "gpuQueriesAvailable": 12,
+      "gpuDisjoint": false,
+      "note": "GPU timer queries cover scene and composition; CPU submission excludes gl.finish and query wait."
+    },
+    {
+      "bar": false,
+      "cpuSubmission": {
+        "averageMs": 0.5,
+        "worstMs": 0.6,
+        "samples": 12
+      },
+      "gpuElapsed": {
+        "averageMs": 0.59,
+        "worstMs": 0.81,
+        "samples": 12
+      },
+      "gpuQueriesAvailable": 12,
+      "gpuDisjoint": false,
+      "note": "GPU timer queries cover scene and composition; CPU submission excludes gl.finish and query wait."
+    }
+  ]
+}

@@ -1,0 +1,811 @@
+{
+  "fixture": {
+    "mode": "cyl",
+    "view": "all",
+    "outputScale": 0.25,
+    "virtualDesktop": [
+      8320,
+      2160
+    ],
+    "outputBuffer": [
+      2080,
+      540
+    ],
+    "displays": [
+      {
+        "id": "left",
+        "label": "Left 4K",
+        "x": 0,
+        "y": 0,
+        "width": 3840,
+        "height": 2160,
+        "dpr": 1.5
+      },
+      {
+        "id": "primary",
+        "label": "Primary 1440p",
+        "x": 3840,
+        "y": 720,
+        "width": 2560,
+        "height": 1440,
+        "dpr": 1
+      },
+      {
+        "id": "right",
+        "label": "Right 1080p",
+        "x": 6400,
+        "y": 1080,
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1
+      }
+    ],
+    "rectVerticalFovDeg": 50,
+    "compositionShiftPx": 1216,
+    "cylinderFocalPx": 2316,
+    "cylinderCoverageDeg": [
+      "-133.00",
+      "72.83"
+    ],
+    "sectorCentersDeg": [
+      -108,
+      -58,
+      -8,
+      42
+    ],
+    "sectorTarget": [
+      1014,
+      836
+    ],
+    "sectorRasterScale": 1.25,
+    "postprocessing": "Reach RenderPass + UnrealBloomPass + OutputPass per source view",
+    "sectorSamples": 0,
+    "sceneRenderSubmissions": 4,
+    "reachFixtures": [
+      {
+        "id": "earth",
+        "angleDeg": -38,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      },
+      {
+        "id": "saturn",
+        "angleDeg": -33,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": true
+      },
+      {
+        "id": "mars",
+        "angleDeg": 31,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      },
+      {
+        "id": "venus",
+        "angleDeg": -83,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      }
+    ],
+    "browserErrors": [],
+    "estimatedSectorColorDepthMiB": 25.9,
+    "estimatedOutputRGBA8MiB": 4.3,
+    "postComposerSizes": [
+      [
+        811,
+        669
+      ],
+      [
+        1014,
+        836
+      ]
+    ],
+    "minimumPostPingPongRGBA8MiB": 10.6,
+    "maxTextureSize": 16384,
+    "maxRenderbufferSize": 16384,
+    "maxSamples": 8,
+    "frameInterval": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 5.57,
+        "worstMs": 5.6,
+        "samples": 6
+      }
+    },
+    "cpuSubmission": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 0.8,
+        "worstMs": 2,
+        "samples": 6
+      }
+    },
+    "gpuElapsed": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 3.27,
+        "worstMs": 4.68,
+        "samples": 6
+      }
+    },
+    "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+  },
+  "yawSequence": [
+    {
+      "yawOffsetDeg": -5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 11,
+          "meanJoinJump": 12.03,
+          "meanNeighbourJump": 20.29,
+          "meanPositiveExcess": 0.89,
+          "peakPositiveExcess": 9.83
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -4.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 4,
+          "meanJoinJump": 85.5,
+          "meanNeighbourJump": 29.79,
+          "meanPositiveExcess": 55.71,
+          "peakPositiveExcess": 108
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 11,
+          "meanJoinJump": 33.27,
+          "meanNeighbourJump": 22.36,
+          "meanPositiveExcess": 12.33,
+          "peakPositiveExcess": 46.17
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -4,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 5,
+          "meanJoinJump": 7.67,
+          "meanNeighbourJump": 32.77,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 7,
+          "meanJoinJump": 5,
+          "meanNeighbourJump": 7.45,
+          "meanPositiveExcess": 0.55,
+          "peakPositiveExcess": 3.83
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 4,
+          "meanJoinJump": 4.33,
+          "meanNeighbourJump": 84.67,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -3.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 6,
+          "meanJoinJump": 13.5,
+          "meanNeighbourJump": 28.69,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 11,
+          "meanJoinJump": 5.55,
+          "meanNeighbourJump": 8.41,
+          "meanPositiveExcess": 2.92,
+          "peakPositiveExcess": 12.67
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 3,
+          "meanJoinJump": 55.44,
+          "meanNeighbourJump": 57.28,
+          "meanPositiveExcess": 2.28,
+          "peakPositiveExcess": 5.67
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -3,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 6,
+          "meanJoinJump": 24.83,
+          "meanNeighbourJump": 32.47,
+          "meanPositiveExcess": 0.44,
+          "peakPositiveExcess": 2.67
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 22,
+          "meanJoinJump": 11.08,
+          "meanNeighbourJump": 57.44,
+          "meanPositiveExcess": 1.21,
+          "peakPositiveExcess": 21.5
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -2.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 24,
+          "meanJoinJump": 44.4,
+          "meanNeighbourJump": 39.18,
+          "meanPositiveExcess": 8.86,
+          "peakPositiveExcess": 25.67
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 37,
+          "meanJoinJump": 16.47,
+          "meanNeighbourJump": 18.46,
+          "meanPositiveExcess": 6.79,
+          "peakPositiveExcess": 80.5
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -2,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 38,
+          "meanJoinJump": 14.73,
+          "meanNeighbourJump": 15.67,
+          "meanPositiveExcess": 2.56,
+          "peakPositiveExcess": 38
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 47,
+          "meanJoinJump": 8.91,
+          "meanNeighbourJump": 7.55,
+          "meanPositiveExcess": 3.21,
+          "peakPositiveExcess": 54.17
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 4,
+          "meanJoinJump": 69.17,
+          "meanNeighbourJump": 31.88,
+          "meanPositiveExcess": 37.29,
+          "peakPositiveExcess": 84.33
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -1.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 50,
+          "meanJoinJump": 7.47,
+          "meanNeighbourJump": 8.96,
+          "meanPositiveExcess": 2.27,
+          "peakPositiveExcess": 34
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 54,
+          "meanJoinJump": 7.29,
+          "meanNeighbourJump": 6.76,
+          "meanPositiveExcess": 1.82,
+          "peakPositiveExcess": 30.5
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -1,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 49,
+          "meanJoinJump": 3.4,
+          "meanNeighbourJump": 3.37,
+          "meanPositiveExcess": 0.7,
+          "peakPositiveExcess": 19.67
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 58,
+          "meanJoinJump": 3.75,
+          "meanNeighbourJump": 5.18,
+          "meanPositiveExcess": 0.9,
+          "peakPositiveExcess": 6
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 4,
+          "meanJoinJump": 60.67,
+          "meanNeighbourJump": 45.5,
+          "meanPositiveExcess": 15.17,
+          "peakPositiveExcess": 28.33
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": -0.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 51,
+          "meanJoinJump": 1.82,
+          "meanNeighbourJump": 1.97,
+          "meanPositiveExcess": 0.34,
+          "peakPositiveExcess": 2
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 60,
+          "meanJoinJump": 1.97,
+          "meanNeighbourJump": 2.88,
+          "meanPositiveExcess": 0.45,
+          "peakPositiveExcess": 3.67
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 0,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 50,
+          "meanJoinJump": 1.76,
+          "meanNeighbourJump": 2.5,
+          "meanPositiveExcess": 0.29,
+          "peakPositiveExcess": 2.33
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 65,
+          "meanJoinJump": 1.79,
+          "meanNeighbourJump": 2.87,
+          "meanPositiveExcess": 0.42,
+          "peakPositiveExcess": 4.17
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 0.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 52,
+          "meanJoinJump": 8.39,
+          "meanNeighbourJump": 5.11,
+          "meanPositiveExcess": 4.4,
+          "peakPositiveExcess": 123.17
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 71,
+          "meanJoinJump": 10.82,
+          "meanNeighbourJump": 10.12,
+          "meanPositiveExcess": 2.73,
+          "peakPositiveExcess": 57
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 2,
+          "meanJoinJump": 0.67,
+          "meanNeighbourJump": 29.5,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 1,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 45,
+          "meanJoinJump": 7.17,
+          "meanNeighbourJump": 7.39,
+          "meanPositiveExcess": 0.76,
+          "peakPositiveExcess": 4.33
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 84,
+          "meanJoinJump": 14.4,
+          "meanNeighbourJump": 16,
+          "meanPositiveExcess": 3.99,
+          "peakPositiveExcess": 49.17
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 1.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 40,
+          "meanJoinJump": 11.44,
+          "meanNeighbourJump": 11.91,
+          "meanPositiveExcess": 1.55,
+          "peakPositiveExcess": 20.67
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 88,
+          "meanJoinJump": 16.2,
+          "meanNeighbourJump": 13.36,
+          "meanPositiveExcess": 6.43,
+          "peakPositiveExcess": 47.83
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 2,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 29,
+          "meanJoinJump": 27.84,
+          "meanNeighbourJump": 24.94,
+          "meanPositiveExcess": 4.61,
+          "peakPositiveExcess": 16.33
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 94,
+          "meanJoinJump": 14.01,
+          "meanNeighbourJump": 16.38,
+          "meanPositiveExcess": 3.61,
+          "peakPositiveExcess": 53
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 2.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 2,
+          "meanJoinJump": 0.33,
+          "meanNeighbourJump": 4.5,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 103,
+          "meanJoinJump": 13.86,
+          "meanNeighbourJump": 14.56,
+          "meanPositiveExcess": 3.98,
+          "peakPositiveExcess": 38.67
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 3,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 2,
+          "meanJoinJump": 0,
+          "meanNeighbourJump": 7.5,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 106,
+          "meanJoinJump": 13.31,
+          "meanNeighbourJump": 11.15,
+          "meanPositiveExcess": 5.05,
+          "peakPositiveExcess": 32
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 3.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 3,
+          "meanJoinJump": 5.89,
+          "meanNeighbourJump": 42.33,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 102,
+          "meanJoinJump": 12.06,
+          "meanNeighbourJump": 12.17,
+          "meanPositiveExcess": 3.52,
+          "peakPositiveExcess": 36.67
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 4,
+          "meanJoinJump": 67.25,
+          "meanNeighbourJump": 26.5,
+          "meanPositiveExcess": 40.96,
+          "peakPositiveExcess": 91.33
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 4,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 4,
+          "meanJoinJump": 37.42,
+          "meanNeighbourJump": 72.88,
+          "meanPositiveExcess": 0,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 95,
+          "meanJoinJump": 11.28,
+          "meanNeighbourJump": 12.7,
+          "meanPositiveExcess": 2.62,
+          "peakPositiveExcess": 32
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 4.5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 99,
+          "meanJoinJump": 9.82,
+          "meanNeighbourJump": 10.32,
+          "meanPositiveExcess": 3.66,
+          "peakPositiveExcess": 46
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    },
+    {
+      "yawOffsetDeg": 5,
+      "boundaries": [
+        {
+          "angleDeg": -83,
+          "physicalX": 2021.1,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        },
+        {
+          "angleDeg": -33,
+          "physicalX": 4042.2,
+          "activeRows": 98,
+          "meanJoinJump": 9.6,
+          "meanNeighbourJump": 7.58,
+          "meanPositiveExcess": 3.93,
+          "peakPositiveExcess": 60.33
+        },
+        {
+          "angleDeg": 17,
+          "physicalX": 6063.3,
+          "activeRows": 0,
+          "meanJoinJump": null,
+          "meanNeighbourJump": null,
+          "meanPositiveExcess": null,
+          "peakPositiveExcess": 0
+        }
+      ]
+    }
+  ]
+}

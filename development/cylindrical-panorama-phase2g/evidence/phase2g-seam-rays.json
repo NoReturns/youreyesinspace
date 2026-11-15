@@ -1,0 +1,242 @@
+[
+  {
+    "xCenter": 3838.5,
+    "virtualY": 1000,
+    "thetaDeg": -38.036382,
+    "verticalAngleDeg": 1.978342,
+    "rayCamera": [
+      -0.6157945,
+      0.0345217,
+      -0.7871502
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3839.5,
+    "virtualY": 1000,
+    "thetaDeg": -38.011643,
+    "verticalAngleDeg": 1.978342,
+    "rayCamera": [
+      -0.6154545,
+      0.0345217,
+      -0.787416
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3840.5,
+    "virtualY": 1000,
+    "thetaDeg": -37.986904,
+    "verticalAngleDeg": 1.978342,
+    "rayCamera": [
+      -0.6151145,
+      0.0345217,
+      -0.7876817
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3841.5,
+    "virtualY": 1000,
+    "thetaDeg": -37.962165,
+    "verticalAngleDeg": 1.978342,
+    "rayCamera": [
+      -0.6147743,
+      0.0345217,
+      -0.7879472
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3838.5,
+    "virtualY": 1050,
+    "thetaDeg": -38.036382,
+    "verticalAngleDeg": 0.742132,
+    "rayCamera": [
+      -0.61611,
+      0.0129523,
+      -0.7875536
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3839.5,
+    "virtualY": 1050,
+    "thetaDeg": -38.011643,
+    "verticalAngleDeg": 0.742132,
+    "rayCamera": [
+      -0.6157699,
+      0.0129523,
+      -0.7878195
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3840.5,
+    "virtualY": 1050,
+    "thetaDeg": -37.986904,
+    "verticalAngleDeg": 0.742132,
+    "rayCamera": [
+      -0.6154297,
+      0.0129523,
+      -0.7880853
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3841.5,
+    "virtualY": 1050,
+    "thetaDeg": -37.962165,
+    "verticalAngleDeg": 0.742132,
+    "rayCamera": [
+      -0.6150894,
+      0.0129523,
+      -0.788351
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3838.5,
+    "virtualY": 1080,
+    "thetaDeg": -38.036382,
+    "verticalAngleDeg": 0.0,
+    "rayCamera": [
+      -0.6161617,
+      0.0,
+      -0.7876197
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3839.5,
+    "virtualY": 1080,
+    "thetaDeg": -38.011643,
+    "verticalAngleDeg": 0.0,
+    "rayCamera": [
+      -0.6158216,
+      0.0,
+      -0.7878856
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3840.5,
+    "virtualY": 1080,
+    "thetaDeg": -37.986904,
+    "verticalAngleDeg": 0.0,
+    "rayCamera": [
+      -0.6154813,
+      0.0,
+      -0.7881515
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3841.5,
+    "virtualY": 1080,
+    "thetaDeg": -37.962165,
+    "verticalAngleDeg": 0.0,
+    "rayCamera": [
+      -0.615141,
+      0.0,
+      -0.7884171
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3838.5,
+    "virtualY": 1100,
+    "thetaDeg": -38.036382,
+    "verticalAngleDeg": -0.49477,
+    "rayCamera": [
+      -0.6161388,
+      -0.0086353,
+      -0.7875903
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3839.5,
+    "virtualY": 1100,
+    "thetaDeg": -38.011643,
+    "verticalAngleDeg": -0.49477,
+    "rayCamera": [
+      -0.6157986,
+      -0.0086353,
+      -0.7878563
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3840.5,
+    "virtualY": 1100,
+    "thetaDeg": -37.986904,
+    "verticalAngleDeg": -0.49477,
+    "rayCamera": [
+      -0.6154584,
+      -0.0086353,
+      -0.7881221
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3841.5,
+    "virtualY": 1100,
+    "thetaDeg": -37.962165,
+    "verticalAngleDeg": -0.49477,
+    "rayCamera": [
+      -0.615118,
+      -0.0086353,
+      -0.7883877
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3838.5,
+    "virtualY": 1150,
+    "thetaDeg": -38.036382,
+    "verticalAngleDeg": -1.731211,
+    "rayCamera": [
+      -0.6158805,
+      -0.0302107,
+      -0.7872601
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3839.5,
+    "virtualY": 1150,
+    "thetaDeg": -38.011643,
+    "verticalAngleDeg": -1.731211,
+    "rayCamera": [
+      -0.6155405,
+      -0.0302107,
+      -0.787526
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3840.5,
+    "virtualY": 1150,
+    "thetaDeg": -37.986904,
+    "verticalAngleDeg": -1.731211,
+    "rayCamera": [
+      -0.6152004,
+      -0.0302107,
+      -0.7877917
+    ],
+    "nearestSectorDeg": -57.997
+  },
+  {
+    "xCenter": 3841.5,
+    "virtualY": 1150,
+    "thetaDeg": -37.962165,
+    "verticalAngleDeg": -1.731211,
+    "rayCamera": [
+      -0.6148602,
+      -0.0302107,
+      -0.7880573
+    ],
+    "nearestSectorDeg": -57.997
+  }
+]

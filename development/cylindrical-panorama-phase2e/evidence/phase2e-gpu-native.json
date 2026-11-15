@@ -1,0 +1,127 @@
+{
+  "scale": 1,
+  "output": [
+    8320,
+    2160
+  ],
+  "samplesPerMode": 4,
+  "results": [
+    {
+      "mode": "off",
+      "cpuSubmission": {
+        "averageMs": 0.4,
+        "worstMs": 0.5,
+        "samples": 4
+      },
+      "gpuElapsed": {
+        "averageMs": 2.66,
+        "worstMs": 2.9,
+        "samples": 4
+      },
+      "gpuQueriesAvailable": 4,
+      "gpuDisjoint": false,
+      "sceneSubmissions": 4,
+      "sourceTargets": [
+        [
+          3244,
+          2675,
+          1009
+        ],
+        [
+          3244,
+          2675,
+          1009
+        ],
+        [
+          3244,
+          2675,
+          1009
+        ],
+        [
+          3244,
+          2675,
+          1009
+        ]
+      ],
+      "cubeFace": null
+    },
+    {
+      "mode": "sector",
+      "cpuSubmission": {
+        "averageMs": 0.35,
+        "worstMs": 0.5,
+        "samples": 4
+      },
+      "gpuElapsed": {
+        "averageMs": 3.3,
+        "worstMs": 3.46,
+        "samples": 4
+      },
+      "gpuQueriesAvailable": 4,
+      "gpuDisjoint": false,
+      "sceneSubmissions": 4,
+      "sourceTargets": [
+        [
+          3244,
+          2675,
+          1009
+        ],
+        [
+          3244,
+          2675,
+          1009
+        ],
+        [
+          3244,
+          2675,
+          1009
+        ],
+        [
+          3244,
+          2675,
+          1009
+        ]
+      ],
+      "cubeFace": null
+    },
+    {
+      "mode": "panorama",
+      "cpuSubmission": {
+        "averageMs": 0.72,
+        "worstMs": 0.9,
+        "samples": 4
+      },
+      "gpuElapsed": {
+        "averageMs": 2.43,
+        "worstMs": 2.72,
+        "samples": 4
+      },
+      "gpuQueriesAvailable": 4,
+      "gpuDisjoint": false,
+      "sceneSubmissions": 10,
+      "sourceTargets": [
+        [
+          3244,
+          2675,
+          1016
+        ],
+        [
+          3244,
+          2675,
+          1016
+        ],
+        [
+          3244,
+          2675,
+          1016
+        ],
+        [
+          3244,
+          2675,
+          1016
+        ]
+      ],
+      "cubeFace": 512
+    }
+  ]
+}

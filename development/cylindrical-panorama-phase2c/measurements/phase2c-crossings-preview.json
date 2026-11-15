@@ -1,0 +1,1164 @@
+{
+  "original": {
+    "fixture": {
+      "mode": "cyl",
+      "view": "all",
+      "outputScale": 0.5,
+      "galaxyShader": "original",
+      "galaxyDistanceRadii": 15,
+      "virtualDesktop": [
+        8320,
+        2160
+      ],
+      "outputBuffer": [
+        4160,
+        1080
+      ],
+      "displays": [
+        {
+          "id": "left",
+          "label": "Left 4K",
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.5
+        },
+        {
+          "id": "primary",
+          "label": "Primary 1440p",
+          "x": 3840,
+          "y": 720,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        },
+        {
+          "id": "right",
+          "label": "Right 1080p",
+          "x": 6400,
+          "y": 1080,
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 1216,
+      "cylinderFocalPx": 2316,
+      "cylinderCoverageDeg": [
+        "-133.00",
+        "72.83"
+      ],
+      "sectorCentersDeg": [
+        -108,
+        -58,
+        -8,
+        42
+      ],
+      "sectorTarget": [
+        1622,
+        1338
+      ],
+      "sectorRasterScale": 1,
+      "postprocessing": "Reach RenderPass + UnrealBloomPass + OutputPass per source view",
+      "sectorSamples": 0,
+      "sceneRenderSubmissions": 4,
+      "reachFixtures": [
+        {
+          "id": "earth",
+          "angleDeg": -38,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "saturn",
+          "angleDeg": -33,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": true
+        },
+        {
+          "id": "mars",
+          "angleDeg": 31,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "venus",
+          "angleDeg": -83,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        }
+      ],
+      "browserErrors": [],
+      "estimatedSectorColorDepthMiB": 66.2,
+      "estimatedOutputRGBA8MiB": 17.1,
+      "postComposerSizes": [
+        [
+          1622,
+          1338
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 16.6,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "maxSamples": 8,
+      "frameInterval": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 5.57,
+          "worstMs": 5.6,
+          "samples": 6
+        }
+      },
+      "cpuSubmission": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 0.55,
+          "worstMs": 0.6,
+          "samples": 6
+        }
+      },
+      "gpuElapsed": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 4.45,
+          "worstMs": 5.63,
+          "samples": 5
+        }
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    },
+    "galaxyCrossings": [
+      {
+        "id": "internal-sector",
+        "joinPhysicalX": 6063.17,
+        "frames": [
+          {
+            "yawDeg": -27,
+            "expectedCenterPhysical": [
+              5901.48,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 12388,
+              "widthPhysicalPx": 290,
+              "heightPhysicalPx": 266,
+              "centroidPhysical": [
+                5899.38,
+                586.45
+              ],
+              "centroidErrorPhysicalPx": 2.46,
+              "momentAxisRatio": 1.33,
+              "momentAxisAngleDeg": 63.74,
+              "integratedBrightness": 694250.7
+            },
+            "join": {
+              "activeRows": 63,
+              "meanJoinJump": 8.95,
+              "meanNeighbourJump": 0.56,
+              "meanPositiveExcess": 8.39,
+              "peakPositiveExcess": 10.5
+            }
+          },
+          {
+            "yawDeg": -26,
+            "expectedCenterPhysical": [
+              5941.91,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 11987,
+              "widthPhysicalPx": 270,
+              "heightPhysicalPx": 262,
+              "centroidPhysical": [
+                5939.2,
+                586.27
+              ],
+              "centroidErrorPhysicalPx": 3.07,
+              "momentAxisRatio": 1.344,
+              "momentAxisAngleDeg": 65.31,
+              "integratedBrightness": 680309.3
+            },
+            "join": {
+              "activeRows": 132,
+              "meanJoinJump": 15.26,
+              "meanNeighbourJump": 0.25,
+              "meanPositiveExcess": 15.01,
+              "peakPositiveExcess": 30
+            }
+          },
+          {
+            "yawDeg": -25,
+            "expectedCenterPhysical": [
+              5982.33,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 10814,
+              "widthPhysicalPx": 228,
+              "heightPhysicalPx": 262,
+              "centroidPhysical": [
+                5976.75,
+                584.84
+              ],
+              "centroidErrorPhysicalPx": 6.27,
+              "momentAxisRatio": 1.366,
+              "momentAxisAngleDeg": 71.75,
+              "integratedBrightness": 650102.3
+            },
+            "join": {
+              "activeRows": 132,
+              "meanJoinJump": 25.76,
+              "meanNeighbourJump": 0.71,
+              "meanPositiveExcess": 25.05,
+              "peakPositiveExcess": 43.33
+            }
+          },
+          {
+            "yawDeg": -24,
+            "expectedCenterPhysical": [
+              6022.75,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 9234,
+              "widthPhysicalPx": 210,
+              "heightPhysicalPx": 262,
+              "centroidPhysical": [
+                6008,
+                582.99
+              ],
+              "centroidErrorPhysicalPx": 15.49,
+              "momentAxisRatio": 1.522,
+              "momentAxisAngleDeg": 77.96,
+              "integratedBrightness": 556105.7
+            },
+            "join": {
+              "activeRows": 171,
+              "meanJoinJump": 31.25,
+              "meanNeighbourJump": 1.93,
+              "meanPositiveExcess": 29.32,
+              "peakPositiveExcess": 108.17
+            }
+          },
+          {
+            "yawDeg": -23,
+            "expectedCenterPhysical": [
+              6063.17,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 9015,
+              "widthPhysicalPx": 212,
+              "heightPhysicalPx": 256,
+              "centroidPhysical": [
+                6045.53,
+                582.15
+              ],
+              "centroidErrorPhysicalPx": 18.5,
+              "momentAxisRatio": 1.528,
+              "momentAxisAngleDeg": 77.49,
+              "integratedBrightness": 506306.3
+            },
+            "join": {
+              "activeRows": 159,
+              "meanJoinJump": 2.62,
+              "meanNeighbourJump": 1.89,
+              "meanPositiveExcess": 1.01,
+              "peakPositiveExcess": 10
+            }
+          },
+          {
+            "yawDeg": -22,
+            "expectedCenterPhysical": [
+              6103.59,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 8911,
+              "widthPhysicalPx": 214,
+              "heightPhysicalPx": 256,
+              "centroidPhysical": [
+                6088.23,
+                582.85
+              ],
+              "centroidErrorPhysicalPx": 16.12,
+              "momentAxisRatio": 1.478,
+              "momentAxisAngleDeg": 75.25,
+              "integratedBrightness": 476230.3
+            },
+            "join": {
+              "activeRows": 151,
+              "meanJoinJump": 28.52,
+              "meanNeighbourJump": 2.5,
+              "meanPositiveExcess": 26.02,
+              "peakPositiveExcess": 96.5
+            }
+          },
+          {
+            "yawDeg": -21,
+            "expectedCenterPhysical": [
+              6144.01,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 7958,
+              "widthPhysicalPx": 214,
+              "heightPhysicalPx": 256,
+              "centroidPhysical": [
+                6137.77,
+                584.25
+              ],
+              "centroidErrorPhysicalPx": 7.15,
+              "momentAxisRatio": 1.576,
+              "momentAxisAngleDeg": 77.2,
+              "integratedBrightness": 411594.7
+            },
+            "join": {
+              "activeRows": 130,
+              "meanJoinJump": 19.64,
+              "meanNeighbourJump": 1.4,
+              "meanPositiveExcess": 18.24,
+              "peakPositiveExcess": 40.67
+            }
+          },
+          {
+            "yawDeg": -20,
+            "expectedCenterPhysical": [
+              6184.44,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 7234,
+              "widthPhysicalPx": 214,
+              "heightPhysicalPx": 256,
+              "centroidPhysical": [
+                6182.77,
+                586.62
+              ],
+              "centroidErrorPhysicalPx": 2,
+              "momentAxisRatio": 1.783,
+              "momentAxisAngleDeg": 85.24,
+              "integratedBrightness": 408985.7
+            },
+            "join": {
+              "activeRows": 126,
+              "meanJoinJump": 15.12,
+              "meanNeighbourJump": 0.28,
+              "meanPositiveExcess": 14.84,
+              "peakPositiveExcess": 28.5
+            }
+          },
+          {
+            "yawDeg": -19,
+            "expectedCenterPhysical": [
+              6224.86,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 7356,
+              "widthPhysicalPx": 160,
+              "heightPhysicalPx": 260,
+              "centroidPhysical": [
+                6224.07,
+                586.86
+              ],
+              "centroidErrorPhysicalPx": 1.17,
+              "momentAxisRatio": 1.854,
+              "momentAxisAngleDeg": 86.07,
+              "integratedBrightness": 423218.7
+            },
+            "join": {
+              "activeRows": 29,
+              "meanJoinJump": 6.83,
+              "meanNeighbourJump": 0.45,
+              "meanPositiveExcess": 6.37,
+              "peakPositiveExcess": 6.67
+            }
+          }
+        ]
+      },
+      {
+        "id": "monitor",
+        "joinPhysicalX": 6400,
+        "frames": [
+          {
+            "yawDeg": -18,
+            "expectedCenterPhysical": [
+              6265.28,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 7669,
+              "widthPhysicalPx": 168,
+              "heightPhysicalPx": 260,
+              "centroidPhysical": [
+                6264.48,
+                586.88
+              ],
+              "centroidErrorPhysicalPx": 1.16,
+              "momentAxisRatio": 1.811,
+              "momentAxisAngleDeg": 85.76,
+              "integratedBrightness": 440089
+            },
+            "join": {
+              "activeRows": 0,
+              "meanJoinJump": null,
+              "meanNeighbourJump": null,
+              "meanPositiveExcess": null,
+              "peakPositiveExcess": 0
+            }
+          },
+          {
+            "yawDeg": -17,
+            "expectedCenterPhysical": [
+              6305.7,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 7983,
+              "widthPhysicalPx": 174,
+              "heightPhysicalPx": 264,
+              "centroidPhysical": [
+                6304.91,
+                586.88
+              ],
+              "centroidErrorPhysicalPx": 1.15,
+              "momentAxisRatio": 1.775,
+              "momentAxisAngleDeg": 85.39,
+              "integratedBrightness": 457179.3
+            },
+            "join": {
+              "activeRows": 84,
+              "meanJoinJump": 1.97,
+              "meanNeighbourJump": 1.9,
+              "meanPositiveExcess": 0.19,
+              "peakPositiveExcess": 1
+            }
+          },
+          {
+            "yawDeg": -16,
+            "expectedCenterPhysical": [
+              6346.12,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 8282,
+              "widthPhysicalPx": 178,
+              "heightPhysicalPx": 264,
+              "centroidPhysical": [
+                6345.35,
+                586.88
+              ],
+              "centroidErrorPhysicalPx": 1.14,
+              "momentAxisRatio": 1.742,
+              "momentAxisAngleDeg": 85.03,
+              "integratedBrightness": 473804.7
+            },
+            "join": {
+              "activeRows": 138,
+              "meanJoinJump": 1.86,
+              "meanNeighbourJump": 1.87,
+              "meanPositiveExcess": 0.17,
+              "peakPositiveExcess": 1.17
+            }
+          },
+          {
+            "yawDeg": -15,
+            "expectedCenterPhysical": [
+              6386.55,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 8588,
+              "widthPhysicalPx": 186,
+              "heightPhysicalPx": 264,
+              "centroidPhysical": [
+                6385.79,
+                586.88
+              ],
+              "centroidErrorPhysicalPx": 1.13,
+              "momentAxisRatio": 1.706,
+              "momentAxisAngleDeg": 84.62,
+              "integratedBrightness": 490819
+            },
+            "join": {
+              "activeRows": 166,
+              "meanJoinJump": 3.93,
+              "meanNeighbourJump": 4.11,
+              "meanPositiveExcess": 0.61,
+              "peakPositiveExcess": 11.17
+            }
+          },
+          {
+            "yawDeg": -14,
+            "expectedCenterPhysical": [
+              6426.97,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 8899,
+              "widthPhysicalPx": 192,
+              "heightPhysicalPx": 268,
+              "centroidPhysical": [
+                6426.21,
+                586.89
+              ],
+              "centroidErrorPhysicalPx": 1.12,
+              "momentAxisRatio": 1.674,
+              "momentAxisAngleDeg": 84.21,
+              "integratedBrightness": 507367
+            },
+            "join": {
+              "activeRows": 161,
+              "meanJoinJump": 3.53,
+              "meanNeighbourJump": 3.57,
+              "meanPositiveExcess": 0.45,
+              "peakPositiveExcess": 4.17
+            }
+          },
+          {
+            "yawDeg": -13,
+            "expectedCenterPhysical": [
+              6467.39,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 9178,
+              "widthPhysicalPx": 198,
+              "heightPhysicalPx": 268,
+              "centroidPhysical": [
+                6466.68,
+                586.87
+              ],
+              "centroidErrorPhysicalPx": 1.1,
+              "momentAxisRatio": 1.645,
+              "momentAxisAngleDeg": 83.77,
+              "integratedBrightness": 523541
+            },
+            "join": {
+              "activeRows": 159,
+              "meanJoinJump": 1.22,
+              "meanNeighbourJump": 1.22,
+              "meanPositiveExcess": 0.15,
+              "peakPositiveExcess": 1.33
+            }
+          },
+          {
+            "yawDeg": -12,
+            "expectedCenterPhysical": [
+              6507.81,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 9465,
+              "widthPhysicalPx": 204,
+              "heightPhysicalPx": 268,
+              "centroidPhysical": [
+                6507.07,
+                586.87
+              ],
+              "centroidErrorPhysicalPx": 1.12,
+              "momentAxisRatio": 1.616,
+              "momentAxisAngleDeg": 83.35,
+              "integratedBrightness": 539746
+            },
+            "join": {
+              "activeRows": 91,
+              "meanJoinJump": 1.65,
+              "meanNeighbourJump": 1.7,
+              "meanPositiveExcess": 0.14,
+              "peakPositiveExcess": 0.83
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "corrected": {
+    "fixture": {
+      "mode": "cyl",
+      "view": "all",
+      "outputScale": 0.5,
+      "galaxyShader": "corrected",
+      "galaxyDistanceRadii": 15,
+      "virtualDesktop": [
+        8320,
+        2160
+      ],
+      "outputBuffer": [
+        4160,
+        1080
+      ],
+      "displays": [
+        {
+          "id": "left",
+          "label": "Left 4K",
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.5
+        },
+        {
+          "id": "primary",
+          "label": "Primary 1440p",
+          "x": 3840,
+          "y": 720,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        },
+        {
+          "id": "right",
+          "label": "Right 1080p",
+          "x": 6400,
+          "y": 1080,
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 1216,
+      "cylinderFocalPx": 2316,
+      "cylinderCoverageDeg": [
+        "-133.00",
+        "72.83"
+      ],
+      "sectorCentersDeg": [
+        -108,
+        -58,
+        -8,
+        42
+      ],
+      "sectorTarget": [
+        1622,
+        1338
+      ],
+      "sectorRasterScale": 1,
+      "postprocessing": "Reach RenderPass + UnrealBloomPass + OutputPass per source view",
+      "sectorSamples": 0,
+      "sceneRenderSubmissions": 4,
+      "reachFixtures": [
+        {
+          "id": "earth",
+          "angleDeg": -38,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "saturn",
+          "angleDeg": -33,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": true
+        },
+        {
+          "id": "mars",
+          "angleDeg": 31,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        },
+        {
+          "id": "venus",
+          "angleDeg": -83,
+          "meshVisible": true,
+          "atmosphereVisible": true,
+          "ringsVisible": false
+        }
+      ],
+      "browserErrors": [],
+      "estimatedSectorColorDepthMiB": 66.2,
+      "estimatedOutputRGBA8MiB": 17.1,
+      "postComposerSizes": [
+        [
+          1622,
+          1338
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 16.6,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "maxSamples": 8,
+      "frameInterval": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 5.55,
+          "worstMs": 5.7,
+          "samples": 120
+        }
+      },
+      "cpuSubmission": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 0.61,
+          "worstMs": 1,
+          "samples": 120
+        }
+      },
+      "gpuElapsed": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 3.57,
+          "worstMs": 6.02,
+          "samples": 120
+        }
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    },
+    "galaxyCrossings": [
+      {
+        "id": "internal-sector",
+        "joinPhysicalX": 6063.17,
+        "frames": [
+          {
+            "yawDeg": -27,
+            "expectedCenterPhysical": [
+              5901.48,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13118,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                5899.49,
+                586.35
+              ],
+              "centroidErrorPhysicalPx": 2.42,
+              "momentAxisRatio": 1.521,
+              "momentAxisAngleDeg": 69.18,
+              "integratedBrightness": 727961.7
+            },
+            "join": {
+              "activeRows": 69,
+              "meanJoinJump": 3.9,
+              "meanNeighbourJump": 0.96,
+              "meanPositiveExcess": 2.94,
+              "peakPositiveExcess": 3.67
+            }
+          },
+          {
+            "yawDeg": -26,
+            "expectedCenterPhysical": [
+              5941.91,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13240,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                5940.2,
+                586.48
+              ],
+              "centroidErrorPhysicalPx": 2.1,
+              "momentAxisRatio": 1.515,
+              "momentAxisAngleDeg": 68.43,
+              "integratedBrightness": 728452
+            },
+            "join": {
+              "activeRows": 151,
+              "meanJoinJump": 1.46,
+              "meanNeighbourJump": 0.57,
+              "meanPositiveExcess": 0.9,
+              "peakPositiveExcess": 4.17
+            }
+          },
+          {
+            "yawDeg": -25,
+            "expectedCenterPhysical": [
+              5982.33,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13381,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                5980.95,
+                586.71
+              ],
+              "centroidErrorPhysicalPx": 1.71,
+              "momentAxisRatio": 1.519,
+              "momentAxisAngleDeg": 67.92,
+              "integratedBrightness": 729795.3
+            },
+            "join": {
+              "activeRows": 149,
+              "meanJoinJump": 1.06,
+              "meanNeighbourJump": 1.05,
+              "meanPositiveExcess": 0.53,
+              "peakPositiveExcess": 3.5
+            }
+          },
+          {
+            "yawDeg": -24,
+            "expectedCenterPhysical": [
+              6022.75,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13428,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 298,
+              "centroidPhysical": [
+                6021.73,
+                586.74
+              ],
+              "centroidErrorPhysicalPx": 1.41,
+              "momentAxisRatio": 1.517,
+              "momentAxisAngleDeg": 68.11,
+              "integratedBrightness": 732536.7
+            },
+            "join": {
+              "activeRows": 171,
+              "meanJoinJump": 2.44,
+              "meanNeighbourJump": 2.48,
+              "meanPositiveExcess": 0.61,
+              "peakPositiveExcess": 3.5
+            }
+          },
+          {
+            "yawDeg": -23,
+            "expectedCenterPhysical": [
+              6063.17,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13471,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 298,
+              "centroidPhysical": [
+                6062.17,
+                586.63
+              ],
+              "centroidErrorPhysicalPx": 1.48,
+              "momentAxisRatio": 1.518,
+              "momentAxisAngleDeg": 68.3,
+              "integratedBrightness": 732354.7
+            },
+            "join": {
+              "activeRows": 180,
+              "meanJoinJump": 2.05,
+              "meanNeighbourJump": 1.57,
+              "meanPositiveExcess": 0.63,
+              "peakPositiveExcess": 4.83
+            }
+          },
+          {
+            "yawDeg": -22,
+            "expectedCenterPhysical": [
+              6103.59,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13445,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 298,
+              "centroidPhysical": [
+                6102.61,
+                586.77
+              ],
+              "centroidErrorPhysicalPx": 1.36,
+              "momentAxisRatio": 1.514,
+              "momentAxisAngleDeg": 68.17,
+              "integratedBrightness": 733047.7
+            },
+            "join": {
+              "activeRows": 173,
+              "meanJoinJump": 2.39,
+              "meanNeighbourJump": 2.4,
+              "meanPositiveExcess": 0.77,
+              "peakPositiveExcess": 4.83
+            }
+          },
+          {
+            "yawDeg": -21,
+            "expectedCenterPhysical": [
+              6144.01,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13394,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6143.36,
+                586.91
+              ],
+              "centroidErrorPhysicalPx": 1.04,
+              "momentAxisRatio": 1.512,
+              "momentAxisAngleDeg": 68.19,
+              "integratedBrightness": 730319.7
+            },
+            "join": {
+              "activeRows": 151,
+              "meanJoinJump": 1.03,
+              "meanNeighbourJump": 1.09,
+              "meanPositiveExcess": 0.51,
+              "peakPositiveExcess": 3.33
+            }
+          },
+          {
+            "yawDeg": -20,
+            "expectedCenterPhysical": [
+              6184.44,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13258,
+              "widthPhysicalPx": 286,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6184.12,
+                587.19
+              ],
+              "centroidErrorPhysicalPx": 0.62,
+              "momentAxisRatio": 1.509,
+              "momentAxisAngleDeg": 68.75,
+              "integratedBrightness": 728714.3
+            },
+            "join": {
+              "activeRows": 153,
+              "meanJoinJump": 1.32,
+              "meanNeighbourJump": 0.49,
+              "meanPositiveExcess": 0.83,
+              "peakPositiveExcess": 4
+            }
+          },
+          {
+            "yawDeg": -19,
+            "expectedCenterPhysical": [
+              6224.86,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13142,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6224.86,
+                587.34
+              ],
+              "centroidErrorPhysicalPx": 0.38,
+              "momentAxisRatio": 1.514,
+              "momentAxisAngleDeg": 69.53,
+              "integratedBrightness": 728219
+            },
+            "join": {
+              "activeRows": 75,
+              "meanJoinJump": 3.98,
+              "meanNeighbourJump": 0.96,
+              "meanPositiveExcess": 3.02,
+              "peakPositiveExcess": 3.83
+            }
+          }
+        ]
+      },
+      {
+        "id": "monitor",
+        "joinPhysicalX": 6400,
+        "frames": [
+          {
+            "yawDeg": -18,
+            "expectedCenterPhysical": [
+              6265.28,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13160,
+              "widthPhysicalPx": 280,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6265.21,
+                587.3
+              ],
+              "centroidErrorPhysicalPx": 0.43,
+              "momentAxisRatio": 1.512,
+              "momentAxisAngleDeg": 69.49,
+              "integratedBrightness": 729969.7
+            },
+            "join": {
+              "activeRows": 136,
+              "meanJoinJump": 0.6,
+              "meanNeighbourJump": 0.6,
+              "meanPositiveExcess": 0.14,
+              "peakPositiveExcess": 1
+            }
+          },
+          {
+            "yawDeg": -17,
+            "expectedCenterPhysical": [
+              6305.7,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13167,
+              "widthPhysicalPx": 280,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6305.59,
+                587.28
+              ],
+              "centroidErrorPhysicalPx": 0.45,
+              "momentAxisRatio": 1.511,
+              "momentAxisAngleDeg": 69.48,
+              "integratedBrightness": 731370
+            },
+            "join": {
+              "activeRows": 150,
+              "meanJoinJump": 0.84,
+              "meanNeighbourJump": 0.81,
+              "meanPositiveExcess": 0.18,
+              "peakPositiveExcess": 1
+            }
+          },
+          {
+            "yawDeg": -16,
+            "expectedCenterPhysical": [
+              6346.12,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13164,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6345.97,
+                587.22
+              ],
+              "centroidErrorPhysicalPx": 0.52,
+              "momentAxisRatio": 1.51,
+              "momentAxisAngleDeg": 69.46,
+              "integratedBrightness": 732579.3
+            },
+            "join": {
+              "activeRows": 167,
+              "meanJoinJump": 2.69,
+              "meanNeighbourJump": 2.97,
+              "meanPositiveExcess": 0.18,
+              "peakPositiveExcess": 2.17
+            }
+          },
+          {
+            "yawDeg": -15,
+            "expectedCenterPhysical": [
+              6386.55,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13151,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6386.35,
+                587.22
+              ],
+              "centroidErrorPhysicalPx": 0.54,
+              "momentAxisRatio": 1.509,
+              "momentAxisAngleDeg": 69.47,
+              "integratedBrightness": 733784
+            },
+            "join": {
+              "activeRows": 178,
+              "meanJoinJump": 2.23,
+              "meanNeighbourJump": 2.22,
+              "meanPositiveExcess": 0.31,
+              "peakPositiveExcess": 4.5
+            }
+          },
+          {
+            "yawDeg": -14,
+            "expectedCenterPhysical": [
+              6426.97,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13174,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6426.71,
+                587.17
+              ],
+              "centroidErrorPhysicalPx": 0.6,
+              "momentAxisRatio": 1.508,
+              "momentAxisAngleDeg": 69.47,
+              "integratedBrightness": 735265.7
+            },
+            "join": {
+              "activeRows": 176,
+              "meanJoinJump": 3.21,
+              "meanNeighbourJump": 3.2,
+              "meanPositiveExcess": 0.25,
+              "peakPositiveExcess": 3.83
+            }
+          },
+          {
+            "yawDeg": -13,
+            "expectedCenterPhysical": [
+              6467.39,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13194,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6467.07,
+                587.16
+              ],
+              "centroidErrorPhysicalPx": 0.64,
+              "momentAxisRatio": 1.506,
+              "momentAxisAngleDeg": 69.44,
+              "integratedBrightness": 736721
+            },
+            "join": {
+              "activeRows": 157,
+              "meanJoinJump": 2.73,
+              "meanNeighbourJump": 2.76,
+              "meanPositiveExcess": 0.15,
+              "peakPositiveExcess": 1
+            }
+          },
+          {
+            "yawDeg": -12,
+            "expectedCenterPhysical": [
+              6507.81,
+              587.72
+            ],
+            "silhouette": {
+              "activePixels": 13202,
+              "widthPhysicalPx": 278,
+              "heightPhysicalPx": 296,
+              "centroidPhysical": [
+                6507.46,
+                587.14
+              ],
+              "centroidErrorPhysicalPx": 0.68,
+              "momentAxisRatio": 1.505,
+              "momentAxisAngleDeg": 69.42,
+              "integratedBrightness": 737791.7
+            },
+            "join": {
+              "activeRows": 159,
+              "meanJoinJump": 0.55,
+              "meanNeighbourJump": 0.57,
+              "meanPositiveExcess": 0.12,
+              "peakPositiveExcess": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

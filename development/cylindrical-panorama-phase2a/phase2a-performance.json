@@ -1,0 +1,593 @@
+{
+  "description": "One browser GPU, 120 recent frames per case; GPU timer when available. Composer allocations persist after a case and are only lower-bound RGBA8 estimates.",
+  "cases": [
+    {
+      "view": "all",
+      "post": false,
+      "mode": "rect",
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "sceneRenderSubmissions": 3,
+      "sectorTarget": null,
+      "sectorCentersDeg": [],
+      "frameInterval": {
+        "averageMs": 5.55,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.25,
+        "worstMs": 0.4,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 2.11,
+        "worstMs": 4.3,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 78.9,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "all",
+      "post": false,
+      "mode": "cyl",
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "sceneRenderSubmissions": 4,
+      "sectorTarget": [
+        3244,
+        2675
+      ],
+      "sectorCentersDeg": [
+        -108,
+        -58,
+        -8,
+        42
+      ],
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.31,
+        "worstMs": 0.7,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 3.17,
+        "worstMs": 5.2,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 264.8,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 78.9,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "all",
+      "post": true,
+      "mode": "rect",
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "sceneRenderSubmissions": 3,
+      "sectorTarget": null,
+      "sectorCentersDeg": [],
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.44,
+        "worstMs": 0.8,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 3.44,
+        "worstMs": 5.05,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ],
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 186.1,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "all",
+      "post": true,
+      "mode": "cyl",
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "sceneRenderSubmissions": 4,
+      "sectorTarget": [
+        3244,
+        2675
+      ],
+      "sectorCentersDeg": [
+        -108,
+        -58,
+        -8,
+        42
+      ],
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.44,
+        "worstMs": 0.8,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 4.94,
+        "worstMs": 6.64,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 264.8,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ],
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 186.1,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "single",
+      "post": false,
+      "mode": "rect",
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "sceneRenderSubmissions": 1,
+      "sectorTarget": null,
+      "sectorCentersDeg": [],
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.12,
+        "worstMs": 0.3,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 0.24,
+        "worstMs": 0.29,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ],
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ],
+        [
+          2163,
+          1783
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 215.5,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "single",
+      "post": false,
+      "mode": "cyl",
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "sceneRenderSubmissions": 2,
+      "sectorTarget": [
+        2163,
+        1783
+      ],
+      "sectorCentersDeg": [
+        -22.5,
+        27.5
+      ],
+      "frameInterval": {
+        "averageMs": 5.55,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.19,
+        "worstMs": 0.5,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 2.51,
+        "worstMs": 4.35,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 58.8,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ],
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ],
+        [
+          2163,
+          1783
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 215.5,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "single",
+      "post": true,
+      "mode": "rect",
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "sceneRenderSubmissions": 1,
+      "sectorTarget": null,
+      "sectorCentersDeg": [],
+      "frameInterval": {
+        "averageMs": 5.56,
+        "worstMs": 5.8,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.18,
+        "worstMs": 0.4,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 2.61,
+        "worstMs": 4.06,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ],
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ],
+        [
+          2163,
+          1783
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 215.5,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    },
+    {
+      "view": "single",
+      "post": true,
+      "mode": "cyl",
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "sceneRenderSubmissions": 2,
+      "sectorTarget": [
+        2163,
+        1783
+      ],
+      "sectorCentersDeg": [
+        -22.5,
+        27.5
+      ],
+      "frameInterval": {
+        "averageMs": 5.55,
+        "worstMs": 5.7,
+        "samples": 120
+      },
+      "cpuSubmission": {
+        "averageMs": 0.28,
+        "worstMs": 0.5,
+        "samples": 120
+      },
+      "gpuElapsed": {
+        "averageMs": 3.5,
+        "worstMs": 5.44,
+        "samples": 120
+      },
+      "estimatedSectorColorDepthMiB": 58.8,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "postComposerSizes": [
+        [
+          960,
+          540
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          480,
+          270
+        ],
+        [
+          811,
+          669
+        ],
+        [
+          541,
+          446
+        ],
+        [
+          3244,
+          2675
+        ],
+        [
+          3840,
+          2160
+        ],
+        [
+          2560,
+          1440
+        ],
+        [
+          1920,
+          1080
+        ],
+        [
+          2163,
+          1783
+        ]
+      ],
+      "minimumPostPingPongRGBA8MiB": 215.5,
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "browserErrors": []
+    }
+  ]
+}

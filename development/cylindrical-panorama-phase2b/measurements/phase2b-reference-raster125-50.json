@@ -1,0 +1,259 @@
+{
+  "fixture": {
+    "mode": "cyl",
+    "view": "all",
+    "outputScale": 0.5,
+    "virtualDesktop": [
+      8320,
+      2160
+    ],
+    "outputBuffer": [
+      4160,
+      1080
+    ],
+    "displays": [
+      {
+        "id": "left",
+        "label": "Left 4K",
+        "x": 0,
+        "y": 0,
+        "width": 3840,
+        "height": 2160,
+        "dpr": 1.5
+      },
+      {
+        "id": "primary",
+        "label": "Primary 1440p",
+        "x": 3840,
+        "y": 720,
+        "width": 2560,
+        "height": 1440,
+        "dpr": 1
+      },
+      {
+        "id": "right",
+        "label": "Right 1080p",
+        "x": 6400,
+        "y": 1080,
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1
+      }
+    ],
+    "rectVerticalFovDeg": 50,
+    "compositionShiftPx": 1216,
+    "cylinderFocalPx": 2316,
+    "cylinderCoverageDeg": [
+      "-133.00",
+      "72.83"
+    ],
+    "sectorCentersDeg": [
+      -108,
+      -58,
+      -8,
+      42
+    ],
+    "sectorTarget": [
+      2028,
+      1672
+    ],
+    "sectorRasterScale": 1.25,
+    "postprocessing": "Reach RenderPass + UnrealBloomPass + OutputPass per source view",
+    "sectorSamples": 0,
+    "sceneRenderSubmissions": 4,
+    "reachFixtures": [
+      {
+        "id": "earth",
+        "angleDeg": -38,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      },
+      {
+        "id": "saturn",
+        "angleDeg": -33,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": true
+      },
+      {
+        "id": "mars",
+        "angleDeg": 31,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      },
+      {
+        "id": "venus",
+        "angleDeg": -83,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      }
+    ],
+    "browserErrors": [],
+    "estimatedSectorColorDepthMiB": 103.5,
+    "estimatedOutputRGBA8MiB": 17.1,
+    "postComposerSizes": [
+      [
+        811,
+        669
+      ],
+      [
+        1014,
+        836
+      ],
+      [
+        2028,
+        1672
+      ],
+      [
+        1622,
+        1338
+      ],
+      [
+        2316,
+        1338
+      ]
+    ],
+    "minimumPostPingPongRGBA8MiB": 76.7,
+    "maxTextureSize": 16384,
+    "maxRenderbufferSize": 16384,
+    "maxSamples": 8,
+    "frameInterval": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 5.57,
+        "worstMs": 5.6,
+        "samples": 6
+      }
+    },
+    "cpuSubmission": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 0.77,
+        "worstMs": 1,
+        "samples": 6
+      }
+    },
+    "gpuElapsed": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 4.11,
+        "worstMs": 5.37,
+        "samples": 5
+      }
+    },
+    "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+  },
+  "wideReference": [
+    {
+      "layer": "materials",
+      "boundaryDeg": -83,
+      "sourcePair": [
+        0,
+        1
+      ],
+      "sectorPair": {
+        "activePixels": 3268,
+        "mean": 0.55,
+        "p95": 1,
+        "p99": 6.33,
+        "max": 25.67,
+        "over20": 0.0012
+      },
+      "firstVsReference": {
+        "activePixels": 3275,
+        "mean": 0.57,
+        "p95": 1,
+        "p99": 6.33,
+        "max": 49.33,
+        "over20": 0.0018
+      },
+      "secondVsReference": {
+        "activePixels": 3274,
+        "mean": 0.51,
+        "p95": 1,
+        "p99": 5,
+        "max": 51.67,
+        "over20": 0.0018
+      },
+      "referenceTarget": [
+        2895,
+        1672
+      ]
+    },
+    {
+      "layer": "materials",
+      "boundaryDeg": -33,
+      "sourcePair": [
+        1,
+        2
+      ],
+      "sectorPair": {
+        "activePixels": 4073,
+        "mean": 2.53,
+        "p95": 8.33,
+        "p99": 17,
+        "max": 43.67,
+        "over20": 0.0061
+      },
+      "firstVsReference": {
+        "activePixels": 4201,
+        "mean": 3.15,
+        "p95": 10,
+        "p99": 30,
+        "max": 71.33,
+        "over20": 0.0183
+      },
+      "secondVsReference": {
+        "activePixels": 4201,
+        "mean": 3.11,
+        "p95": 10.67,
+        "p99": 30.33,
+        "max": 69.67,
+        "over20": 0.0219
+      },
+      "referenceTarget": [
+        2895,
+        1672
+      ]
+    },
+    {
+      "layer": "materials",
+      "boundaryDeg": 17,
+      "sourcePair": [
+        2,
+        3
+      ],
+      "sectorPair": {
+        "activePixels": 5,
+        "mean": 13.07,
+        "p95": 15.33,
+        "p99": 15.33,
+        "max": 15.33,
+        "over20": 0
+      },
+      "firstVsReference": {
+        "activePixels": 6,
+        "mean": 16.72,
+        "p95": 33.33,
+        "p99": 33.33,
+        "max": 33.33,
+        "over20": 0.3333
+      },
+      "secondVsReference": {
+        "activePixels": 6,
+        "mean": 8.17,
+        "p95": 18.33,
+        "p99": 18.33,
+        "max": 18.33,
+        "over20": 0
+      },
+      "referenceTarget": [
+        2895,
+        1672
+      ]
+    }
+  ]
+}

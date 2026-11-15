@@ -1,0 +1,161 @@
+{
+  "angleDeg": -38,
+  "elevationDeg": 0,
+  "scale": 1,
+  "quality": 1,
+  "distanceRadii": 240,
+  "cubeFace": 512,
+  "output": [
+    8320,
+    2160
+  ],
+  "regions": {
+    "off": {
+      "expectedCenterPhysical": [
+        3839.97,
+        1080
+      ],
+      "meanLuma8": 48.73,
+      "peakLuma8": 240.72,
+      "brightPixels": 65543,
+      "brightCentroidPhysical": [
+        3948.18,
+        981.1
+      ],
+      "diagnosticRed": 0,
+      "diagnosticBlue": 0,
+      "diagnosticGreen": 0,
+      "sampledPixels": 251485
+    },
+    "sector": {
+      "expectedCenterPhysical": [
+        3839.97,
+        1080
+      ],
+      "meanLuma8": 91.47,
+      "peakLuma8": 245,
+      "brightPixels": 121611,
+      "brightCentroidPhysical": [
+        3837.45,
+        1067.47
+      ],
+      "diagnosticRed": 0,
+      "diagnosticBlue": 0,
+      "diagnosticGreen": 0,
+      "sampledPixels": 251485
+    },
+    "panorama": {
+      "expectedCenterPhysical": [
+        3839.97,
+        1080
+      ],
+      "meanLuma8": 91.22,
+      "peakLuma8": 246.07,
+      "brightPixels": 121218,
+      "brightCentroidPhysical": [
+        3837.08,
+        1067.51
+      ],
+      "diagnosticRed": 0,
+      "diagnosticBlue": 0,
+      "diagnosticGreen": 0,
+      "sampledPixels": 251485
+    },
+    "sectorDebug": {
+      "expectedCenterPhysical": [
+        3839.97,
+        1080
+      ],
+      "meanLuma8": 50.85,
+      "peakLuma8": 255,
+      "brightPixels": 66006,
+      "brightCentroidPhysical": [
+        3852.6,
+        1074.39
+      ],
+      "diagnosticRed": 226,
+      "diagnosticBlue": 418,
+      "diagnosticGreen": 0,
+      "sampledPixels": 251485
+    },
+    "panoramaDebug": {
+      "expectedCenterPhysical": [
+        3839.97,
+        1080
+      ],
+      "meanLuma8": 50.78,
+      "peakLuma8": 255,
+      "brightPixels": 65834,
+      "brightCentroidPhysical": [
+        3852.67,
+        1074.4
+      ],
+      "diagnosticRed": 133,
+      "diagnosticBlue": 338,
+      "diagnosticGreen": 0,
+      "sampledPixels": 251485
+    }
+  },
+  "modeDisagreement": {
+    "meanRGB": 2.53,
+    "p95RGB": 10.67,
+    "maxRGB": 179.33,
+    "samples": 251485
+  },
+  "joins": [
+    {
+      "angleDeg": -83,
+      "physicalX": 2021,
+      "sector": {
+        "activeRows": 210,
+        "meanJoinJump": 0.53,
+        "meanNeighbourJump": 0.59,
+        "meanPositiveExcess": 0.17,
+        "peakPositiveExcess": 2
+      },
+      "panorama": {
+        "activeRows": 201,
+        "meanJoinJump": 0.55,
+        "meanNeighbourJump": 0.64,
+        "meanPositiveExcess": 0.14,
+        "peakPositiveExcess": 3.33
+      }
+    },
+    {
+      "angleDeg": -33,
+      "physicalX": 4042.1,
+      "sector": {
+        "activeRows": 533,
+        "meanJoinJump": 5.41,
+        "meanNeighbourJump": 4.75,
+        "meanPositiveExcess": 1.67,
+        "peakPositiveExcess": 59.33
+      },
+      "panorama": {
+        "activeRows": 533,
+        "meanJoinJump": 5.15,
+        "meanNeighbourJump": 5.03,
+        "meanPositiveExcess": 1.44,
+        "peakPositiveExcess": 63.67
+      }
+    },
+    {
+      "angleDeg": 17,
+      "physicalX": 6063.2,
+      "sector": {
+        "activeRows": 0,
+        "meanJoinJump": null,
+        "meanNeighbourJump": null,
+        "meanPositiveExcess": null,
+        "peakPositiveExcess": 0
+      },
+      "panorama": {
+        "activeRows": 0,
+        "meanJoinJump": null,
+        "meanNeighbourJump": null,
+        "meanPositiveExcess": null,
+        "peakPositiveExcess": 0
+      }
+    }
+  ]
+}

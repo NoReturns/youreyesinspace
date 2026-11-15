@@ -1,0 +1,302 @@
+{
+  "nativePanorama": {
+    "rect": {
+      "mode": "rect",
+      "view": "all",
+      "outputScale": 1,
+      "virtualDesktop": [
+        8320,
+        2160
+      ],
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "displays": [
+        {
+          "id": "left",
+          "label": "Left 4K",
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.5
+        },
+        {
+          "id": "primary",
+          "label": "Primary 1440p",
+          "x": 3840,
+          "y": 720,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        },
+        {
+          "id": "right",
+          "label": "Right 1080p",
+          "x": 6400,
+          "y": 1080,
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 1216,
+      "cylinderFocalPx": 2316,
+      "cylinderCoverageDeg": [
+        "-133.00",
+        "72.83"
+      ],
+      "sectorCentersDeg": [],
+      "sectorTarget": null,
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "frameInterval": {
+        "rect": {
+          "averageMs": 5.56,
+          "worstMs": 5.7,
+          "samples": 120
+        },
+        "cyl": null
+      },
+      "cpuSubmission": {
+        "rect": {
+          "averageMs": 0.21,
+          "worstMs": 0.4,
+          "samples": 120
+        },
+        "cyl": null
+      },
+      "gpuElapsed": {
+        "rect": {
+          "averageMs": 0.83,
+          "worstMs": 3.62,
+          "samples": 120
+        },
+        "cyl": null
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    },
+    "cylindrical": {
+      "mode": "cyl",
+      "view": "all",
+      "outputScale": 1,
+      "virtualDesktop": [
+        8320,
+        2160
+      ],
+      "outputBuffer": [
+        8320,
+        2160
+      ],
+      "displays": [
+        {
+          "id": "left",
+          "label": "Left 4K",
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.5
+        },
+        {
+          "id": "primary",
+          "label": "Primary 1440p",
+          "x": 3840,
+          "y": 720,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        },
+        {
+          "id": "right",
+          "label": "Right 1080p",
+          "x": 6400,
+          "y": 1080,
+          "width": 1920,
+          "height": 1080,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 1216,
+      "cylinderFocalPx": 2316,
+      "cylinderCoverageDeg": [
+        "-133.00",
+        "72.83"
+      ],
+      "sectorCentersDeg": [
+        -108,
+        -58,
+        -8,
+        42
+      ],
+      "sectorTarget": [
+        3244,
+        2675
+      ],
+      "estimatedSectorColorDepthMiB": 264.8,
+      "estimatedOutputRGBA8MiB": 68.6,
+      "frameInterval": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 5.56,
+          "worstMs": 5.7,
+          "samples": 120
+        }
+      },
+      "cpuSubmission": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 0.32,
+          "worstMs": 0.7,
+          "samples": 120
+        }
+      },
+      "gpuElapsed": {
+        "rect": {
+          "averageMs": 1.97,
+          "worstMs": 1.97,
+          "samples": 1
+        },
+        "cyl": {
+          "averageMs": 2.17,
+          "worstMs": 5,
+          "samples": 120
+        }
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    }
+  },
+  "nativeSingleMonitor": {
+    "rect": {
+      "mode": "rect",
+      "view": "single",
+      "outputScale": 1,
+      "virtualDesktop": [
+        2560,
+        1440
+      ],
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "displays": [
+        {
+          "id": "single",
+          "x": 0,
+          "y": 0,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 0,
+      "cylinderFocalPx": 1544,
+      "cylinderCoverageDeg": [
+        "-47.50",
+        "47.50"
+      ],
+      "sectorCentersDeg": [],
+      "sectorTarget": null,
+      "estimatedSectorColorDepthMiB": 0,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "frameInterval": {
+        "rect": {
+          "averageMs": 5.55,
+          "worstMs": 5.8,
+          "samples": 120
+        },
+        "cyl": null
+      },
+      "cpuSubmission": {
+        "rect": {
+          "averageMs": 0.15,
+          "worstMs": 0.3,
+          "samples": 120
+        },
+        "cyl": null
+      },
+      "gpuElapsed": {
+        "rect": {
+          "averageMs": 0.04,
+          "worstMs": 0.7,
+          "samples": 120
+        },
+        "cyl": {
+          "averageMs": 2.22,
+          "worstMs": 2.22,
+          "samples": 1
+        }
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    },
+    "cylindrical": {
+      "mode": "cyl",
+      "view": "single",
+      "outputScale": 1,
+      "virtualDesktop": [
+        2560,
+        1440
+      ],
+      "outputBuffer": [
+        2560,
+        1440
+      ],
+      "displays": [
+        {
+          "id": "single",
+          "x": 0,
+          "y": 0,
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1
+        }
+      ],
+      "rectVerticalFovDeg": 50,
+      "compositionShiftPx": 0,
+      "cylinderFocalPx": 1544,
+      "cylinderCoverageDeg": [
+        "-47.50",
+        "47.50"
+      ],
+      "sectorCentersDeg": [
+        -22.5,
+        27.5
+      ],
+      "sectorTarget": [
+        2163,
+        1783
+      ],
+      "estimatedSectorColorDepthMiB": 58.8,
+      "estimatedOutputRGBA8MiB": 14.1,
+      "frameInterval": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 5.56,
+          "worstMs": 5.7,
+          "samples": 120
+        }
+      },
+      "cpuSubmission": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 0.28,
+          "worstMs": 0.6,
+          "samples": 120
+        }
+      },
+      "gpuElapsed": {
+        "rect": null,
+        "cyl": {
+          "averageMs": 0.56,
+          "worstMs": 3.99,
+          "samples": 120
+        }
+      },
+      "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+    }
+  }
+}

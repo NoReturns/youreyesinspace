@@ -1,0 +1,357 @@
+{
+  "fixture": {
+    "mode": "cyl",
+    "view": "all",
+    "outputScale": 1,
+    "virtualDesktop": [
+      8320,
+      2160
+    ],
+    "outputBuffer": [
+      8320,
+      2160
+    ],
+    "displays": [
+      {
+        "id": "left",
+        "label": "Left 4K",
+        "x": 0,
+        "y": 0,
+        "width": 3840,
+        "height": 2160,
+        "dpr": 1.5
+      },
+      {
+        "id": "primary",
+        "label": "Primary 1440p",
+        "x": 3840,
+        "y": 720,
+        "width": 2560,
+        "height": 1440,
+        "dpr": 1
+      },
+      {
+        "id": "right",
+        "label": "Right 1080p",
+        "x": 6400,
+        "y": 1080,
+        "width": 1920,
+        "height": 1080,
+        "dpr": 1
+      }
+    ],
+    "rectVerticalFovDeg": 50,
+    "compositionShiftPx": 1216,
+    "cylinderFocalPx": 2316,
+    "cylinderCoverageDeg": [
+      "-133.00",
+      "72.83"
+    ],
+    "sectorCentersDeg": [
+      -108,
+      -58,
+      -8,
+      42
+    ],
+    "sectorTarget": [
+      3244,
+      2675
+    ],
+    "sectorRasterScale": 1,
+    "postprocessing": "off",
+    "sectorSamples": 0,
+    "sceneRenderSubmissions": 4,
+    "reachFixtures": [
+      {
+        "id": "earth",
+        "angleDeg": -38,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      },
+      {
+        "id": "saturn",
+        "angleDeg": -33,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": true
+      },
+      {
+        "id": "mars",
+        "angleDeg": 31,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      },
+      {
+        "id": "venus",
+        "angleDeg": -83,
+        "meshVisible": true,
+        "atmosphereVisible": true,
+        "ringsVisible": false
+      }
+    ],
+    "browserErrors": [],
+    "estimatedSectorColorDepthMiB": 264.8,
+    "estimatedOutputRGBA8MiB": 68.6,
+    "postComposerSizes": [
+      [
+        2028,
+        1672
+      ],
+      [
+        1622,
+        1338
+      ],
+      [
+        2895,
+        1672
+      ],
+      [
+        1014,
+        836
+      ],
+      [
+        3244,
+        2675
+      ]
+    ],
+    "minimumPostPingPongRGBA8MiB": 152,
+    "maxTextureSize": 16384,
+    "maxRenderbufferSize": 16384,
+    "maxSamples": 8,
+    "frameInterval": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 5.56,
+        "worstMs": 5.7,
+        "samples": 120
+      }
+    },
+    "cpuSubmission": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 0.37,
+        "worstMs": 0.7,
+        "samples": 120
+      }
+    },
+    "gpuElapsed": {
+      "rect": null,
+      "cyl": {
+        "averageMs": 1.4,
+        "worstMs": 4.08,
+        "samples": 120
+      }
+    },
+    "note": "Memory values are estimates, not measured GPU allocations. CPU time includes draw submission, not GPU completion."
+  },
+  "sphereMeasurements": {
+    "rect": [
+      {
+        "id": "outer",
+        "visible": true,
+        "width": 523,
+        "height": 228,
+        "ratio": 2.294,
+        "expected": 2.281,
+        "center": {
+          "x": 627.4,
+          "y": 1080
+        },
+        "pixels": 93970
+      },
+      {
+        "id": "left",
+        "visible": true,
+        "width": 321,
+        "height": 180,
+        "ratio": 1.783,
+        "expected": 1.788,
+        "center": {
+          "x": 1942.3,
+          "y": 1080
+        },
+        "pixels": 45228
+      },
+      {
+        "id": "inner",
+        "visible": true,
+        "width": 146,
+        "height": 122,
+        "ratio": 1.197,
+        "expected": 1.206,
+        "center": {
+          "x": 3813.8,
+          "y": 1080
+        },
+        "pixels": 13850
+      },
+      {
+        "id": "primary",
+        "visible": true,
+        "width": 103,
+        "height": 104,
+        "ratio": 1.01,
+        "expected": 1.007,
+        "center": {
+          "x": 5132.6,
+          "y": 1448.8
+        },
+        "pixels": 8338
+      },
+      {
+        "id": "right",
+        "visible": true,
+        "width": 180,
+        "height": 142,
+        "ratio": 1.268,
+        "expected": 1.267,
+        "center": {
+          "x": 7389.3,
+          "y": 1788.5
+        },
+        "pixels": 19861
+      },
+      {
+        "id": "elevated",
+        "visible": false,
+        "expected": 1.3128265703015671,
+        "center": {
+          "x": 2803.7464780198134,
+          "y": -179.81327581170353
+        }
+      }
+    ],
+    "cylindrical": [
+      {
+        "id": "outer",
+        "visible": true,
+        "width": 100,
+        "height": 100,
+        "ratio": 1,
+        "expected": 1,
+        "center": {
+          "x": 2789,
+          "y": 1080
+        },
+        "pixels": 7830
+      },
+      {
+        "id": "left",
+        "visible": true,
+        "width": 99,
+        "height": 100,
+        "ratio": 1.01,
+        "expected": 1,
+        "center": {
+          "x": 3112.4,
+          "y": 1080
+        },
+        "pixels": 7778
+      },
+      {
+        "id": "inner",
+        "visible": true,
+        "width": 99,
+        "height": 100,
+        "ratio": 1.01,
+        "expected": 1,
+        "center": {
+          "x": 4001.7,
+          "y": 1080
+        },
+        "pixels": 7830
+      },
+      {
+        "id": "primary",
+        "visible": true,
+        "width": 101,
+        "height": 103,
+        "ratio": 1.02,
+        "expected": 1.012,
+        "center": {
+          "x": 5133.5,
+          "y": 1446.8
+        },
+        "pixels": 8105
+      },
+      {
+        "id": "right",
+        "visible": true,
+        "width": 103,
+        "height": 106,
+        "ratio": 1.029,
+        "expected": 1.026,
+        "center": {
+          "x": 7033.3,
+          "y": 1614.7
+        },
+        "pixels": 8492
+      },
+      {
+        "id": "elevated",
+        "visible": true,
+        "width": 106,
+        "height": 114,
+        "ratio": 1.075,
+        "expected": 1.064,
+        "center": {
+          "x": 3435.8,
+          "y": 237
+        },
+        "pixels": 9425
+      }
+    ]
+  },
+  "largeBody": {
+    "rect": {
+      "visible": true,
+      "width": 1231,
+      "height": 876,
+      "ratio": 1.405,
+      "pixels": 839030,
+      "angularRadiusDeg": 7.39
+    },
+    "cylindrical": {
+      "visible": true,
+      "width": 601,
+      "height": 610,
+      "ratio": 1.015,
+      "pixels": 286847,
+      "angularRadiusDeg": 7.39
+    }
+  },
+  "seamMeasurements": {
+    "rect": [
+      {
+        "seamX": 3840,
+        "monitorEdgeDeltaPx": 0
+      },
+      {
+        "seamX": 6400,
+        "monitorEdgeDeltaPx": 0
+      }
+    ],
+    "cylindrical": [
+      {
+        "seamX": 3840,
+        "monitorEdgeDeltaPx": 0,
+        "overlapSectorPair": [
+          1,
+          2
+        ],
+        "samePixelSectorDeltaPx": 0.5
+      },
+      {
+        "seamX": 6400,
+        "monitorEdgeDeltaPx": 0,
+        "overlapSectorPair": [
+          3,
+          2
+        ],
+        "samePixelSectorDeltaPx": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "hdrSectorSource": [
+    {
+      "bar": true,
+      "pass": "raw",
+      "sectorIndex": 1,
+      "target": [
+        811,
+        669
+      ],
+      "format": "RGBA16F linear composer readBuffer",
+      "meanLinearLuma": 0.0127,
+      "peakLinearLuma": 1.204,
+      "pixelsOverOne": 34,
+      "activePixels": 14740
+    },
+    {
+      "bar": true,
+      "pass": "bloom",
+      "sectorIndex": 1,
+      "target": [
+        811,
+        669
+      ],
+      "format": "RGBA16F linear composer readBuffer",
+      "meanLinearLuma": 0.0189,
+      "peakLinearLuma": 1.338,
+      "pixelsOverOne": 1613,
+      "activePixels": 80098
+    },
+    {
+      "bar": false,
+      "pass": "raw",
+      "sectorIndex": 1,
+      "target": [
+        811,
+        669
+      ],
+      "format": "RGBA16F linear composer readBuffer",
+      "meanLinearLuma": 0.01,
+      "peakLinearLuma": 1.204,
+      "pixelsOverOne": 34,
+      "activePixels": 13393
+    },
+    {
+      "bar": false,
+      "pass": "bloom",
+      "sectorIndex": 1,
+      "target": [
+        811,
+        669
+      ],
+      "format": "RGBA16F linear composer readBuffer",
+      "meanLinearLuma": 0.0102,
+      "peakLinearLuma": 1.285,
+      "pixelsOverOne": 80,
+      "activePixels": 14275
+    }
+  ]
+}
