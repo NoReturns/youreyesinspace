@@ -6,11 +6,11 @@ import * as THREE from 'three';
 
 // Exercise production branches without writing a bundle or touching browser storage.
 const entry = `
-  export { ReachVoyageDirector, REACH_ITINERARY, REACH_PRODUCTION_ROUTE,
+  export { ReachVoyageDirector, REACH_ITINERARY, REACH_V8_ROUTE as REACH_PRODUCTION_ROUTE,
     reachLandmarkObservationDistance } from './src/reach/ReachVoyageDirector.ts';
-  export { V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, reachStopIdsForVersion, parseReachJourney, inspectReachJourneyStore } from './src/reach/JourneyState.ts';
+  export { V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, V8_STOP_IDS, reachStopIdsForVersion, parseReachJourney, inspectReachJourneyStore } from './src/reach/JourneyState.ts';
   export { ReachPanoramaSync } from './src/reach/ReachPanorama.ts';
-  export { destinationRef } from './src/reach/ReachDestinations.ts';
+  export { destinationRef, destinationSystem } from './src/reach/ReachDestinations.ts';
   export { createAlphaCentauriPreviewSystem, ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX }
     from './src/reach/ReachAlphaCentauri.ts';
   export { CameraController } from './src/camera/CameraController.ts';
@@ -42,13 +42,13 @@ const bundle = await rolldown({
 const output = await bundle.generate({ format: 'cjs' });
 const module = { exports: {} };
 new Function('require', 'module', 'exports', output.output[0].code)(
-  (id) => id === 'three' ? THREE : { _: (text) => text, fixed: String, localeTag: () => 'en' },
+  (id) => id === 'three' ? THREE : { _: (text) => text, fixed: String, fmtNum: String, localeTag: () => 'en' },
   module, module.exports,
 );
 const { ReachVoyageDirector, REACH_ITINERARY, REACH_PRODUCTION_ROUTE, reachLandmarkObservationDistance,
-  V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS,
+  V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, V8_STOP_IDS,
   reachStopIdsForVersion, ReachPanoramaSync,
-  parseReachJourney, inspectReachJourneyStore, destinationRef, createAlphaCentauriPreviewSystem,
+  parseReachJourney, inspectReachJourneyStore, destinationRef, destinationSystem, createAlphaCentauriPreviewSystem,
   ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX, CameraController, TimeSystem, Universe,
   StarCatalog, LANDMARKS, LANDMARK_IMAGES, PARSEC_KM, ReachTiming, reachTravelKind, reachObserveKind, reachInfoOpacity,
   formatVoyageDistance } = module.exports;
@@ -58,9 +58,13 @@ const catalog = new StarCatalog(bin.buffer.slice(bin.byteOffset, bin.byteOffset 
 const input = { flush: () => ({ dx: 0, dy: 0, wheel: 0, pinch: 0, panX: 0, panY: 0 }),
   down: () => false };
 const ids = REACH_ITINERARY.map((stop) => stop.id);
-assert.equal(ids.length, 71);
-assert.equal(new Set(ids).size, 71);
-assert.deepEqual(ids, V7_STOP_IDS);
+assert.equal(ids.length, 86);
+assert.equal(new Set(ids).size, 86);
+assert.deepEqual(ids, V8_STOP_IDS);
+assert.deepEqual(ids.filter((id) => V7_STOP_IDS.includes(id)), V7_STOP_IDS);
+const v8Ids = ids.filter((id) => !V7_STOP_IDS.includes(id));
+assert.deepEqual(v8Ids, ['l-vela', 'l-m27', 'l-lich', 'l-m57', 'a0620', 'l-m8', 'l-m16',
+  'l-crabpsr', 'cygx1', 'v404', 'l-carina', 'l-casa', 'l-omegacen', 'sgra', 'l-sn1987a']);
 assert.deepEqual(ids.filter((id) => V6_STOP_IDS.includes(id)), V6_STOP_IDS,
   'all 64 v6 identifiers retain their relative order');
 assert.deepEqual(ids.slice(0, 6), ['earth', 'iss', 'moon', 'hubble', 'jwst', 'mars']);
@@ -68,7 +72,7 @@ assert.deepEqual(ids.slice(0, 57), V5_STOP_IDS);
 assert.deepEqual([...ids].reverse().slice(-6), ['mars', 'jwst', 'hubble', 'moon', 'iss', 'earth']);
 assert.equal(ids[0], 'earth');
 assert.equal(ids[46], 'voyager1');
-assert.deepEqual(ids.slice(47), ['star:c64548', 'alpha-centauri-ab', 'star:c80155',
+assert.deepEqual(V7_STOP_IDS.slice(47), ['star:c64548', 'alpha-centauri-ab', 'star:c80155',
   'star:c108500', 'star:c49269', 'star:c29786', 'star:c109365',
   'star:c15247', 'star:c7458', 'star:c83130', 'star:c19796', 'star:c10818',
   'l-pleiades', 'star:c25822', 'star:c73646', 'l-helix', 'star:c22577',
@@ -218,7 +222,7 @@ const alphaShotDurations = [
 ];
 const alphaTotalSeconds = alphaShotDurations.reduce((total, [, seconds]) => total + seconds, 0);
 let pending = null;
-let inboundSnapshot = null;
+const v8Saves = new Map();
 let previousKm = 0;
 for (let i = 0; i < 40_000 && run.director.roundTrips === 0; i++) {
   step(run);
@@ -264,15 +268,17 @@ for (let i = 0; i < 40_000 && run.director.roundTrips === 0; i++) {
     assert.ok(pending.camera.position.distanceTo(run.camera.position) < 1e-8);
     checkedStages.add(`${state.direction}:${state.phase.shot}`);
   }
-  if (!inboundSnapshot && state.direction === 'inbound' && state.destinationId === 'star:c80155'
-    && state.phase.kind === 'cruise' && state.phase.elapsed >= 5) inboundSnapshot = state;
+  if (v8Ids.includes(state.destinationId)) {
+    const key = `${state.destinationId}:${state.direction}:${state.phase.kind}`;
+    if (state.phase.elapsed >= 2 && !v8Saves.has(key)) v8Saves.set(key, state);
+  }
 }
 assert.equal(run.director.roundTrips, 1, 'Earth credits one full cycle');
 assert.equal(run.director.capture().direction, 'outbound');
-assert.equal(run.director.capture().cycleItineraryVersion, 7);
+assert.equal(run.director.capture().cycleItineraryVersion, 8);
 assert.equal(run.director.capture().odometer.leg, null);
 assert.deepEqual(arrivals, [...ids, ...ids.slice(0, -1).reverse()]);
-assert.equal(legs.length, 140);
+assert.equal(legs.length, 170);
 assert.deepEqual(legs, [
   ...ids.slice(1).map((id, index) => [ids[index], id]),
   ...ids.slice(0, -1).reverse().map((id, index) => [ids[ids.length - 1 - index], id]),
@@ -370,7 +376,7 @@ for (const state of binaryBoundarySaves.filter((item) => item.phase.shot === 'es
       `${state.direction} ${id}: both stars stay inside the establishing view (${projected.toArray()})`);
   }
 }
-console.log('PASS 71 destinations, reversed return, 140 legs, round-trip and odometer accounting');
+console.log('PASS 86 destinations, reversed return, 170 legs, round-trip and odometer accounting');
 for (const fromId of ['ceres', 'triton']) {
   const leg = departureSaves.find((saved) => saved.destinationId === fromId
     && saved.direction === 'outbound')?.odometer.leg;
@@ -394,8 +400,7 @@ for (const saved of departureSaves) {
   assert.equal(cruise.odometer.leg.fromId, saved.destinationId);
   assert.equal(cruise.odometer.leg.toId, targetStop.id);
   assert.ok(cruise.phase.duration >= 240 && cruise.phase.duration <= 900);
-  assert.equal(cruise.frame.starId, destinationRef(targetStop).kind === 'star'
-    ? destinationRef(targetStop).starId : ALPHA_SYSTEM_ID);
+  assert.equal(cruise.frame.starId, destinationSystem(targetStop));
   const midway = until(flightRun, (state) => state.phase.kind === 'cruise'
     && state.phase.elapsed >= state.phase.duration / 2);
   const resumed = parseReachJourney(JSON.stringify(midway), REACH_PRODUCTION_ROUTE,
@@ -421,7 +426,7 @@ for (const saved of departureSaves) {
   }
   stellarFlights++;
 }
-assert.equal(stellarFlights, 37, 'eighteen stellar targets outbound and inbound, with WOH G64 once');
+assert.equal(stellarFlights, 51, 'stellar and compact body targets in both directions, with WOH G64 once');
 console.log('PASS every production star approach in both directions, 240-900s cruise, reload and framing');
 
 const terminal = makeRun();
@@ -434,7 +439,7 @@ const reloadedTerminal = parseReachJourney(JSON.stringify(atTerminal), REACH_PRO
   hasDestination(terminal.universe));
 assert.ok(reloadedTerminal);
 assert.equal(until(makeRun(reloadedTerminal), (state) => state.phase.kind === 'departure')
-  .phase.nextId, 'l-30dor');
+  .phase.nextId, 'l-sn1987a');
 const atEarth = run.director.capture();
 const reloadedEarth = parseReachJourney(JSON.stringify(atEarth), REACH_PRODUCTION_ROUTE,
   hasDestination(run.universe));
@@ -479,7 +484,7 @@ for (const version of [1, 2]) {
   departure.odometer.roundTrips = 3;
   const parsed = parseReachJourney(JSON.stringify(departure), REACH_PRODUCTION_ROUTE,
     hasDestination(oldRun.universe));
-  assert.ok(parsed, `v${version} departure migrates against the actual 71-stop route`);
+  assert.ok(parsed, `v${version} departure migrates against the actual V8 route`);
   assert.equal(parsed.transitionFromVersion, version);
   assert.deepEqual(parsed.odometer, departure.odometer);
   assert.equal(parsed.camera.flight, null);
@@ -498,7 +503,7 @@ for (const version of [1, 2]) {
   assert.equal(arrival.odometer.roundTrips, 3);
   assert.equal(arrival.transitionFromVersion, undefined);
 }
-console.log('PASS v1/v2 nonadjacent legs, persisted transition markers, and history against 71 stops');
+console.log('PASS v1/v2 nonadjacent legs, persisted transition markers, and history against the current route');
 
 const oldV4Route = { ...REACH_PRODUCTION_ROUTE, version: 4,
   stops: V4_STOP_IDS.map((id) => REACH_ITINERARY.find((stop) => stop.id === id)) };
@@ -535,7 +540,7 @@ oldDeparture.odometer.roundTrips = 2;
 const migratedDeparture = parseReachJourney(JSON.stringify(oldDeparture), REACH_PRODUCTION_ROUTE,
   hasDestination(oldV4.universe));
 assert.ok(migratedDeparture);
-assert.equal(migratedDeparture.itinerary.version, 7);
+assert.equal(migratedDeparture.itinerary.version, 8);
 assert.equal(migratedDeparture.routeIndex, ids.indexOf('hubble'));
 assert.equal(migratedDeparture.cycleItineraryVersion, 4);
 assert.equal(migratedDeparture.transitionFromVersion, 4);
@@ -620,7 +625,7 @@ assert.deepEqual(returnVisits.slice(0, 3), ['hubble', 'iss', 'earth']);
 const returnedV4 = resumedInbound.director.capture();
 assert.equal(returnedV4.destinationId, 'earth');
 assert.equal(returnedV4.odometer.roundTrips, 1);
-assert.equal(returnedV4.cycleItineraryVersion, 7);
+assert.equal(returnedV4.cycleItineraryVersion, 8);
 assert.equal(until(resumedInbound, (state) => state.phase.kind === 'departure').phase.nextId, 'iss');
 console.log('PASS old v4 inbound order finishes, counts trip, then adopts new route');
 
@@ -634,12 +639,12 @@ const migratedVegaFlight = parseReachJourney(JSON.stringify(oldVegaFlight), REAC
 assert.ok(migratedVegaFlight);
 assert.equal(migratedVegaFlight.transitionFromVersion, 5);
 const continuedVega = makeRun(migratedVegaFlight);
-const v7Vega = until(continuedVega, (state) => state.destinationId === 'star:c83130'
+const v8Vega = until(continuedVega, (state) => state.destinationId === 'star:c83130'
   && state.phase.kind === 'observe');
-assert.equal(v7Vega.direction, 'outbound');
+assert.equal(v8Vega.direction, 'outbound');
 assert.equal(until(continuedVega, (state) => state.phase.kind === 'departure').phase.nextId,
   'star:c19796');
-assert.equal(continuedVega.director.capture().cycleItineraryVersion, 7);
+assert.equal(continuedVega.director.capture().cycleItineraryVersion, 8);
 const oldV5 = makeRun(null, oldV5Route);
 const oldVega = until(oldV5, (state) => state.destinationId === 'star:c83130'
   && state.phase.kind === 'observe');
@@ -648,7 +653,7 @@ oldVega.odometer.completedKm = 123_456_789;
 const migratedV5 = parseReachJourney(JSON.stringify(oldVega), REACH_PRODUCTION_ROUTE,
   hasDestination(oldV5.universe));
 assert.ok(migratedV5);
-assert.equal(migratedV5.itinerary.version, 7);
+assert.equal(migratedV5.itinerary.version, 8);
 assert.equal(migratedV5.cycleItineraryVersion, 5);
 assert.equal(migratedV5.odometer.completedKm, oldVega.odometer.completedKm);
 assert.equal(until(makeRun(migratedV5), (state) => state.phase.kind === 'departure')
@@ -667,11 +672,11 @@ const resumedV5 = makeRun(migratedV5Flight, REACH_PRODUCTION_ROUTE, 'test', (sta
 });
 const v5Earth = until(resumedV5, (state) => state.destinationId === 'earth'
   && state.phase.kind === 'observe' && state.odometer.roundTrips === 1);
-assert.equal(v5Earth.cycleItineraryVersion, 7);
+assert.equal(v5Earth.cycleItineraryVersion, 8);
 assert.equal(until(resumedV5, (state) => state.phase.kind === 'departure').phase.nextId, 'iss');
 assert.ok(v5ReturnVisits.every((id) => V5_STOP_IDS.includes(id)),
   'a pinned v5 return skips added destinations');
-console.log('PASS v5 outbound extension, inbound migration, odometer, and v7 adoption at Earth');
+console.log('PASS v5 outbound extension, inbound migration, odometer, and v8 adoption at Earth');
 
 const oldV6Route = { ...REACH_PRODUCTION_ROUTE, version: 6,
   stops: V6_STOP_IDS.map((id) => REACH_ITINERARY.find((stop) => stop.id === id)) };
@@ -684,7 +689,7 @@ oldVegaDeparture.odometer.roundTrips = 3;
 const migratedV6Departure = parseReachJourney(JSON.stringify(oldVegaDeparture), REACH_PRODUCTION_ROUTE,
   hasDestination(oldV6.universe));
 assert.ok(migratedV6Departure);
-assert.equal(migratedV6Departure.itinerary.version, 7);
+assert.equal(migratedV6Departure.itinerary.version, 8);
 assert.equal(migratedV6Departure.cycleItineraryVersion, 6);
 assert.equal(migratedV6Departure.transitionFromVersion, 6);
 assert.deepEqual(migratedV6Departure.odometer, oldVegaDeparture.odometer);
@@ -718,40 +723,85 @@ const resumedV6Inbound = makeRun(migratedV6Inbound);
 const completedV6 = until(resumedV6Inbound, (state) => state.destinationId === 'earth'
   && state.direction === 'outbound' && state.phase.kind === 'observe'
   && state.odometer.roundTrips === 1);
-assert.equal(completedV6.cycleItineraryVersion, 7);
+assert.equal(completedV6.cycleItineraryVersion, 8);
 assert.equal(until(resumedV6Inbound, (state) => state.destinationId === 'star:c83130'
   && state.direction === 'outbound' && state.phase.kind === 'departure').phase.nextId,
-  'star:c19796', 'v7 begins after the completed v6 return');
-console.log('PASS v6 departure, cruise, outbound, turnaround, inbound, odometer, and v7 adoption');
+  'star:c19796', 'v8 begins after the completed v6 return');
+console.log('PASS v6 departure, cruise, outbound, turnaround, inbound, odometer, and v8 adoption');
 
-assert.ok(inboundSnapshot);
-const futureStop = { id: 'future:additional', profile: 'star', label: 'Future stop',
-  ref: { kind: 'star', starId: 'c64548' } };
-const futureRoute = { ...REACH_PRODUCTION_ROUTE, version: 8,
-  stops: [...REACH_ITINERARY.slice(0, 49), futureStop, ...REACH_ITINERARY.slice(49)] };
-const futureSaved = parseReachJourney(JSON.stringify(inboundSnapshot), futureRoute,
-  hasDestination(run.universe, futureRoute));
-assert.ok(futureSaved);
-assert.equal(futureSaved.cycleItineraryVersion, 7);
-assert.equal(futureSaved.transitionFromVersion, 7);
-const futureIntermediate = makeRun(futureSaved, futureRoute).director.capture();
-const futureReloaded = parseReachJourney(JSON.stringify(futureIntermediate), futureRoute,
-  hasDestination(run.universe, futureRoute));
-assert.ok(futureReloaded);
-assert.equal(futureReloaded.transitionFromVersion, 7);
-const futureVisits = [];
-const futureRun = makeRun(futureReloaded, futureRoute, 'test', (state) => {
+assert.equal(v8Saves.size, 15 * 2 * 3, 'new stops save all phases in both directions');
+for (const [key, state] of v8Saves) {
+  const parsed = parseReachJourney(JSON.stringify(state), REACH_PRODUCTION_ROUTE, hasDestination(run.universe));
+  assert.ok(parsed, `${key}: V8 checkpoint validates`);
+  const resumed = makeRun(parsed);
+  const restored = resumed.director.capture();
+  assert.deepEqual(restored.phase, state.phase, `${key}: restored phase`);
+  assert.deepEqual(restored.odometer, state.odometer, `${key}: restored odometer`);
+  assert.equal(restored.direction, state.direction);
+  const savedPosition = new THREE.Vector3().fromArray(state.camera.position);
+  assert.ok(resumed.camera.position.distanceTo(savedPosition) < 1e-4, `${key}: restored camera position`);
+  assert.ok(resumed.camera.quaternion.angleTo(new THREE.Quaternion().fromArray(state.camera.orientation)) < 1e-6,
+    `${key}: restored camera orientation`);
+  const photo = LANDMARK_IMAGES[state.destinationId];
+  if (photo && state.phase.kind === 'observe') {
+    assert.ok(photo.source);
+    assert.deepEqual([...readFileSync(`public/nebulae/${photo.file}.jpg`).subarray(0, 2)], [255, 216]);
+  }
+  if (state.destinationId === 'sgra' && state.phase.kind === 'observe') {
+    assert.equal(state.phase.duration, 136);
+    const departure = until(resumed, (next) => next.phase.kind === 'departure');
+    assert.equal(departure.phase.nextId, state.direction === 'outbound' ? 'star:l15' : 'l-omegacen');
+  }
+}
+console.log('PASS 90 V8 phase restarts, 8 new offline images, and Sagittarius A* observation and continuation');
+
+const oldV7Route = { ...REACH_PRODUCTION_ROUTE, version: 7,
+  stops: V7_STOP_IDS.map((id) => REACH_ITINERARY.find((stop) => stop.id === id)) };
+const oldV7Run = makeRun(null, oldV7Route);
+let migratedV7Inbound;
+for (const [direction, from, to] of [
+  ['outbound', 'star:l3', 'star:l15'], ['inbound', 'star:l15', 'star:l3'],
+]) {
+  const departure = until(oldV7Run, (state) => state.direction === direction
+    && state.destinationId === from && state.phase.kind === 'departure'
+    && state.phase.nextId === to && state.phase.elapsed >= 2);
+  const cruise = until(oldV7Run, (state) => state.destinationId === to
+    && state.phase.kind === 'cruise' && state.phase.elapsed >= 5);
+  for (const saved of [departure, cruise]) {
+    const state = parseReachJourney(JSON.stringify(saved), REACH_PRODUCTION_ROUTE, hasDestination(oldV7Run.universe));
+    assert.ok(state);
+    assert.equal(state.routeIndex, ids.indexOf(saved.destinationId));
+    assert.equal(state.itinerary.version, 8);
+    assert.equal(state.cycleItineraryVersion, 7);
+    assert.equal(state.transitionFromVersion, 7);
+    assert.equal(state.direction, direction);
+    assert.deepEqual(state.phase, saved.phase);
+    assert.deepEqual(state.camera, saved.camera);
+    assert.deepEqual(state.odometer, saved.odometer);
+    const restarted = makeRun(state);
+    const rewritten = parseReachJourney(JSON.stringify(restarted.director.capture()),
+      REACH_PRODUCTION_ROUTE, hasDestination(restarted.universe));
+    assert.ok(rewritten, 'migrated active leg survives a second restart');
+    const finished = until(makeRun(rewritten), (next) => next.destinationId === to && next.phase.kind === 'observe');
+    assert.equal(finished.direction, direction);
+    assert.equal(finished.odometer.leg, null);
+    assert.equal(finished.odometer.roundTrips, saved.odometer.roundTrips);
+    assert.equal(finished.odometer.completedKm, saved.odometer.completedKm + saved.odometer.leg.distanceKm);
+    if (direction === 'inbound' && saved.phase.kind === 'cruise') migratedV7Inbound = rewritten;
+  }
+}
+
+const remainingV7Visits = [];
+const v7Return = makeRun(migratedV7Inbound, REACH_PRODUCTION_ROUTE, 'test', (state) => {
   if (state.phase.kind === 'observe' || state.phase.kind === 'flyby'
     || state.phase.kind === 'binary' && state.phase.shot === 'establish')
-    futureVisits.push(state.destinationId);
+    remainingV7Visits.push(state.destinationId);
 });
-until(futureRun, (state) => state.destinationId === 'earth'
+const migratedEarth = until(v7Return, (state) => state.destinationId === 'earth'
   && state.phase.kind === 'observe' && state.odometer.roundTrips === 1);
-assert.equal(futureVisits[0], 'star:c80155', 'the active inbound leg keeps its saved target');
-assert.ok(!futureVisits.includes(futureStop.id), 'expanded stop is skipped on pinned inbound cycle');
-assert.equal(futureRun.director.capture().cycleItineraryVersion, 8);
-assert.equal(until(futureRun, (state) => state.phase.kind === 'departure').phase.nextId, 'iss');
-console.log('PASS inbound cycle remains on v7 after a simulated v8 expansion');
+assert.deepEqual(remainingV7Visits, V7_STOP_IDS.slice(0, V7_STOP_IDS.indexOf('star:l3') + 1).reverse());
+assert.equal(migratedEarth.cycleItineraryVersion, 8);
+console.log('PASS four V7 leg migrations and reloads, exact pinned return order, and V8 adoption at Earth');
 
 const previousChannel = globalThis.BroadcastChannel;
 const previousWindow = globalThis.window;

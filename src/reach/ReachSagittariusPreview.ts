@@ -22,7 +22,7 @@ function ease(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-/** Development-only, reversible observation path; it does not own journey state. */
+/** Reversible observation path shared by the standalone preview and the voyage. */
 export class ReachSagittariusPreview {
   readonly duration = SEGMENTS * LEG_S;
   elapsed = 0;
@@ -39,7 +39,14 @@ export class ReachSagittariusPreview {
       this.axis.set(1, 0, 0).addScaledVector(this.pole, -this.pole.x);
     this.axis.normalize();
     this.side = new Vector3().crossVectors(this.pole, this.axis).normalize();
-    this.camera.placeAt(body, this.offset(SHOTS[0]));
+  }
+
+  get entryOffset(): Vector3 { return this.offset(SHOTS[0]); }
+  get up(): Vector3 { return this.pole; }
+
+  start(elapsed = 0): void {
+    this.elapsed = elapsed;
+    this.camera.placeAt(this.body, this.entryOffset);
     this.camera.autoOrbit = 0;
     this.pose();
   }

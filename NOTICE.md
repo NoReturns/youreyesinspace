@@ -70,3 +70,23 @@ Loaded at runtime directly from NASA servers; see `src/data/imagery.ts`.
 They are referenced nominatively in the mission planner as well-known fictional vehicles for
 educational comparison with real spacecraft; this project is not affiliated with or endorsed by
 those owners.
+
+## V9 photographic encounters (existing assets)
+
+NGC 346, public/nebulae/ngc346.jpg: ESA/Hubble & NASA, A. Nota, P. Massey,
+E. Sabbi, C. Murray, M. Zamani (ESA/Hubble). Source:
+https://esahubble.org/images/heic2502a/
+
+NGC 604, public/nebulae/ngc604.jpg: Hui Yang (University of Illinois) and
+NASA/ESA. Source: https://esahubble.org/images/opo9627c/
+The existing local image is rotated relative to this reference. Its scientific
+image identity was verified by geometric feature correspondence; a conflicting
+Commons NGC 3132 credit is not used as the attribution authority.
+
+Both use Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+Usage terms: https://esahubble.org/copyright/
+Existing derivatives were cropped, resized and JPEG-encoded; NGC 604 was also
+rotated and carries an existing credit overlay. Their image-derived 3D clouds
+are visualization approximations, not measured nebula geometry. These assets
+are not relicensed as MIT. No endorsement is implied.

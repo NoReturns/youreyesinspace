@@ -15,7 +15,7 @@ const entry = `
   export { COUNTDOWN_POSITIONS, ReachCountdownOverlay, formatCountdown, readCountdownContract, resolveCountdownPosition } from './src/reach/ReachCountdownOverlay.ts';
   export { ReachOdometerOverlay, formatVoyageDistance, geometricLegKm, readOdometerContract, resolveOdometerPosition } from './src/reach/ReachOdometer.ts';
   export { ReachPanoramaSync, applyPanoramaView, localPanoramaFovRad, parseReachPanorama, readReachPanorama } from './src/reach/ReachPanorama.ts';
-  export { inspectReachJourneyStore, loadReachJourney, parseReachJourney, saveReachJourney, reachStopIdsForVersion } from './src/reach/JourneyState.ts';
+  export { inspectReachJourneyStore, loadReachJourney, parseReachJourney as parseJourney, saveReachJourney, reachStopIdsForVersion } from './src/reach/JourneyState.ts';
 `;
 const bundle = await rolldown({
   input: '\0reach-journey-test',
@@ -34,7 +34,7 @@ new Function('require', 'module', 'exports', output.output[0].code)(
 const {
   ReachVoyageDirector, REACH_ITINERARY, reachPreviewRoute, CameraController, StarSystem, TimeSystem, SOLAR_SYSTEM,
   ReachTiming, REACH_TIMING, reachTravelKind, reachObserveKind, reachStopIdsForVersion, inspectReachJourneyStore,
-  loadReachJourney, parseReachJourney, saveReachJourney,
+  loadReachJourney: loadJourney, parseJourney, saveReachJourney,
   COUNTDOWN_POSITIONS, ReachCountdownOverlay, formatCountdown, readCountdownContract, resolveCountdownPosition,
   ReachOdometerOverlay, formatVoyageDistance, geometricLegKm, readOdometerContract, resolveOdometerPosition,
   ReachPanoramaSync, applyPanoramaView, localPanoramaFovRad, parseReachPanorama, readReachPanorama,
@@ -42,6 +42,11 @@ const {
 
 // Keep the original Solar-only harness as a v3 migration fixture. The expanded production
 // route uses real interstellar systems and has separate full-cycle coverage.
+// Historical parser tests deliberately exercise V8 migrations, not V9's separate history.
+const loadReachJourney = (store, route, hasBody) => loadJourney(store, Array.isArray(route)
+  ? { id: 'solar-system-41', version: 8, stops: route, repeat: true } : route, hasBody);
+const parseReachJourney = (raw, route, hasBody) => parseJourney(raw, Array.isArray(route)
+  ? { id: 'solar-system-41', version: 8, stops: route, repeat: true } : route, hasBody);
 const route = reachStopIdsForVersion(3).map((id) => REACH_ITINERARY.find((stop) => stop.id === id));
 const legacyProductionRoute = { id: 'solar-system-41', version: 3, stops: route, repeat: true };
 const input = { flush: () => ({ dx: 0, dy: 0, wheel: 0, pinch: 0, panX: 0, panY: 0 }), down: () => false };
@@ -576,7 +581,7 @@ v1Cruise.odometer.leg = { fromId: 'earth', toId: 'moon', distanceKm: 384_400,
   departureJd: v1Cruise.simulation.jd - 0.001 };
 const migratedCruise = parseReachJourney(JSON.stringify(v1Cruise), route, hasBody);
 assert.ok(migratedCruise, 'valid v1 cruise migrates');
-assert.equal(migratedCruise.itinerary.version, 7);
+assert.equal(migratedCruise.itinerary.version, 8);
 assert.equal(migratedCruise.routeIndex, route.findIndex((stop) => stop.id === 'moon'));
 assert.deepEqual(migratedCruise.odometer, v1Cruise.odometer, 'odometer history and active leg survive');
 const migratedRun = makeRun(migratedCruise);
@@ -629,7 +634,7 @@ for (const oldRoute of historicalRoutes) {
     saved.odometer.roundTrips = 4;
     const migrated = parseReachJourney(JSON.stringify(saved), route, hasBody);
     assert.ok(migrated, `v${oldRoute.version} ${kind} migrates directly to the current route`);
-    assert.equal(migrated.itinerary.version, 7);
+    assert.equal(migrated.itinerary.version, 8);
     assert.equal(migrated.routeIndex, approvedIds.indexOf(saved.destinationId));
     assert.deepEqual(migrated.phase, saved.phase);
     assert.deepEqual(migrated.simulation, saved.simulation);

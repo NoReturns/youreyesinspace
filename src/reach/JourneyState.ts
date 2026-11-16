@@ -3,9 +3,10 @@ import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
 import { destinationRef, destinationSystem, type ReachRoute, type ReachStop } from './ReachDestinations';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from './ReachAlphaCentauri';
 
-export const REACH_JOURNEY_KEY = 'the-reach:journey:v1';
+export const REACH_V8_JOURNEY_KEY = 'the-reach:journey:v1';
+export const REACH_JOURNEY_KEY = 'the-reach:journey:v9';
 export const REACH_ITINERARY_ID = 'solar-system-41';
-export const REACH_ITINERARY_VERSION = 7;
+export const REACH_ITINERARY_VERSION = 9;
 const EXPANDED_STOP_IDS = new Set(['iss', 'hubble', 'jwst', 'juno', 'newhorizons', 'parker']);
 /** Authored version 2 order, retained solely to validate and finish saved legs. */
 const V2_STOP_IDS = [
@@ -49,6 +50,26 @@ export const V7_STOP_IDS = [
   'star:c22577', 'l-m42', 'star:c92866', 'l-m1', 'star:l3',
   'star:l15', 'l-30dor', 'star:l17',
 ] as const;
+/** New encounters extend the existing route in place without moving its endpoints. */
+const V8_INSERTIONS: Readonly<Record<string, readonly string[]>> = {
+  'l-helix': ['l-vela', 'l-m27'],
+  'star:c92866': ['l-lich', 'l-m57', 'a0620', 'l-m8', 'l-m16'],
+  'l-m1': ['l-crabpsr', 'cygx1'],
+  'star:l3': ['v404', 'l-carina', 'l-casa', 'l-omegacen', 'sgra'],
+  'l-30dor': ['l-sn1987a'],
+};
+export const V8_STOP_IDS = V7_STOP_IDS.flatMap((id) => [id, ...(V8_INSERTIONS[id] ?? [])]);
+
+
+/** Approved host-grouped V9 extension; V8 order and indexed identities remain immutable. */
+export const V9_STOP_IDS: readonly string[] = [...V8_STOP_IDS,
+  'galaxy:g3', 'lmcx1', 'lmcx3', 'galaxy:g4', 'l-ngc346',
+  'galaxy:g5', 'galaxy:g1', 'l-g1', 'l-ngc206', 'star:l23', 'm31star', 'galaxy:g6',
+  'galaxy:g2', 'l-ngc604', 'galaxy:g16', 'galaxy:g14', 'galaxy:g20', 'galaxy:g19',
+  'galaxy:g17', 'cenastar', 'galaxy:g22', 'galaxy:g36', 'galaxy:g23', 'galaxy:g24',
+  'galaxy:g25', 'm87star',
+];
+
 export type ReachDirection = 'outbound' | 'inbound';
 export function reachStopIdsForVersion(version: number): readonly string[] | null {
   if (version === 1) return V1_STOP_IDS;
@@ -58,6 +79,8 @@ export function reachStopIdsForVersion(version: number): readonly string[] | nul
   if (version === 5) return V5_STOP_IDS;
   if (version === 6) return V6_STOP_IDS;
   if (version === 7) return V7_STOP_IDS;
+  if (version === 8) return V8_STOP_IDS;
+  if (version === 9) return V9_STOP_IDS;
   return null;
 }
 export function previousReachStopId(version: number, destinationId: string): string | null {
@@ -168,7 +191,11 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   try { state = JSON.parse(raw); } catch { return null; }
   const sourceVersion = record(state) && record(state.itinerary) ? state.itinerary.version : null;
   const productionRoute = routeId === REACH_ITINERARY_ID && routeVersion >= 4;
-  const migrating = productionRoute && typeof sourceVersion === 'number'
+  // V9 starts a separate history. Never migrate, relabel or overwrite a V8 checkpoint.
+  if (productionRoute && routeVersion >= 9 && (sourceVersion !== routeVersion
+    || !record(state) || state.cycleItineraryVersion !== routeVersion
+    || state.transitionFromVersion !== undefined)) return null;
+  const migrating = productionRoute && routeVersion < 9 && typeof sourceVersion === 'number'
     && Number.isSafeInteger(sourceVersion) && sourceVersion < routeVersion
     && reachStopIdsForVersion(sourceVersion) !== null;
   const sourceIds: readonly string[] = migrating
@@ -180,8 +207,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || typeof state.destinationId !== 'string' || !destination
     || !hasBody(state.destinationId) || !Number.isSafeInteger(state.routeIndex)
     || (state.routeIndex as number) < 0
-    || ((migrating || !productionRoute) && (state.routeIndex as number) >= sourceIds.length)
-    || ((migrating || !productionRoute) && sourceIds[state.routeIndex as number] !== state.destinationId)
+    || ((migrating || !productionRoute || routeVersion >= 9) && (state.routeIndex as number) >= sourceIds.length)
+    || ((migrating || !productionRoute || routeVersion >= 9) && sourceIds[state.routeIndex as number] !== state.destinationId)
     || !record(state.simulation) || !finite(state.simulation.jd)
     || state.simulation.jd < 2_000_000 || state.simulation.jd > 3_000_000
     || !finite(state.simulation.rate) || state.simulation.rate <= 0 || state.simulation.rate > 1_000_000
@@ -237,10 +264,13 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     ? currentRef.starId.startsWith('l')
       ? LANDMARKS[Number(currentRef.starId.slice(1))]?.id
       : `s${currentRef.starId.slice(1)}-star`
-    : currentRef.kind === 'landmark' ? currentRef.landmarkId : currentRef.bodyId;
-  const pointDestination = currentRef.kind === 'landmark';
+    : currentRef.kind === 'landmark' ? currentRef.landmarkId
+    : currentRef.kind === 'galaxy' ? `galaxy:${currentRef.galaxyId}` : currentRef.bodyId;
+  const pointDestination = currentRef.kind === 'landmark' || currentRef.kind === 'galaxy';
   const expectedFrame = destinationSystem(destination);
-  if (pointDestination && (!LANDMARKS.some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
+  if (currentRef.kind === 'galaxy' && (!/^g(0|[1-9]\d*)$/.test(currentRef.galaxyId)
+    || destination.id !== expectedBodyId)) return null;
+  if (currentRef.kind === 'landmark' && (!LANDMARKS.some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
     || destination.id !== expectedBodyId)) return null;
   if (state.frame.starId !== expectedFrame
     || state.camera.referenceId !== (pointDestination ? 'sun' : expectedBodyId)) return null;

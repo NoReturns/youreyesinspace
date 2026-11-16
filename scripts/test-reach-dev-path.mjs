@@ -99,19 +99,19 @@ run(oldRoute, 8);
 assert.equal(reachDestinationTestRoute(0, 0), null);
 assert.equal(reachDestinationTestRoute(-1, 5), null);
 assert.equal(reachDestinationTestRoute(59, 70), null);
-assert.equal(reachDestinationTestRoute(0, 71), null);
+assert.equal(reachDestinationTestRoute(0, REACH_ITINERARY.length), null);
 const byId = (id) => REACH_ITINERARY.findIndex((stop) => stop.id === id);
 run(reachDestinationTestRoute(byId('earth'), byId('mars')), 8);
 run(reachDestinationTestRoute(byId('star:c83130'), byId('star:l17')), 12);
 run(reachDestinationTestRoute(byId('earth'), byId('l-pleiades')), 8);
-assert.deepEqual(reachDestinationQueueRoute(0, ['sgra', '70', '69', '4']).stops.map((stop) => stop.id),
+assert.deepEqual(reachDestinationQueueRoute(0, ['sgra', ...['star:l17', 'l-30dor', 'jwst'].map((id) => String(byId(id)))]).stops.map((stop) => stop.id),
   ['earth', 'sgra', 'star:l17', 'l-30dor', 'jwst']);
 assert.throws(() => reachDestinationQueueRoute(0, []), /empty/);
 assert.throws(() => reachDestinationQueueRoute(59, ['4']), /source/);
 assert.throws(() => reachDestinationQueueRoute(0, ['bogus']), /destination 1.*unavailable/);
-assert.throws(() => reachDestinationQueueRoute(0, ['71']), /destination 1.*unavailable/);
+assert.throws(() => reachDestinationQueueRoute(0, [String(REACH_ITINERARY.length)]), /destination 1.*unavailable/);
 assert.throws(() => reachDestinationQueueRoute(0, ['0']), /destination 1.*repeats/);
-assert.ok(!REACH_ITINERARY.some((stop) => stop.id === 'sgra'));
+assert.ok(REACH_ITINERARY.some((stop) => stop.id === 'sgra'));
 
 function runQueue(tokens, cruiseSeconds) {
   const route = reachDestinationQueueRoute(0, tokens);

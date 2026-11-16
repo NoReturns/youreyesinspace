@@ -4,7 +4,8 @@ import { ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX } from './
 export type ReachDestinationRef =
   | { kind: 'body'; systemId: string; bodyId: string }
   | { kind: 'star'; starId: string }
-  | { kind: 'landmark'; landmarkId: string };
+  | { kind: 'landmark'; landmarkId: string }
+  | { kind: 'galaxy'; galaxyId: string };
 
 export interface ReachStop extends ReachTimingDestination {
   /** Stable route identity; legacy Solar stops retain their existing body IDs. */
@@ -17,6 +18,10 @@ export interface ReachStop extends ReachTimingDestination {
     coronaMotion: number;
     colorWarmth: number;
   };
+  /** Authored catalogue host retained for internal-encounter cloud context. */
+  hostGalaxyId?: string;
+  /** Presentation angle to the existing pole and standoff in existing body radii, not new physical properties. */
+  blackHolePresentation?: { observationDistanceRadii: number; inclinationDeg: number };
   /** A/B barycentric establishing and departure overview. */
   binaryOverview?: boolean;
 }
@@ -80,7 +85,7 @@ export function destinationRef(stop: ReachStop): ReachDestinationRef {
 
 export function destinationSystem(stop: ReachStop): string {
   const ref = destinationRef(stop);
-  return ref.kind === 'star' ? ref.starId : ref.kind === 'landmark' ? 'c0' : ref.systemId;
+  return ref.kind === 'star' ? ref.starId : ref.kind === 'landmark' || ref.kind === 'galaxy' ? 'c0' : ref.systemId;
 }
 
 /** Bounded wall-clock drift: stable through simulation rate changes and shared by panorama windows. */

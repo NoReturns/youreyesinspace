@@ -6,13 +6,16 @@ import { StarSystem } from '../core/StarSystem';
 import type { TimeSystem } from '../core/TimeSystem';
 import type { Universe } from '../core/Universe';
 import { SOLAR_SYSTEM } from '../data/solarSystem';
-import { LANDMARKS } from '../data/landmarks';
+import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
+import { LANDMARK_IMAGES } from '../data/landmarkImages';
 import {
   REACH_ITINERARY_ID, REACH_ITINERARY_VERSION,
-  nextReachStopId, previousReachStopId, reachStopIdsForVersion, V7_STOP_IDS, type ReachDirection,
+  nextReachStopId, previousReachStopId, reachStopIdsForVersion, V8_STOP_IDS, V9_STOP_IDS, type ReachDirection,
   type JourneyPhase, type Quat, type ReachFlightState, type ReachJourneyState, type Vec3,
 } from './JourneyState';
 import { ReachTiming } from './ReachTiming';
+import { reachBlackHoleVantage } from './ReachBlackHoleEncounter';
+import { reachGalaxyIndex, reachGalaxyVantage } from './ReachGalaxyEncounter';
 import { geometricLegKm, type ReachDistanceLeg } from './ReachOdometer';
 import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
@@ -37,8 +40,74 @@ const photographedLandmark = (id: string, label: string): Stop => ({
   id, profile: 'landmark', label, ref: { kind: 'landmark', landmarkId: id },
 });
 
-// Route order and presentation profile only. Durations come from ReachTiming.
-export const REACH_ITINERARY: readonly Stop[] = [
+const systemBody = (id: string, systemId: string, label: string): Stop => ({
+  id, profile: 'star', label, ref: { kind: 'body', systemId, bodyId: id },
+});
+const pulsar = (id: string, label: string): Stop => {
+  const index = LANDMARKS.findIndex((entry) => entry.id === id && isSystemLandmark(entry));
+  if (index < 0) throw new Error(`Missing pulsar landmark ${id}`);
+  return systemBody(id, `l${index}`, label);
+};
+/** Stage 1 authored encounters, shared by V9 production and isolated previews.
+ * Keep existing catalogue identities and SMC -> M31 -> M33 outbound grouping.
+ */
+export const REACH_V9_STAGE1_STOPS: readonly Stop[] = [
+  photographedLandmark('l-ngc346', 'NGC 346'),
+  landmarkStar('l-m31v1', "Hubble's V1 Cepheid"),
+  photographedLandmark('l-ngc604', 'NGC 604'),
+];
+
+export const REACH_V9_STAGE2_STOPS: readonly Stop[] = [
+  { id: 'galaxy:g4', profile: 'galaxy', label: 'Small Magellanic Cloud', ref: { kind: 'galaxy', galaxyId: 'g4' } },
+  { id: 'galaxy:g1', profile: 'galaxy', label: 'Andromeda (M31)', ref: { kind: 'galaxy', galaxyId: 'g1' } },
+  { id: 'galaxy:g25', profile: 'galaxy', label: 'Virgo A (M87)', ref: { kind: 'galaxy', galaxyId: 'g25' } },
+];
+
+/** Approved whole-galaxy development set; catalogue order and production history are untouched. */
+export const REACH_V9_STAGE3_STOPS: readonly Stop[] = [
+  ["g3", "Large Magellanic Cloud"],
+  ["g4", "Small Magellanic Cloud"],
+  ["g5", "M32"],
+  ["g1", "Andromeda (M31)"],
+  ["g6", "M110"],
+  ["g2", "Triangulum (M33)"],
+  ["g16", "NGC 300"],
+  ["g14", "Sculptor Galaxy (NGC 253)"],
+  ["g20", "Cigar Galaxy (M82)"],
+  ["g19", "Bode's Galaxy (M81)"],
+  ["g17", "Centaurus A"],
+  ["g22", "Pinwheel Galaxy (M101)"],
+  ["g36", "M106"],
+  ["g23", "Whirlpool Galaxy (M51)"],
+  ["g24", "Sombrero Galaxy (M104)"],
+  ["g25", "Virgo A (M87)"],
+
+].map<Stop>(([galaxyId, label]) => ({
+  id: `galaxy:${galaxyId}`, profile: 'galaxy', label, ref: { kind: 'galaxy', galaxyId },
+}));
+
+/** Seven approved internal candidates, isolated from production/history. */
+export const REACH_V9_STAGE4_STOPS: readonly Stop[] = [
+  { ...systemBody('lmcx1', 'lmcx1', 'LMC X-1'), hostGalaxyId: 'g3',
+    blackHolePresentation: { observationDistanceRadii: 182, inclinationDeg: 55 } },
+  { ...systemBody('lmcx3', 'lmcx3', 'LMC X-3'), hostGalaxyId: 'g3',
+    blackHolePresentation: { observationDistanceRadii: 168, inclinationDeg: 65 } },
+  { id: 'l-g1', profile: 'landmark', label: 'Mayall II / G1', hostGalaxyId: 'g1',
+    ref: { kind: 'landmark', landmarkId: 'l-g1' } },
+  { id: 'l-ngc206', profile: 'landmark', label: 'NGC 206', hostGalaxyId: 'g1',
+    ref: { kind: 'landmark', landmarkId: 'l-ngc206' } },
+  { ...systemBody('m31star', 'm31star', 'M31*'), hostGalaxyId: 'g1',
+    blackHolePresentation: { observationDistanceRadii: 96, inclinationDeg: 50 } },
+  { ...systemBody('cenastar', 'cenastar', 'Centaurus A*'), hostGalaxyId: 'g17',
+    blackHolePresentation: { observationDistanceRadii: 144, inclinationDeg: 65 } },
+  { ...systemBody('m87star', 'b1', 'M87*'), hostGalaxyId: 'g25',
+    blackHolePresentation: { observationDistanceRadii: 128, inclinationDeg: 25 } },
+];
+
+const SAGITTARIUS_STOP = systemBody('sgra', 'b0', 'Sagittarius A*');
+
+// Presentation only. JourneyState owns the historical and current stop order.
+const destinations: readonly Stop[] = [
   { id: 'earth', profile: 'planet' },
   { id: 'iss', profile: 'probe' },
   { id: 'moon', profile: 'moon' },
@@ -111,14 +180,46 @@ export const REACH_ITINERARY: readonly Stop[] = [
   landmarkStar('l-r136a1', 'R136a1'),
   photographedLandmark('l-30dor', 'Tarantula Nebula (30 Doradus)'),
   landmarkStar('l-wohg64', 'WOH G64'),
+  pulsar('l-vela', 'Vela Pulsar'),
+  photographedLandmark('l-m27', 'Dumbbell Nebula (M27)'),
+  pulsar('l-lich', 'Lich (PSR B1257+12)'),
+  photographedLandmark('l-m57', 'Ring Nebula (M57)'),
+  systemBody('a0620', 'b4', 'A0620-00'),
+  photographedLandmark('l-m8', 'Lagoon Nebula (M8)'),
+  photographedLandmark('l-m16', 'Eagle Nebula (M16)'),
+  pulsar('l-crabpsr', 'Crab Pulsar'),
+  systemBody('cygx1', 'c89466', 'Cygnus X-1'),
+  systemBody('v404', 'b3', 'V404 Cygni'),
+  photographedLandmark('l-carina', 'Carina Nebula (NGC 3372)'),
+  photographedLandmark('l-casa', 'Cassiopeia A'),
+  photographedLandmark('l-omegacen', 'Omega Centauri'),
+  SAGITTARIUS_STOP,
+  photographedLandmark('l-sn1987a', 'SN 1987A'),
 ];
-if (REACH_ITINERARY.length !== V7_STOP_IDS.length
-  || new Set(REACH_ITINERARY.map((stop) => stop.id)).size !== V7_STOP_IDS.length
-  || REACH_ITINERARY.some((stop, index) => stop.id !== V7_STOP_IDS[index]))
-  throw new Error('Reach v7 itinerary identity or order mismatch');
+const destinationsById = new Map(destinations.map((stop) => [stop.id, stop]));
+if (destinationsById.size !== destinations.length || new Set(V8_STOP_IDS).size !== destinations.length)
+  throw new Error('Reach v8 itinerary identity mismatch');
+export const REACH_ITINERARY: readonly Stop[] = V8_STOP_IDS.map((id) => {
+  const stop = destinationsById.get(id);
+  if (!stop) throw new Error(`Missing Reach v8 stop ${id}`);
+  return stop;
+});
 
+/** Retained V8 contract, also used for stable developer FROM/TO indices. */
+export const REACH_V8_ROUTE: ReachRoute = {
+  id: REACH_ITINERARY_ID, version: 8, stops: REACH_ITINERARY, repeat: true,
+};
+const v9Definitions = new Map([...REACH_ITINERARY, ...REACH_V9_STAGE1_STOPS,
+  ...REACH_V9_STAGE3_STOPS, ...REACH_V9_STAGE4_STOPS].map(stop => [stop.id, stop]));
+if (V9_STOP_IDS.length !== 112 || new Set(V9_STOP_IDS).size !== 112 || v9Definitions.size !== 112)
+  throw new Error('Reach v9 itinerary identity mismatch');
+export const REACH_V9_ITINERARY: readonly Stop[] = V9_STOP_IDS.map(id => {
+  const stop = v9Definitions.get(id);
+  if (!stop) throw new Error(`Missing Reach v9 stop ${id}`);
+  return stop;
+});
 export const REACH_PRODUCTION_ROUTE: ReachRoute = {
-  id: REACH_ITINERARY_ID, version: REACH_ITINERARY_VERSION, stops: REACH_ITINERARY, repeat: true,
+  id: REACH_ITINERARY_ID, version: REACH_ITINERARY_VERSION, stops: REACH_V9_ITINERARY, repeat: true,
 };
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -137,9 +238,6 @@ export function reachDestinationTestRoute(fromIndex: number, toIndex: number): R
     stops: [from, REACH_ITINERARY[toIndex]] };
 }
 
-const SAGITTARIUS_TEST_STOP: Stop = { id: 'sgra', profile: 'star', label: 'Sagittarius A*',
-  ref: { kind: 'body', systemId: 'b0', bodyId: 'sgra' } };
-
 /** Ordered developer queue; the first stop is only the camera's departure source. */
 export function reachDestinationQueueRoute(fromIndex: number, queue: readonly string[]): ReachRoute {
   const from = REACH_ITINERARY[fromIndex];
@@ -147,8 +245,12 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
     throw new Error(`Queue source ${fromIndex} is unavailable as a departure body`);
   if (queue.length === 0) throw new Error('Destination queue is empty');
   const stops = queue.map((token, index) => {
-    if (token === 'sgra') return SAGITTARIUS_TEST_STOP;
-    const stop = /^(0|[1-9]\d*)$/.test(token) ? REACH_ITINERARY[Number(token)] : undefined;
+    if (token === 'sgra') return SAGITTARIUS_STOP;
+    // Explicit stage + canonical ID keeps development content out of production history.
+    const match = /^(v9-stage[1-4]):(.+)$/.exec(token);
+    const stop = match
+      ? reachPreviewRoute(match[1])?.stops.slice(1).find((candidate) => candidate.id === match[2])
+      : /^(0|[1-9]\d*)$/.test(token) ? REACH_ITINERARY[Number(token)] : undefined;
     if (!stop) throw new Error(`Queue destination ${index + 1} (${token}) is unavailable`);
     return stop;
   });
@@ -161,10 +263,22 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
 
 /** Development-only routes are isolated from the production itinerary. */
 export function reachPreviewRoute(id: string): ReachRoute | null {
+  if (id === 'v9-stage4') return { id: 'preview:v9-stage4', version: 1, repeat: true,
+    stops: [REACH_ITINERARY[0], ...REACH_V9_STAGE4_STOPS],
+  };
+  if (id === 'v9-stage3') return { id: 'preview:v9-stage3', version: 1, repeat: true,
+    stops: [REACH_ITINERARY[0], ...REACH_V9_STAGE3_STOPS],
+  };
+  if (id === 'v9-stage2') return { id: 'preview:v9-stage2', version: 1, repeat: true,
+    stops: [REACH_ITINERARY[0], ...REACH_V9_STAGE2_STOPS],
+  };
+  if (id === 'v9-stage1') return { id: 'preview:v9-stage1', version: 1, repeat: true,
+    stops: [REACH_ITINERARY[0], ...REACH_V9_STAGE1_STOPS],
+  };
   if (id === 'pluto-to-sgra') return { id: 'preview:pluto-to-sgra', version: 1, repeat: false,
-    stops: [REACH_ITINERARY.find((stop) => stop.id === 'pluto')!, SAGITTARIUS_TEST_STOP] };
+    stops: [REACH_ITINERARY.find((stop) => stop.id === 'pluto')!, SAGITTARIUS_STOP] };
   if (id === 'sgra') return { id: 'preview:sgra', version: 1, repeat: false,
-    stops: [SAGITTARIUS_TEST_STOP] };
+    stops: [SAGITTARIUS_STOP] };
   if (id === 'woh-tarantula') return { id: 'preview:woh-tarantula', version: 1, repeat: true,
     stops: [REACH_ITINERARY[REACH_ITINERARY.length - 1],
       { id: 'l-30dor', profile: 'landmark', label: 'Tarantula Nebula (30 Doradus)',
@@ -215,7 +329,6 @@ export function reachPreviewRoute(id: string): ReachRoute | null {
 
 const OBSERVATION_ORBIT = 0.012;
 const PHOTOGRAPHIC_ORBIT_RADIANS = 30 * Math.PI / 180;
-const PHOTOGRAPHIC_STOPS = new Set(['l-pleiades', 'l-helix', 'l-m42', 'l-m1', 'l-30dor']);
 const MOON_FLYBY_RATE = 0.025;
 const MIN_SUNLIT_DOT = 0.2; // correct views with less than 60% of the disk visible
 const TARGET_SUNLIT_DOT = 0.6; // 80% of the disk visible
@@ -264,6 +377,13 @@ export class ReachVoyageDirector {
   private alpha: ReachAlphaCinematic | null = null;
   private sagittarius: ReachSagittariusPreview | null = null;
 
+  get galaxyTargetIndex(): number | null {
+    const ref = destinationRef(this.stops[this.stop]);
+    const host = this.stops[this.stop].hostGalaxyId;
+    return ref.kind === 'galaxy' ? reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)
+      : host ? reachGalaxyIndex(this.universe.galaxies, host) : null;
+  }
+
   get directing(): boolean { return !!this.sagittarius || !!this.alpha || this.stage === 'departure' || this.stage === 'flyby'; }
   startDeveloperDeparture(): void {
     if ((this.route.id !== 'preview:pluto-to-sgra' && this.route.id !== 'preview:destination-jump'
@@ -274,7 +394,7 @@ export class ReachVoyageDirector {
     this.update(0, false);
   }
   get observation(): { stop: ReachStop; elapsed: number; remaining: number; departing: boolean } | null {
-    if (this.sagittarius) return { stop: this.stops[0],
+    if (this.sagittarius && this.route.id === 'preview:sgra') return { stop: this.stops[0],
       elapsed: Math.min(this.sagittarius.elapsed, 20), remaining: 20, departing: false };
     if (this.stage !== 'observe') return null;
     const remaining = this.alpha ? this.alpha.observationRemaining : this.observeLeft;
@@ -359,8 +479,18 @@ export class ReachVoyageDirector {
     this.cycleItineraryVersion = route.version;
     for (const [index, stop] of this.stops.entries()) {
       try {
-        if (destinationRef(stop).kind === 'landmark') this.point(stop);
-        else this.destination(stop);
+        const ref = destinationRef(stop);
+        if ((ref.kind === 'galaxy' || stop.profile === 'galaxy')
+          && (ref.kind !== 'galaxy' || stop.profile !== 'galaxy' || stop.id !== `galaxy:${ref.galaxyId}`))
+          throw new Error(`Reach galaxy identity mismatch: ${stop.id}`);
+        if (!this.point(stop)) this.destination(stop);
+        if (stop.hostGalaxyId) {
+          const host = ref.kind === 'landmark' ? this.universe.landmark(ref.landmarkId)?.galaxy
+            : ref.kind === 'body' ? this.universe.blackHoles.find((b) => b.systemStarId === ref.systemId && b.entry.bodyId === ref.bodyId)?.galaxy : null;
+          if (host !== reachGalaxyIndex(this.universe.galaxies, stop.hostGalaxyId))
+            throw new Error(`Reach host galaxy mismatch: ${stop.id}`);
+        }
+        if (stop.blackHolePresentation) reachBlackHoleVantage(this.destination(stop), new Vector3(0, 0, 1), stop.blackHolePresentation);
       } catch (error) {
         if (route.id !== 'preview:destination-queue') throw error;
         throw new Error(`Queue destination ${index}/${this.stops.length - 1} (${stop.label ?? stop.id}) failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -368,11 +498,25 @@ export class ReachVoyageDirector {
     }
     if (saved) { this.restore(saved); return; }
     const initial = this.stops[0];
+    const initialPoint = this.point(initial);
+    if (initialPoint) {
+      const ref = destinationRef(initial);
+      const model = ref.kind === 'galaxy' ? this.universe.galaxies.model(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)) : null;
+      const vantage = model ? reachGalaxyVantage(model, new Vector3(0, 0.3, 1), this.verticalFovRad) : null;
+      camera.position.copy(initialPoint).addScaledVector(vantage?.direction ?? new Vector3(0, 0, 1),
+        vantage?.distanceKm ?? reachLandmarkObservationDistance(this.pointRadius(initial), this.verticalFovRad));
+      camera.setReference(this.universe.star);
+      camera.target = null;
+      camera.anchor = { position: initialPoint, radius: this.pointRadius(initial) * 0.3, name: this.pointName(initial) };
+      camera.quaternion.setFromRotationMatrix(new Matrix4().lookAt(camera.position, initialPoint, new Vector3(0, 1, 0)));
+      camera.mode = 'orbit';
+      this.observeDuration = this.timing.observe(initial);
+      this.observeLeft = this.observeDuration;
+      return;
+    }
     const body = this.destination(initial);
     if (route.id === 'preview:sgra') {
-      this.sagittarius = new ReachSagittariusPreview(body, camera);
-      this.observeDuration = this.sagittarius.duration;
-      this.observeLeft = this.observeDuration;
+      this.beginSagittariusObservation(body);
       return;
     }
     const view = initial.profile === 'star'
@@ -462,7 +606,7 @@ export class ReachVoyageDirector {
     const point = this.point(current);
     c.target = point ? null : this.body(saved.camera.targetId);
     c.anchor = point && saved.phase.kind !== 'cruise'
-      ? { position: point, radius: this.pointRadius(current) * 0.3, name: current.label ?? this.universe.landmark(current.id)!.def.name }
+      ? { position: point, radius: this.pointRadius(current) * 0.3, name: this.pointName(current) }
       : null;
     c.mode = 'orbit';
     c.autoOrbit = saved.camera.autoOrbit;
@@ -470,7 +614,7 @@ export class ReachVoyageDirector {
     c.autopilot = flight ? {
       kind: point ? 'gotoPoint' : 'goto', target: point ? null : this.body(flight.targetId), point,
       ...(point ? { anchor: { radius: this.pointRadius(current) * 0.3,
-        name: current.label ?? this.universe.landmark(current.id)!.def.name } } : {}),
+        name: this.pointName(current) } } : {}),
       t: flight.elapsed, duration: flight.duration,
       r0: new Vector3().fromArray(flight.startOffset),
       dir1: new Vector3().fromArray(flight.endDirection), dist1: flight.endDistance,
@@ -486,6 +630,8 @@ export class ReachVoyageDirector {
     if (phase.kind === 'observe') {
       this.observeDuration = phase.duration;
       this.observeLeft = phase.duration - phase.elapsed;
+      if (this.isSagittariusEncounter(current))
+        this.beginSagittariusObservation(this.destination(current), phase.elapsed);
     } else if (phase.kind === 'flyby') {
       this.flyby = { body: this.body(phase.bodyId), offset: new Vector3().fromArray(phase.offset),
         orientation: new Quaternion().fromArray(phase.orientation), up: new Vector3().fromArray(phase.up),
@@ -506,11 +652,34 @@ export class ReachVoyageDirector {
     }
   }
 
+  private isSagittariusEncounter(stop: ReachStop): boolean {
+    return stop.id === SAGITTARIUS_STOP.id && this.route.id === REACH_ITINERARY_ID;
+  }
+
+  private beginSagittariusObservation(body: CelestialBody, elapsed = 0): void {
+    this.sagittarius = new ReachSagittariusPreview(body, this.camera);
+    this.sagittarius.start(elapsed);
+    this.stage = 'observe';
+    this.observeDuration = this.sagittarius.duration;
+    this.observeLeft = this.observeDuration - elapsed;
+    this.rollQuarterTurns = 0;
+  }
+
   update(dt: number, paused: boolean): void {
     if (paused) return;
     if (this.sagittarius) {
-      this.sagittarius.update(dt);
-      this.observeLeft = this.observeDuration - (this.sagittarius.elapsed % this.observeDuration);
+      if (this.route.id === 'preview:sgra') {
+        this.sagittarius.update(dt);
+        this.observeLeft = this.observeDuration - (this.sagittarius.elapsed % this.observeDuration);
+      } else {
+        const step = Math.min(dt, this.observeLeft);
+        this.sagittarius.update(step);
+        this.observeLeft -= step;
+        if (this.observeLeft <= 0) {
+          this.sagittarius = null;
+          this.beginDeparture(0, 0);
+        }
+      }
       return;
     }
     if (this.alpha) {
@@ -556,6 +725,11 @@ export class ReachVoyageDirector {
       }
       this.transitionFromVersion = null;
       const stop = this.stops[this.stop];
+      if (this.isSagittariusEncounter(stop)) {
+        this.beginSagittariusObservation(this.destination(stop));
+        this.onPhaseChange?.();
+        return;
+      }
       if (stop.binaryOverview && (stop.id === REACH_ALPHA_DESTINATION_ID
         || this.route.id === 'preview:alpha-centauri' && stop.id === 'alpha:establish')) {
         // Alpha's authored up vector becomes the new zero reference; its camera
@@ -585,7 +759,7 @@ export class ReachVoyageDirector {
         this.stage = 'observe';
         this.observeDuration = this.timing.observe(stop);
         this.observeLeft = this.observeDuration;
-        this.camera.autoOrbit = stop.profile === 'landmark' ? 0
+        this.camera.autoOrbit = stop.profile === 'landmark' || stop.profile === 'galaxy' ? 0
           : stop.profile === 'probe' ? OBSERVATION_ORBIT * 0.5 : OBSERVATION_ORBIT;
       }
       this.onPhaseChange?.();
@@ -593,7 +767,7 @@ export class ReachVoyageDirector {
     }
     const elapsed = this.observeDuration - this.observeLeft;
     this.observeLeft = Math.max(0, this.observeLeft - dt);
-    if (PHOTOGRAPHIC_STOPS.has(this.stops[this.stop].id))
+    if (Object.hasOwn(LANDMARK_IMAGES, this.stops[this.stop].id))
       this.updatePhotographicOrbit(elapsed, this.observeDuration - this.observeLeft);
     if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1))
       this.beginDeparture(0, this.camera.autoOrbit);
@@ -718,17 +892,26 @@ export class ReachVoyageDirector {
     const companion = binaryPair?.get('s65259-star');
     const primary = binaryPair?.get('s65262-star');
     const binarySeparation = companion && primary ? companion.position.distanceTo(primary.position) : 0;
-    const distance = point ? reachLandmarkObservationDistance(this.pointRadius(stop), this.verticalFovRad)
+    const sagittarius = this.isSagittariusEncounter(stop)
+      ? new ReachSagittariusPreview(destination!, this.camera) : null;
+    const sagittariusOffset = sagittarius?.entryOffset;
+    const ref = destinationRef(stop);
+    const galaxyVantage = ref.kind === 'galaxy'
+      ? reachGalaxyVantage(this.universe.galaxies.model(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)), fromDestination, this.verticalFovRad) : null;
+    const blackHoleVantage = stop.blackHolePresentation
+      ? reachBlackHoleVantage(destination!, fromDestination, stop.blackHolePresentation) : null;
+    const distance = blackHoleVantage?.distanceKm ?? galaxyVantage?.distanceKm ?? sagittariusOffset?.length() ?? (point ? reachLandmarkObservationDistance(this.pointRadius(stop), this.verticalFovRad)
       : stop.binaryOverview ? binarySeparation * 1.6
       : stop.profile === 'star' || stop.profile === 'sun'
       ? destination!.radius * (stop.starPresentation?.observationDistanceRadii ?? 40)
       : stop.profile === 'probe' ? destination!.radius * 4.5
       : stop.profile === 'moon' ? destination!.radius * 5
-      : Math.max(destination!.radius * 3.6, (destination!.data.rings?.outer ?? 0) * 2.2);
+      : Math.max(destination!.radius * 3.6, (destination!.data.rings?.outer ?? 0) * 2.2));
     const flightDuration = this.timing.travel(stop);
     const binaryDirection = stop.binaryOverview && companion && primary
       ? this.binaryOverviewDirection(approach, companion.position.clone().sub(primary.position)) : null;
-    const arrival = binaryDirection ?? (point || stop.profile === 'star' ? approach
+    const arrival = blackHoleVantage?.direction ?? galaxyVantage?.direction ?? sagittariusOffset?.normalize()
+      ?? binaryDirection ?? (point || stop.profile === 'star' ? approach
       : this.sunlitArrivalDirection(stop, approach, fromDestination, distance, flightDuration));
     const binaryUp = binaryDirection && companion && primary
       ? new Vector3().crossVectors(companion.position.clone().sub(primary.position), binaryDirection).normalize()
@@ -736,13 +919,14 @@ export class ReachVoyageDirector {
     if (point) {
       this.camera.setReference(this.universe.star);
       this.camera.goToPoint(point, distance, arrival,
-        { radius: this.pointRadius(stop) * 0.3, name: stop.label ?? this.universe.landmark(stop.id)!.def.name },
+        { radius: this.pointRadius(stop) * 0.3, name: this.pointName(stop) },
         flightDuration);
     } else this.camera.goToVantage(destination!, arrival, distance, flightDuration,
-      binaryUp, stop.profile !== 'star', true);
+      blackHoleVantage?.up ?? sagittarius?.up ?? binaryUp, stop.profile !== 'star', true);
     // The stored angle is the arrival orientation. The flight owns the transition from
     // its captured start quaternion, so a restart can reconstruct any point in it.
-    if (!stop.binaryOverview) {
+    if (sagittarius) this.rollQuarterTurns = 0;
+    else if (!stop.binaryOverview) {
       const targetRoll = reachArrivalRollQuarterTurns(this.leg!.fromId,
         stop.id, this.direction, this.roundTripCount);
       let steps = (targetRoll - this.rollQuarterTurns + 4) % 4;
@@ -846,6 +1030,8 @@ export class ReachVoyageDirector {
 
   private point(stop: ReachStop): Vector3 | null {
     const ref = destinationRef(stop);
+    if (ref.kind === 'galaxy') return this.universe.galaxies.position(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId))
+      .multiplyScalar(PARSEC_KM).sub(this.universe.current.origin);
     if (ref.kind !== 'landmark') return null;
     const landmark = this.universe.landmark(ref.landmarkId);
     if (!landmark || landmark.systemId !== null) throw new Error(`Reach landmark missing: ${ref.landmarkId}`);
@@ -854,8 +1040,16 @@ export class ReachVoyageDirector {
 
   private pointRadius(stop: ReachStop): number {
     const ref = destinationRef(stop);
-    if (ref.kind !== 'landmark') throw new Error(`Reach destination is not a landmark: ${stop.id}`);
+    if (ref.kind === 'galaxy') return this.universe.galaxies.radius[reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)] * PARSEC_KM;
+    if (ref.kind !== 'landmark') throw new Error(`Reach destination is not a point: ${stop.id}`);
     return this.universe.landmark(ref.landmarkId)!.def.radiusPc * PARSEC_KM;
+  }
+
+  private pointName(stop: ReachStop): string {
+    const ref = destinationRef(stop);
+    return stop.label ?? (ref.kind === 'galaxy'
+      ? this.universe.galaxies.name(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId))
+      : this.universe.landmark(stop.id)!.def.name);
   }
 
   private pointSource(stop: ReachStop): { id: string; position: Vector3; radius: number } {
@@ -864,14 +1058,16 @@ export class ReachVoyageDirector {
 
   private destinationPosition(stop: ReachStop, origin: Vector3): Vector3 {
     const ref = destinationRef(stop);
-    return ref.kind === 'landmark'
+    return ref.kind === 'galaxy'
+      ? this.universe.galaxies.position(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)).multiplyScalar(PARSEC_KM).sub(origin)
+      : ref.kind === 'landmark'
       ? this.universe.landmark(ref.landmarkId)!.positionPc.clone().multiplyScalar(PARSEC_KM).sub(origin)
       : this.destination(stop).position;
   }
 
   private destination(stop: ReachStop): CelestialBody {
     const ref = destinationRef(stop);
-    if (ref.kind === 'landmark') throw new Error(`Reach landmark has no body: ${stop.id}`);
+    if (ref.kind === 'landmark' || ref.kind === 'galaxy') throw new Error(`Reach point has no body: ${stop.id}`);
     const systemId = ref.kind === 'star' ? ref.starId : ref.systemId;
     const system = systemId === this.universe.current.starId
       ? this.universe.current : this.universe.system(systemId);

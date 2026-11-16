@@ -180,8 +180,8 @@ export class UI {
   }
 
   updateReachInfo(body: CelestialBody | null, starId: StarId | null,
-    placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null): void {
-    const id = landmarkIndex === null ? starId ?? body?.id ?? null
+    placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null, galaxyIndex: number | null = null): void {
+    const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     if (!id || !placement) {
       this.info.hidden = true;
@@ -200,7 +200,8 @@ export class UI {
     const now = performance.now();
     if (now - this.lastInfoUpdate < 250) return;
     this.lastInfoUpdate = now;
-    if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex);
+    if (galaxyIndex !== null) this.renderGalaxyInfo(galaxyIndex);
+    else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex);
     else if (starId) this.renderStarInfo(starId);
     else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position));
     const availableHeight = Math.max(80, placement.availableHeight);

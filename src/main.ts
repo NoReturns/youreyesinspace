@@ -29,6 +29,7 @@ import { destinationRef, destinationSystem, reachPilotStarAppearance, reachStarV
 import { ReachCountdownOverlay, readCountdownContract } from './reach/ReachCountdownOverlay';
 import { ReachScaleComparison, scalePreviewEnabled } from './reach/ReachScaleComparison';
 import { ReachOdometerOverlay, readOdometerContract } from './reach/ReachOdometer';
+import { reachGalaxyIndex, reachGalaxyCloudSlots } from './reach/ReachGalaxyEncounter';
 import { reachInfoOpacity, reachInfoPlacement, reachInfoTarget, type ReachInfoSide } from './reach/ReachInfoCard';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget } from './reach/ReachPanorama';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
@@ -244,6 +245,9 @@ class App implements UIHost {
         if (stop) {
           const ref = destinationRef(stop);
           if (ref.kind === 'landmark') return !!this.universe.landmark(ref.landmarkId);
+          if (ref.kind === 'galaxy') {
+            try { reachGalaxyIndex(this.universe.galaxies, ref.galaxyId); return true; } catch { return false; }
+          }
           const system = this.universe.system(ref.kind === 'star' ? ref.starId : ref.systemId);
           return !!(ref.kind === 'star' ? system.star : system.get(ref.bodyId));
         }
@@ -1397,8 +1401,9 @@ class App implements UIHost {
       const dx = g.positions[i * 3] - camPc.x, dy = g.positions[i * 3 + 1] - camPc.y, dz = g.positions[i * 3 + 2] - camPc.z;
       if (Math.sqrt(dx * dx + dy * dy + dz * dz) < g.radius[i] * 18) wanted.add(i);
     }
-    for (const [i, c] of this.clouds) if (!wanted.has(i)) { c.dispose(scene); this.clouds.delete(i); }
-    for (const i of wanted) {
+    const slots = reachGalaxyCloudSlots(wanted, [...this.clouds.keys()], this.reach?.galaxyTargetIndex ?? null);
+    for (const [i, c] of this.clouds) if (!slots.includes(i)) { c.dispose(scene); this.clouds.delete(i); }
+    for (const i of slots) {
       if (this.clouds.has(i) || this.clouds.size >= 3) continue;
       const n = i === 0 ? 260_000 : Math.round(Math.min(160_000, 40_000 + g.radius[i] * 6));
       const cloud = new GalaxyCloud(i, g.model(i), scene, n, this.maxPointPx);
@@ -1478,12 +1483,17 @@ class App implements UIHost {
       const reference = this.universe.get(shared.referenceId);
       const target = this.universe.get(shared.targetId);
       const landmark = target ? null : this.universe.landmark(shared.targetId);
-      if (!reference || (!target && !landmark)) return;
+      const galaxy = shared.targetId.startsWith('galaxy:')
+        ? reachGalaxyIndex(this.universe.galaxies, shared.targetId.slice(7)) : null;
+      if (!reference || (!target && !landmark && galaxy === null)) return;
       this.camera.position.fromArray(shared.position);
       this.camera.quaternion.fromArray(shared.orientation);
       if (this.camera.reference !== reference) this.camera.setReference(reference);
       this.camera.target = target ?? null;
-      this.camera.anchor = landmark ? {
+      this.camera.anchor = galaxy !== null ? {
+        position: this.universe.galaxyRelative(galaxy, new Vector3()),
+        radius: this.universe.galaxies.radius[galaxy] * PARSEC_KM * 0.3, name: this.universe.galaxies.name(galaxy),
+      } : landmark ? {
         position: this.universe.landmarkRelative(this.universe.landmarks.indexOf(landmark), new Vector3()),
         radius: landmark.def.radiusPc * PARSEC_KM * 0.3, name: landmark.def.name,
       } : null;
@@ -1776,19 +1786,22 @@ class App implements UIHost {
       const observation = this.reach.observation;
       const target = reachInfoTarget(observation, this.panorama?.isPrimaryDisplay !== false, destinationRef);
       const targetSystem = target?.kind === 'star' ? target.starId
-        : target?.kind === 'landmark' ? 'c0' : target?.systemId;
+        : target?.kind === 'landmark' || target?.kind === 'galaxy' ? 'c0' : target?.systemId;
       const landmarkIndex = target?.kind === 'landmark'
         ? this.universe.landmarks.findIndex((entry) => entry.def.id === target.landmarkId) : -1;
       const body = targetSystem === this.universe.current.starId
         ? target?.kind === 'star' ? this.universe.current.star
           : target?.kind === 'body' ? this.universe.get(target.bodyId) : null
         : null;
-      const placement = body || landmarkIndex >= 0 ? (() => {
+      const galaxyIndex = target?.kind === 'galaxy' ? reachGalaxyIndex(this.universe.galaxies, target.galaxyId) : null;
+      const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
         const landmark = landmarkIndex >= 0 ? this.universe.landmarks[landmarkIndex] : null;
-        const relative = landmark ? this.universe.landmarkRelative(landmarkIndex, camPos)
+        const relative = galaxyIndex !== null ? this.universe.galaxyRelative(galaxyIndex, camPos)
+          : landmark ? this.universe.landmarkRelative(landmarkIndex, camPos)
           : new Vector3().subVectors(body!.position, camPos);
         const projected = this.projectScenePoint(relative);
-        const radius = landmark ? this.landmarkSprites.angularRadius(landmarkIndex) * pxPerRad
+        const radius = galaxyIndex !== null ? this.galaxySprites.apparent(galaxyIndex).angRad * pxPerRad
+          : landmark ? this.landmarkSprites.angularRadius(landmarkIndex) * pxPerRad
           : this.bodies.byId.get(body!.id)?.apparentRadiusPx
             ?? Math.atan2(body!.radius, body!.position.distanceTo(camPos)) * pxPerRad;
         return reachInfoPlacement(projected.x, projected.y, radius,
@@ -1796,7 +1809,7 @@ class App implements UIHost {
       })() : null;
       if (placement) this.reachInfoSide = placement.side;
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
-        placement, reachInfoOpacity(observation), landmarkIndex >= 0 ? landmarkIndex : null);
+        placement, reachInfoOpacity(observation), landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);
