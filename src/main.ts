@@ -29,8 +29,15 @@ import { destinationRef, destinationSystem, reachPilotStarAppearance, reachStarV
 import { ReachCountdownOverlay, readCountdownContract } from './reach/ReachCountdownOverlay';
 import { ReachScaleComparison, scalePreviewEnabled } from './reach/ReachScaleComparison';
 import { ReachOdometerOverlay, readOdometerContract } from './reach/ReachOdometer';
+import { LANDMARK_IMAGES, NGC1850_IMAGE } from './data/landmarkImages';
+import { CARTWHEEL_GALAXY_ID, HORSESHOE_GALAXY_ID, QUINTET_GALAXY_ID } from './reach/ReachEncounterImages';
+import { ReachEncounterImageView } from './reach/ReachEncounterImageView';
 import { reachGalaxyIndex, reachGalaxyCloudSlots } from './reach/ReachGalaxyEncounter';
 import { reachInfoOpacity, reachInfoPlacement, reachInfoTarget, type ReachInfoSide } from './reach/ReachInfoCard';
+import { REACH_STAGE3_LANDMARKS, isReachStage3Encounter, reachStage3BodyRadiusKm } from './reach/ReachStage3';
+import { REACH_STAGE2_LANDMARKS } from './reach/ReachStage2';
+import { REACH_STAGE1_LANDMARKS } from './reach/ReachStage1';
+import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget } from './reach/ReachPanorama';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
 import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, saveReachJourney, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
@@ -126,6 +133,10 @@ if (REACH_SURFACE_PREVIEW && (new URLSearchParams(window.location.search).get('p
   || (window as Window & { __reachPanorama?: unknown }).__reachPanorama))
   throw new Error('Perseverance surface preview requires a standalone development browser');
 const REACH_ROUTE = REACH_PREVIEW_ROUTE ?? (REACH_PILOT ? REACH_PROXIMA_PILOT : REACH_PRODUCTION_ROUTE);
+const REACH_SPATIAL_ENCOUNTERS = REACH_MODE && REACH_ROUTE.stops.some(stop => stop.developerEncounter);
+const REACH_SPATIAL_LANDMARKS = REACH_SPATIAL_ENCOUNTERS
+  ? [...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS, ...REACH_STAGE3_LANDMARKS].filter(landmark => REACH_ROUTE.stops.some(stop => stop.id === landmark.id)) : [];
+const REACH_NGC1850 = REACH_ROUTE.stops.some(stop => stop.id === 'l-ngc1850');
 const REACH_TIMING_MODE = REACH_PREVIEW_ROUTE ? 'preview'
   : import.meta.env.DEV && new URLSearchParams(window.location.search).get('timing') === 'test'
     ? 'test' : 'production';
@@ -155,6 +166,9 @@ class App implements UIHost {
   private reachTestStatus: HTMLDivElement | null = null;
   private reachQueueError: string | null = null;
   private lastReachTestStatus = 0;
+  private readonly encounterImage: ReachEncounterImageView | null;
+  private readonly developerEncounterView: ReachDeveloperEncounterView | null;
+  private developerFrameSlot = -1;
   private readonly reachScale: ReachScaleComparison | null;
   private alphaMarkers: HTMLDivElement[] = [];
   private alphaDiagnostics: HTMLPreElement | null = null;
@@ -237,7 +251,10 @@ class App implements UIHost {
     this.maxPointPx = Math.max(32, Math.min(256, (range?.[1] ?? 64) / this.engine.pixelRatio));
 
     this.universe = new Universe(catalog,
-      REACH_MODE ? createAlphaCentauriPreviewSystem(catalog) : null);
+      REACH_MODE ? createAlphaCentauriPreviewSystem(catalog) : null,
+      REACH_MODE && REACH_ROUTE.stops.some(stop => stop.id === 'galaxy:' + CARTWHEEL_GALAXY_ID),
+      REACH_MODE && REACH_ROUTE.stops.some(stop =>
+        stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW ? null : diagnosticJourney;
     if (this.reachStore) {
       const stored = inspectReachJourneyStore(this.reachStore, REACH_ROUTE, (id) => {
@@ -289,8 +306,17 @@ class App implements UIHost {
 
     this.galaxySprites = new GalaxySprites(this.universe.galaxies, scene, this.maxPointPx,
       0, this.projectionMode === 'cylindrical');
-    this.landmarkSprites = new LandmarkSprites(this.universe.landmarks, scene);
-    this.nebulaClouds = new NebulaClouds(this.universe.landmarks, scene, this.maxPointPx);
+    const photos = REACH_MODE && REACH_NGC1850
+      ? { ...LANDMARK_IMAGES, 'l-ngc1850': NGC1850_IMAGE } : LANDMARK_IMAGES;
+    this.developerEncounterView = REACH_SPATIAL_ENCOUNTERS ? new ReachDeveloperEncounterView(scene) : null;
+    if (this.developerEncounterView)
+      window.addEventListener('pagehide', () => this.developerEncounterView!.dispose(), { once: true });
+    this.landmarkSprites = new LandmarkSprites(this.universe.landmarks, scene, photos);
+    this.nebulaClouds = new NebulaClouds(this.universe.landmarks, scene, this.maxPointPx, photos);
+    this.encounterImage = REACH_MODE && REACH_ROUTE.stops.some(stop => stop.encounterImage)
+      ? new ReachEncounterImageView(scene) : null;
+    if (this.encounterImage)
+      window.addEventListener('pagehide', () => this.encounterImage!.dispose(), { once: true });
     this.nebulaClouds.onReady = () => this.landmarkSprites.setCloudHandover(true);
     this.farUniverse = new FarUniverse();
     this.farSprites = this.farUniverse.tiers.map((t) => {
@@ -1449,6 +1475,11 @@ class App implements UIHost {
 
   private frame = (now: number): void => {
     if (!REACH_FLICKER) requestAnimationFrame(this.frame);
+    if (this.developerEncounterView && this.panorama?.isPrimaryDisplay !== false) {
+      const slot = Math.floor(now * 30 / 1000);
+      if (slot === this.developerFrameSlot) return;
+      this.developerFrameSlot = slot;
+    }
     const frameStarted = this.arrivalTrace ? performance.now() : 0;
     const intervalMs = now - this.last;
     if (REACH_SGRA_PREVIEW && intervalMs > 0 && intervalMs < 1000) {
@@ -1541,6 +1572,7 @@ class App implements UIHost {
         referenceId: this.camera.reference!.id, targetId: this.reach.cameraTargetId,
         destinationId: countdown.destinationId, phase: countdown.phase, secondsLeft: countdown.secondsLeft,
         compositionShiftX: this.compositionShiftX,
+        encounterProgress: this.reach.encounterProgress,
       });
     }
     if (this.reach && now - this.lastReachSave >= 30_000) this.checkpointReach();
@@ -1689,10 +1721,64 @@ class App implements UIHost {
         starCruise ? starView?.relPos ?? null : null);
     }
     this.procPoints.update(this.camPc, eng.pixelRatio, this.universe.current.starId, dt);
-    for (const c of this.clouds.values()) c.update(this.camPc, pxPerRad, eng.pixelRatio, s.milkyWay);
+    // During departure the countdown describes the next destination. Keep
+    // using the current camera target so the outgoing photograph can recede.
+    const imageStop = this.encounterImage ? REACH_ROUTE.stops.find(
+      stop => stop.id === (shared?.targetId ?? this.reach?.cameraTargetId)) : undefined;
+    const imageRef = imageStop ? destinationRef(imageStop) : null;
+    const imageIndex = imageRef?.kind === 'galaxy' && imageStop?.encounterImage
+      ? reachGalaxyIndex(this.universe.galaxies, imageRef.galaxyId) : null;
+    const imageMix = this.encounterImage?.update(imageIndex === null || !imageStop?.encounterImage ? null : {
+      imageId: imageStop.encounterImage, model: this.universe.galaxies.model(imageIndex),
+      departing: visualPhase === 'CRUISE',
+    }, this.camPc) ?? 0;
+
     this.galaxySprites.update(this.camPc, pxPerRad, eng.pixelRatio, this.galaxyBoost, this.universe.currentGalaxy ?? -1);
-    this.landmarkSprites.update(this.camPc, pxPerRad, this.universe.current.starId, (gi) => this.galaxySprites.apparent(gi).ratio);
-    this.nebulaClouds.update(this.camPc, pxPerRad, eng.pixelRatio, this.landmarkSprites.k, this.landmarkSprites.mesh.visible);
+    const developerTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
+    const developerTarget = this.developerEncounterView && REACH_ROUTE.stops.find(
+      stop => stop.id === developerTargetId
+        || stop.developerEncounter === 'eta-homunculus' && developerTargetId === 'l-etacar');
+    if (developerTarget && developerTarget.developerEncounter) {
+      const ref = destinationRef(developerTarget);
+      const progress = shared ? shared.encounterProgress ?? 0 : this.reach?.encounterProgress ?? 0;
+      if (ref.kind === 'galaxy') {
+        const model = this.universe.galaxies.model(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId));
+        const pole = new Vector3().setFromMatrix3Column(model.basis, 1).normalize();
+        this.developerEncounterView!.update(developerTarget.developerEncounter, model.center, model.radius, this.camPc, pxPerRad,
+          eng.pixelRatio, progress, pole);
+      } else if (ref.kind === 'landmark') {
+        const landmark = this.universe.landmark(ref.landmarkId)!;
+        this.developerEncounterView!.update(developerTarget.developerEncounter, landmark.positionPc, landmark.def.radiusPc,
+          this.camPc, pxPerRad, eng.pixelRatio, progress);
+      } else if (isReachStage3Encounter(developerTarget.developerEncounter)) {
+        const body = this.universe.get(developerTargetId!);
+        if (body) {
+          const center = body.position.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
+          const radius = reachStage3BodyRadiusKm(developerTarget.developerEncounter) / PARSEC_KM;
+          this.developerEncounterView!.update(developerTarget.developerEncounter, center, radius, this.camPc,
+            pxPerRad, eng.pixelRatio, progress);
+        } else this.developerEncounterView!.dispose();
+      }
+    } else this.developerEncounterView?.dispose();
+    const effectOpacity = this.developerEncounterView?.opacity ?? 0;
+    const treatment = developerTarget && developerTarget.developerEncounter;
+    for (const cloud of this.clouds.values()) {
+      let opacity = cloud.galaxyIndex === imageIndex ? 1 - imageMix : 1;
+      if (treatment && isReachStage3Encounter(treatment)
+        && developerTargetId === `galaxy:g${cloud.galaxyIndex}`) opacity *= 1 - effectOpacity;
+      if (treatment === 'm82-wind' && cloud.galaxyIndex === 20) opacity *= 1 - effectOpacity;
+      if (treatment === 'sagittarius-stream' && cloud.galaxyIndex === 0) opacity *= 1 - 0.55 * effectOpacity;
+      if (treatment === 'markarian-chain') opacity *= 1 - 0.97 * effectOpacity;
+      if (treatment === 'm33-eclipse' && cloud.galaxyIndex === 2) opacity *= 1 - 0.74 * effectOpacity;
+      cloud.update(this.camPc, pxPerRad, eng.pixelRatio, s.milkyWay, opacity);
+    }
+    const hidePhoto = effectOpacity < 0.15 ? undefined
+      : treatment === 'sn1987a-shock' ? 'l-sn1987a' : treatment === 'ngc602-nursery' ? 'l-ngc602'
+        : treatment === 'eta-homunculus' ? 'l-carina' : undefined;
+    this.landmarkSprites.update(this.camPc, pxPerRad, this.universe.current.starId,
+      (gi) => this.galaxySprites.apparent(gi).ratio, hidePhoto);
+    this.nebulaClouds.update(this.camPc, pxPerRad, eng.pixelRatio, this.landmarkSprites.k,
+      this.landmarkSprites.mesh.visible, hidePhoto);
     if (REACH_MODE) this.updateAlphaMarkers();
     // bottom-left credit: streamed planetary imagery first, otherwise a resolved landmark photograph
     if (this.bodies.imageryCredit) this.ui.setImageryCredit(this.bodies.imageryCredit);
@@ -1809,7 +1895,8 @@ class App implements UIHost {
       })() : null;
       if (placement) this.reachInfoSide = placement.side;
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
-        placement, reachInfoOpacity(observation), landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex);
+        placement, reachInfoOpacity(observation), landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,
+        observation?.stop.encounterImage, this.developerEncounterView ? observation?.stop.developerEncounter : undefined);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

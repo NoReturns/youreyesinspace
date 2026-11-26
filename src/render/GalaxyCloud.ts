@@ -74,14 +74,14 @@ export class GalaxyCloud {
   }
 
   /** @param camPc camera (scene pc) */
-  update(camPc: Vector3, pxPerRad: number, pixelRatio: number, visible: boolean): void {
+  update(camPc: Vector3, pxPerRad: number, pixelRatio: number, visible: boolean, opacity = 1): void {
     const u = this.mat.uniforms;
     u.uCenterRel.value.copy(this.center).sub(camPc);
     u.uPxPerRad.value = pxPerRad;
     u.uPixelRatio.value = pixelRatio;
     const ratio = u.uCenterRel.value.length() / this.model.radius;
     // crossfade with the sprite: fully on inside 8 radii, gone beyond 18
-    const fade = 1 - smoothstep(8, 18, ratio);
+    const fade = (1 - smoothstep(8, 18, ratio)) * opacity;
     u.uFade.value = fade;
     // inside a disc: dust limits the view to the nearest few kpc (≈1 mag/kpc)
     let ext = 0;

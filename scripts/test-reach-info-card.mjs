@@ -26,12 +26,18 @@ assert.equal(reachInfoSide(-0.1, 'right'), 'right');
 assert.equal(reachInfoSide(-0.1, 'left'), 'left');
 assert.equal(reachInfoSide(-0.2, 'left'), 'right');
 assert.deepEqual(reachInfoPlacement(-0.5, 0, 30, 1200, 800, null),
-  { side: 'right', vertical: 'center', width: 400, availableHeight: 688 });
+  { side: 'right', vertical: 'center', width: 400, availableHeight: 688, edgeInset: 32, verticalInset: 48 });
 assert.deepEqual(reachInfoPlacement(0.5, 0, 30, 1200, 800, null),
-  { side: 'left', vertical: 'center', width: 400, availableHeight: 688 });
+  { side: 'left', vertical: 'center', width: 400, availableHeight: 688, edgeInset: 32, verticalInset: 48 });
 assert.deepEqual(reachInfoPlacement(0, 0, 30, 1200, 800, null),
-  { side: 'left', vertical: 'center', width: 400, availableHeight: 688 });
+  { side: 'left', vertical: 'center', width: 400, availableHeight: 688, edgeInset: 32, verticalInset: 48 });
 assert.equal(reachInfoPlacement(0, 0.5, 90, 320, 600, null).vertical, 'bottom');
+const oversized = reachInfoPlacement(0, 0, 800, 320, 140, null);
+assert.equal(oversized.availableHeight, 70);
+assert.equal(oversized.width, 128);
+const limited = reachInfoPlacement(0, 0, 40, 600, 400, null);
+assert.equal(limited.width, 212);
+assert.equal(limited.edgeInset + limited.width + 16, 300 - 40);
 
 const earth = { stop: { id: 'earth', profile: 'planet' }, elapsed: 0, remaining: 30, departing: true };
 const star = { stop: { id: 'star:c64548', profile: 'star',

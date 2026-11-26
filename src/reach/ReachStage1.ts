@@ -1,0 +1,101 @@
+import { Matrix4, Vector3 } from 'three';
+import type { ReachStop } from './ReachDestinations';
+import type { LandmarkDef } from '../data/landmarks';
+import { reachImageAxes } from './ReachEncounterImages';
+
+import {
+  isReachStage3Encounter, REACH_STAGE3_INFO, reachStage3Axes, reachStage3Pose, type ReachStage3Encounter,
+} from './ReachStage3';
+import { REACH_STAGE2_INFO, reachStage2Axes, reachStage2Pose, type ReachStage2Encounter } from './ReachStage2';
+
+export type ReachDeveloperEncounter = ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
+
+export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
+  {
+    id: 'l-v838-echo', name: 'V838 Monocerotis', kind: 'nebula', galaxy: null,
+    ra: 106.027, dec: -3.850, distancePc: 6130, radiusPc: 0.94,
+    absMag: 65, color: [0, 0, 0],
+    summary: 'A light echo from an eruptive star.',
+    description: 'A pulse of light sweeps through pre-existing dust. This time-compressed view uses original, illustrative geometry.',
+    facts: { 'Distance': 'About 20,000 light-years', 'Encounter': 'Illumination through dust' },
+  },
+  {
+    id: 'l-markarian-chain', name: "Markarian's Chain", kind: 'cluster', galaxy: null,
+    ra: 186.85, dec: 13.20, distancePc: 16_200_000, radiusPc: 290_000,
+    absMag: 65, color: [0, 0, 0],
+    summary: 'A chain of galaxies seen toward Virgo.',
+    description: 'A lateral camera move shows a selected field in depth. Sizes, spacing and depth are adjusted for visibility.',
+    facts: { 'Distance': 'About 53 million light-years', 'Encounter': 'Illustrative galaxy parallax' },
+  },
+];
+
+export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
+  kind: string; name: string; distance: string; description: string;
+}> = {
+  ...REACH_STAGE2_INFO,
+  ...REACH_STAGE3_INFO,
+  'm82-wind': { kind: 'Starburst galaxy', name: 'M82 Galactic Wind', distance: 'About 12 million light-years',
+    description: 'A bipolar outflow rises from the star-forming disc. The filament density, color and scale are illustrative.' },
+  'sn1987a-shock': { kind: 'Supernova remnant', name: 'SN 1987A Shock Illumination', distance: 'About 168,000 light-years',
+    description: 'Hot spots brighten where the shock meets the equatorial ring. This time-compressed model illustrates illumination across decades.' },
+  'markarian-chain': { kind: 'Galaxy field', name: "Markarian's Chain", distance: 'About 53 million light-years',
+    description: 'A lateral camera move separates the near and far galaxies. The model adjusts member scale, spacing and depth for visibility.' },
+  'v838-echo': { kind: 'Stellar light echo', name: 'V838 Monocerotis', distance: 'About 20,000 light-years',
+    description: 'As light from the outburst reaches different parts of the dust, the illuminated pattern moves. This model compresses the time between observations.' },
+};
+
+export const REACH_STAGE1_STOPS: readonly ReachStop[] = [
+  { id: 'l-v838-echo', label: 'V838 Monocerotis Light Echo', profile: 'landmark',
+    ref: { kind: 'landmark', landmarkId: 'l-v838-echo' }, developerEncounter: 'v838-echo' },
+  { id: 'l-sn1987a', label: 'SN 1987A Shock Illumination', profile: 'landmark',
+    ref: { kind: 'landmark', landmarkId: 'l-sn1987a' }, developerEncounter: 'sn1987a-shock' },
+  { id: 'galaxy:g20', label: 'M82 Galactic Wind', profile: 'galaxy',
+    ref: { kind: 'galaxy', galaxyId: 'g20' }, developerEncounter: 'm82-wind' },
+  { id: 'l-markarian-chain', label: "Markarian's Chain", profile: 'landmark',
+    ref: { kind: 'landmark', landmarkId: 'l-markarian-chain' }, developerEncounter: 'markarian-chain' },
+];
+
+export function reachEncounterEase(value: number): number {
+  const t = Math.min(1, Math.max(0, value));
+  return t * t * (3 - 2 * t);
+}
+
+/** Author all poses in the same right/up/depth frame used by the point layers. */
+export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: Vector3,
+  radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3) {
+  if (encounter === 'sagittarius-stream' || encounter === 'ngc4650a-polar-ring')
+    return reachStage2Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachStage3Encounter(encounter))
+    return reachStage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  const { direction, up, right } = reachDeveloperAxes(encounter, center, pole);
+  const travel = reachEncounterEase(progress);
+  const lateral = encounter === 'markarian-chain'
+    ? (inbound ? 1 : -1) * 0.88 * (1 - 2 * travel)
+    : encounter === 'm82-wind' ? 0.27 * travel : 0;
+  const rise = encounter === 'm82-wind' ? 0.27 * travel : 0;
+  const size = encounter === 'markarian-chain' ? 1.08
+    : encounter === 'm82-wind' ? 1.70 : encounter === 'v838-echo' ? 1.54 : 1.42;
+  const distance = radius * size / Math.tan(verticalFovRad / 2);
+  const offset = direction.clone().multiplyScalar(distance)
+    .addScaledVector(right, lateral * radius).addScaledVector(up, rise * radius);
+  const headroom = encounter === 'markarian-chain' ? 0
+    : 0.27 * reachEncounterEase(progress / 0.20);
+  const aim = up.clone().multiplyScalar(radius * (headroom + rise * 0.38));
+  return {
+    offset, up, aim,
+    orientation: new Matrix4().lookAt(offset, aim, up),
+  };
+}
+
+export function reachDeveloperAxes(encounter: ReachDeveloperEncounter, center: Vector3, pole?: Vector3) {
+  if (encounter === 'sagittarius-stream' || encounter === 'ngc4650a-polar-ring')
+    return reachStage2Axes(encounter, center);
+  if (isReachStage3Encounter(encounter)) return reachStage3Axes(encounter, center);
+  const { direction, up } = reachImageAxes(center);
+  if (pole) {
+    if (encounter === 'm82-wind') direction.applyAxisAngle(pole, 0.39);
+    direction.addScaledVector(pole, 0.11 - direction.dot(pole)).normalize();
+    up.copy(pole).addScaledVector(direction, -pole.dot(direction)).normalize();
+  }
+  return { direction, up, right: new Vector3().crossVectors(up, direction).normalize() };
+}

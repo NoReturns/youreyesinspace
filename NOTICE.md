@@ -90,3 +90,35 @@ Existing derivatives were cropped, resized and JPEG-encoded; NGC 604 was also
 rotated and carries an existing credit overlay. Their image-derived 3D clouds
 are visualization approximations, not measured nebula geometry. These assets
 are not relicensed as MIT. No endorsement is implied.
+
+## Reach V10 imagery
+
+The V10 exposures below are licensed individually under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Exact source and
+derivative checksums, archive downloads, dimensions, credits, and changes are
+recorded in [the offline image inventory](public/reach-encounters/provenance.json).
+When bundled, that inventory is available as reach-encounters/provenance.json.
+
+- NGC 1850. ESA, NASA and Martino Romaniello (European Southern Observatory, Germany).
+  Aspect-preserving resize, black padding, JPEG re-encoding and a shallow
+  image-derived landmark point cloud. [ESA/Hubble heic0108a](https://esahubble.org/images/heic0108a/)
+- M64. NASA/ESA and The Hubble Heritage Team (AURA/STScI).
+  Aspect-preserving resize and transparent edge feather. [ESA/Hubble opo0404a](https://esahubble.org/images/opo0404a/)
+- Cartwheel Galaxy. NASA, ESA, CSA, STScI. Webb near- and mid-infrared publication colors.
+  sRGB conversion, aspect-preserving resize and transparent edge feather.
+  [ESA/Webb weic2211a](https://esawebb.org/images/weic2211a/)
+
+### Additional V10 observational imagery
+
+- Stephan's Quintet (HCG 92). NASA, ESA, CSA, and STScI. The derivative
+  retains the five visible galaxies and central shock structure from the
+  near- and mid-infrared composite. [ESA/Webb weic2208a](https://esawebb.org/images/weic2208a/)
+- Cosmic Horseshoe (LRG 3-757). ESA/Hubble & NASA. The derivative retains
+  the foreground galaxy and complete observed arc. [ESA/Hubble potw1151a](https://esahubble.org/images/potw1151a/)
+
+Both derivatives are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Crops, sRGB conversion, edge feathering, dimensions and source and derivative
+checksums are recorded in [the bundled image inventory](public/reach-encounters/provenance.json).
+
+[ESA/Hubble reuse terms](https://esahubble.org/copyright/) and
+[ESA/Webb reuse terms](https://esawebb.org/copyright/).

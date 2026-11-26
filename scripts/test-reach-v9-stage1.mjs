@@ -6,11 +6,10 @@ import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
 const entry = `
-  export { ReachVoyageDirector, REACH_V9_STAGE1_STOPS, REACH_PRODUCTION_ROUTE,
+  export { ReachVoyageDirector, REACH_V9_STAGE1_STOPS, REACH_V9_ROUTE,
     reachPreviewRoute } from './src/reach/ReachVoyageDirector.ts';
   export { destinationRef, destinationSystem } from './src/reach/ReachDestinations.ts';
-  export { parseReachJourney, reachStopIdsForVersion, V8_STOP_IDS,
-    REACH_ITINERARY_VERSION } from './src/reach/JourneyState.ts';
+  export { parseReachJourney, reachStopIdsForVersion, V8_STOP_IDS } from './src/reach/JourneyState.ts';
   export { CameraController } from './src/camera/CameraController.ts';
   export { TimeSystem } from './src/core/TimeSystem.ts';
   export { Universe } from './src/core/Universe.ts';
@@ -41,18 +40,17 @@ const module = { exports: {} };
 new Function('require', 'module', 'exports', output.output[0].code)(
   (id) => id === 'three' ? THREE : { _: (s) => s, fixed: String, fmtNum: String, localeTag: () => 'en' },
   module, module.exports);
-const { ReachVoyageDirector, REACH_V9_STAGE1_STOPS, REACH_PRODUCTION_ROUTE, reachPreviewRoute,
+const { ReachVoyageDirector, REACH_V9_STAGE1_STOPS, REACH_V9_ROUTE, reachPreviewRoute,
   destinationRef, destinationSystem, parseReachJourney, reachStopIdsForVersion, V8_STOP_IDS,
-  REACH_ITINERARY_VERSION, CameraController, TimeSystem, Universe, StarCatalog, ReachTiming,
+  CameraController, TimeSystem, Universe, StarCatalog, ReachTiming,
   PARSEC_KM, LANDMARKS, LANDMARK_IMAGES, raDecToScene, reachInfoTarget } = module.exports;
 const v8Hash = createHash('sha256').update(JSON.stringify(V8_STOP_IDS)).digest('hex');
 console.log('V8 ordered IDs SHA-256:', v8Hash);
 assert.equal(v8Hash, '610c3064f5faac9f788a1dc44234a84dca961559da9caec4a1fcd921242facfd');
-assert.equal(REACH_ITINERARY_VERSION, 9);
-assert.equal(REACH_PRODUCTION_ROUTE.version, 9);
-assert.equal(REACH_PRODUCTION_ROUTE.id, 'solar-system-41');
-assert.equal(REACH_PRODUCTION_ROUTE.stops.length, 112);
-assert.deepEqual(REACH_PRODUCTION_ROUTE.stops.slice(0, 86).map((s) => s.id), V8_STOP_IDS);
+assert.equal(REACH_V9_ROUTE.version, 9);
+assert.equal(REACH_V9_ROUTE.id, 'solar-system-41');
+assert.equal(REACH_V9_ROUTE.stops.length, 112);
+assert.deepEqual(REACH_V9_ROUTE.stops.slice(0, 86).map((s) => s.id), V8_STOP_IDS);
 assert.equal(reachStopIdsForVersion(10), null);
 assert.equal(reachPreviewRoute('v9'), null);
 const route = reachPreviewRoute('v9-stage1');
@@ -119,7 +117,7 @@ function hasBody(universe, id) {
 function restart(run, state) {
   const parsed = parseReachJourney(JSON.stringify(state), route, (id) => hasBody(run.universe, id));
   assert.ok(parsed, `${state.destinationId} ${state.phase.kind} validates`);
-  assert.equal(parseReachJourney(JSON.stringify(state), REACH_PRODUCTION_ROUTE, () => true), null);
+  assert.equal(parseReachJourney(JSON.stringify(state), REACH_V9_ROUTE, () => true), null);
   const restored = makeRun(parsed);
   assert.equal(restored.camera.position.distanceTo(run.camera.position), 0);
   assert.ok(restored.camera.quaternion.angleTo(run.camera.quaternion) < 1e-6);

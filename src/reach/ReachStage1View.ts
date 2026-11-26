@@ -1,0 +1,387 @@
+import {
+  AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Points,
+  Scene, ShaderMaterial, Vector3,
+} from 'three';
+import { SKY_RADIUS_KM } from '../core/constants';
+import { Rng } from '../gen/SystemGenerator';
+import { Shaders } from '../render/shaders';
+import { reachDeveloperAxes, reachEncounterEase, type ReachDeveloperEncounter } from './ReachStage1';
+
+import { reachStage3Samples } from './ReachStage3Samples';
+import { reachStreamTrack } from './ReachStage2';
+
+type Sample = [x: number, y: number, depth: number, size: number, weight: number,
+  red: number, green: number, blue: number, delay: number];
+type Append = (...sample: Sample) => void;
+
+const tau = 2 * Math.PI;
+const noise = (rng: Rng) => (rng.next() + rng.next() + rng.next() - 1.5) * 1.15;
+
+function wind(add: Append, rng: Rng): void {
+  for (const side of [-1, 1]) {
+    for (let strand = 0; strand < 42; strand++) {
+      const azimuth = rng.range(0, tau);
+      const length = rng.range(0.32, 1.13);
+      const curl = rng.range(-0.65, 0.65);
+      const launch = rng.range(0.07, 0.21);
+      for (let i = 0; i < 155; i++) {
+        const t = rng.next();
+        const angle = azimuth + curl * t + 0.1 * Math.sin(t * 7 + azimuth);
+        const r = launch + t * (0.23 + launch) + t * t * 0.18;
+        const width = 0.006 + t * 0.009;
+        const filament = 0.6 + 0.4 * Math.sin(t * 20 + azimuth);
+        add(Math.cos(angle) * r + noise(rng) * width, side * (t * length + 0.04),
+          Math.sin(angle) * r * 0.76 + noise(rng) * width,
+          rng.range(0.013, 0.027), (1 - t * 0.68) * filament * rng.range(0.18, 0.52),
+          1, rng.range(0.23, 0.43), rng.range(0.14, 0.31), -1);
+      }
+    }
+  }
+  // A compact exponential disc feathers away in every direction.
+  for (let i = 0; i < 6000; i++) {
+    const radius = -Math.log(Math.max(1e-5, rng.next() * rng.next())) * 0.16;
+    const angle = rng.range(0, tau);
+    const fade = 1 - reachEncounterEase((radius - 0.48) / 0.40);
+    add(radius * Math.cos(angle), noise(rng) * (0.035 + radius * 0.06),
+      radius * Math.sin(angle) * 0.85, rng.range(0.009, 0.024), rng.range(0.07, 0.24) * fade,
+      0.94, 0.77, 0.56, -1);
+  }
+  // A small warm launch region remains inside the disc.
+  for (let i = 0; i < 1800; i++) {
+    const x = noise(rng) * 0.31;
+    add(x, noise(rng) * 0.023, noise(rng) * 0.13, rng.range(0.010, 0.025),
+      0.09, 1, 0.70, 0.39, -1);
+  }
+}
+
+function shock(add: Append, rng: Rng): void {
+  const hotspots = Array.from({ length: 22 }, (_, i) => ({
+    angle: i * tau / 22 + rng.range(-0.105, 0.105),
+    time: i === 0 ? 0 : rng.range(0.12, 0.87),
+  }));
+  for (let i = 0; i < 2800; i++) {
+    const t = rng.range(0, tau);
+    const r = 0.31 + noise(rng) * 0.031;
+    add(r * Math.cos(t), r * Math.sin(t) * 0.68, r * Math.sin(t) * 0.65,
+      rng.range(0.004, 0.015), rng.range(0.07, 0.24), 0.94, 0.26, 0.16, -1);
+  }
+  for (const site of hotspots) {
+    for (let i = 0; i < 64; i++) {
+      const t = site.angle + noise(rng) * 0.15;
+      const r = 0.31 + noise(rng) * 0.044;
+      add(r * Math.cos(t), r * Math.sin(t) * 0.68, r * Math.sin(t) * 0.65,
+        rng.range(0.005, 0.019), rng.range(0.1, 0.42), 1, rng.range(0.46, 0.86), 0.28, site.time);
+    }
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 2300; i++) {
+    const t = rng.range(0, tau);
+    const r = 0.49 + noise(rng) * 0.033;
+    const x = r * Math.cos(t);
+    const y = r * Math.sin(t) * 0.59;
+    add(x + side * 0.23 + y * 0.32, y + side * 0.39 - 0.13 * x,
+      side * 0.42 + r * Math.sin(t) * 0.37, rng.range(0.005, 0.021),
+      rng.range(0.052, 0.18), 0.68, 0.20, 0.18, -1);
+  }
+  for (let i = 0; i < 850; i++) {
+    const x = noise(rng) * 0.16;
+    const y = noise(rng) * 0.17;
+    add(x + 0.24 * y, y, noise(rng) * 0.15, rng.range(0.006, 0.023),
+      rng.range(0.08, 0.26), 0.48, 0.29, 0.77, -1);
+  }
+}
+
+function chain(add: Append, rng: Rng): void {
+  // Selected visual sequence from M84 and M86 through the Eyes to the northeastern field.
+  // Offsets are intentionally compressed and footprints enlarged for the parallax demonstration.
+  const members = [
+    [-0.91, -0.34, 0.25, 0.25, 0.78, 0.2, 0],
+    [-0.49, -0.28, 0.55, 0.23, 0.65, -0.7, 0],
+    [-0.20, 0.01, 0.22, 0.13, 0.48, 0.5, 1],
+    [-0.02, 0.13, 0.13, 0.17, 0.34, -0.66, 1],
+    [0.39, 0.26, -0.33, 0.16, 0.46, 1.0, 1],
+    [0.74, 0.34, -0.51, 0.14, 0.72, -0.6, 0],
+    [1.06, 0.30, -0.67, 0.23, 0.54, 0.58, 1],
+  ];
+  for (const [x, y, depth, extent, flatten, roll, spiral] of members) {
+    for (let i = 0; i < 2750; i++) {
+      const r = extent * Math.pow(rng.next(), 1.43);
+      const isArm = spiral && r > extent * 0.18 && rng.next() < 0.79;
+      const a = isArm ? 10 * r / extent + (i % 2) * Math.PI + noise(rng) : rng.range(0, tau);
+      const v = Math.cos(a) * r;
+      const w = Math.sin(a) * r * flatten;
+      const c = r < extent * 0.20 ? 1 : 0.78;
+      add(x + v * Math.cos(roll) - w * Math.sin(roll), y + v * Math.sin(roll) + w * Math.cos(roll),
+        depth + noise(rng) * extent * 0.24, rng.range(0.004, 0.020),
+        rng.range(0.075, 0.25), isArm ? c * 0.62 : c, c * 0.79, isArm ? 1 : 0.56, -1);
+    }
+  }
+}
+
+function lightEcho(add: Append, rng: Rng): void {
+  // The dust is fixed in space. Delay follows excess path length (d - z) for an observer on +z.
+  for (let sheet = 0; sheet < 27; sheet++) {
+    const phase = rng.range(0, tau);
+    const base = rng.range(0.15, 1.12);
+    const depth = rng.range(-0.35, 1.15);
+    const width = rng.range(0.024, 0.13);
+    const hue = rng.next();
+    for (let i = 0; i < 500; i++) {
+      const a = phase + rng.range(-1.8, 1.8);
+      const r = base * (1 + 0.15 * Math.sin(3 * a + phase) + 0.08 * Math.sin(7 * a - phase))
+        + width * noise(rng);
+      const x = r * Math.cos(a) + 0.10 * depth;
+      const y = 0.81 * r * Math.sin(a) - 0.08 * depth;
+      const z = depth + 0.17 * Math.cos(a + phase) + noise(rng) * 0.12;
+      const delay = (Math.hypot(x, y, z) - z) / 1.47;
+      add(x, y, z, rng.range(0.012, 0.028), rng.range(0.16, 0.39),
+        0.58 + 0.41 * hue, 0.35 + 0.22 * hue, 0.68 - 0.34 * hue, delay);
+    }
+  }
+  // One continuous foreground sheet makes the outward travel of the light front readable
+  // between the brighter clumps on the independently warped sheets.
+  for (let i = 0; i < 5600; i++) {
+    const angle = rng.range(0, tau);
+    const r = Math.sqrt(rng.next()) * 1.07;
+    const x = Math.cos(angle) * r;
+    const y = Math.sin(angle) * r * 0.86;
+    const warp = Math.sin(5 * angle + 4 * r) * Math.cos(2 * angle - 8 * r);
+    const z = 0.38 + 0.18 * warp + noise(rng) * 0.10;
+    const delay = (Math.hypot(x, y, z) - z) / 1.03;
+    const weight = (0.18 + 0.27 * (1 + warp)) * rng.range(0.5, 1.0);
+    add(x, y, z, rng.range(0.012, 0.032), weight, 0.48, 0.55, 0.87, delay);
+  }
+  for (let i = 0; i < 65; i++)
+    add(noise(rng) * 0.015, noise(rng) * 0.015, 0, rng.range(0.003, 0.012), 0.21, 1, 0.69, 0.4, -1);
+}
+
+function tidalStream(add: Append, rng: Rng): void {
+  const track = new Vector3();
+  const strands = Array.from({ length: 13 }, (_, i) => ({
+    phase: i * tau / 13, radius: rng.range(0.023, 0.11), twist: rng.range(0.7, 2.7),
+  }));
+  for (const { phase, radius, twist } of strands) {
+    for (let i = 0; i < 1500; i++) {
+      const angle = rng.range(-1.91, 2.14);
+      reachStreamTrack(angle, track);
+      const edge = 1 - reachEncounterEase((Math.abs(angle) - 1.46) / 0.68);
+      const radial = radius * (0.74 + Math.abs(angle) * 0.29);
+      const spiral = phase + angle * twist;
+      const width = 0.018 + Math.abs(angle) * 0.017;
+      const x = track.x + (Math.cos(spiral) * radial + noise(rng) * width) * Math.cos(angle);
+      const y = track.y - (Math.cos(spiral) * radial + noise(rng) * width) * Math.sin(angle);
+      const z = track.z + Math.sin(spiral) * radial + noise(rng) * width;
+      const knot = 0.66 + 0.34 * Math.sin(angle * 17 + phase);
+      add(x, y, z, rng.range(0.0030, 0.010), edge * knot * rng.range(0.085, 0.35),
+        rng.range(0.24, 0.57), rng.range(0.59, 0.84), 1, -1);
+    }
+  }
+  // The partially disrupted core gives the ribbon a recognizable origin.
+  for (let i = 0; i < 3500; i++) {
+    const x = noise(rng) * 0.074;
+    const y = noise(rng) * 0.18;
+    const z = noise(rng) * 0.065 + y * 0.22;
+    const brightness = Math.exp(-Math.hypot(x * 8, y * 3, z * 9));
+    add(x, y, z, rng.range(0.003, 0.011), brightness * rng.range(0.055, 0.17), 1, 0.73, 0.50, -1);
+  }
+}
+
+function polarRing(add: Append, rng: Rng): void {
+  // Old host stars occupy a thin x/z disc around an oblate bulge.
+  for (let i = 0; i < 9300; i++) {
+    const bulge = i < 2800;
+    const radius = Math.pow(rng.next(), bulge ? 1.45 : 1.11) * (bulge ? 0.28 : 0.73);
+    const angle = rng.range(0, tau);
+    const x = radius * Math.cos(angle);
+    const z = radius * Math.sin(angle) * 0.84;
+    const y = noise(rng) * (bulge ? 0.103 : 0.025 + radius * 0.032);
+    const edge = 1 - reachEncounterEase((radius - 0.48) / 0.25);
+    add(x, y + z * 0.085, z, rng.range(0.004, 0.017), edge * rng.range(0.035, bulge ? 0.20 : 0.24),
+      1, rng.range(0.64, 0.85), rng.range(0.42, 0.64), -1);
+  }
+  // Draw a broad, slightly warped polar structure in a distinct plane.
+  const slope = 0.31;
+  const turn = 0.16;
+  for (let i = 0; i < 11700; i++) {
+    const angle = rng.range(0, tau);
+    const arm = 0.60 + 0.37 * Math.pow(0.5 + 0.5 * Math.sin(angle * 3 + 0.4), 2);
+    const radius = arm + noise(rng) * 0.16;
+    const across = Math.cos(angle) * radius * 0.72;
+    const along = Math.sin(angle) * radius * 1.14;
+    const depth = Math.sin(angle * 2 + 0.63) * radius * 0.12 + noise(rng) * 0.038;
+    const x = Math.cos(slope) * across + Math.sin(slope) * along;
+    const y = Math.cos(slope) * along - Math.sin(slope) * across;
+    const knot = 0.44 + 0.56 * Math.pow(0.5 + 0.5 * Math.sin(13 * angle + radius * 8), 3);
+    add(x, y * Math.cos(turn) - depth * Math.sin(turn), y * Math.sin(turn) + depth * Math.cos(turn),
+      rng.range(0.007, 0.023), rng.range(0.07, 0.32) * knot, rng.range(0.32, 0.52),
+      rng.range(0.57, 0.83), 1, -1);
+  }
+}
+
+const buildSamples = {
+  ...reachStage3Samples,
+  'm82-wind': wind, 'sn1987a-shock': shock, 'markarian-chain': chain, 'v838-echo': lightEcho,
+  'sagittarius-stream': tidalStream, 'ngc4650a-polar-ring': polarRing,
+};
+
+const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
+  'm82-wind': 3.9, 'sagittarius-stream': 3.9,
+  'halley-coma': 3.5, 'eta-homunculus': 3.5, 'virgo-jet': 3.5, 'centaurus-outflow': 3.5,
+  'fornax-lobes': 5.8, 'antennae-tails': 4.3, 'tadpole-tail': 4.3,
+  'm33-eclipse': 3.5, 'ngc602-nursery': 3.5, 'hoag-ring': 4.7,
+};
+
+const effectByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
+  'sn1987a-shock': 1, 'v838-echo': 2, 'sagittarius-stream': 3,
+  'halley-coma': 4, 'virgo-jet': 5, 'fornax-lobes': 6, 'm33-eclipse': 7, 'centaurus-outflow': 8,
+};
+
+// Uses the normal panorama projection. True relative directions retain parallax even though
+// the far layer itself is drawn on the sky sphere to fit the floating-origin depth range.
+const vertex = `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 color;
+attribute vec3 sampleParams;
+uniform mat3 basis;
+uniform vec3 center;
+uniform float pxPerRad;
+uniform float skyRadius;
+uniform float maxPx;
+uniform float progress;
+uniform float opacity;
+uniform int effect;
+varying vec3 vColor;
+varying float vAlpha;
+void main() {
+  vec3 point = position;
+  float gain = 1.0;
+  float channel = sampleParams.z;
+  if (effect == 4 && channel >= 0.0)
+    gain = 0.74 + 0.26 * sin(channel * 34.0 - progress * 30.0);
+  if (effect == 5 && channel >= 0.0)
+    gain = 0.76 + 0.24 * sin(channel * 21.0 - progress * 15.0);
+  if (effect == 6 && channel >= 0.0)
+    gain = smoothstep(channel, channel + 0.36, progress);
+  if (effect == 7) {
+    vec3 observer = -(transpose(basis) * center);
+    if (channel >= 0.0) {
+      float phase = (progress - 0.5) * 4.0;
+      point += vec3(0.80 * sin(phase), 0.085 * cos(phase), -0.72 * cos(phase));
+      vec3 ray = point - observer;
+      float along = clamp(-dot(observer, ray) / dot(ray, ray), 0.0, 1.0);
+      gain = smoothstep(0.303, 0.318, length(observer + ray * along));
+    } else if (channel < -1.5) {
+      float limb = dot(normalize(point), normalize(observer - point));
+      gain = smoothstep(-0.04, 0.60, limb);
+    }
+  }
+  if (effect == 8 && channel >= 0.0) {
+    // Attenuate stellar light behind the inclined dust slab at its ray crossing.
+    vec3 observer = -(transpose(basis) * center);
+    vec3 normal = vec3(-0.15, 1.0, -0.24);
+    float front = dot(normal, observer);
+    float back = dot(normal, point);
+    vec3 hit = mix(observer, point, clamp(front / (front - back + 0.000001), 0.0, 1.0));
+    float extent = length(hit.xz * vec2(0.92, 2.5));
+    float dustDensity = 0.90 + 0.10 * sin(hit.x * 23.0 + sin(hit.z * 19.0));
+    if (front * back < 0.0) gain *= 1.0 - 0.96 * dustDensity * (1.0 - smoothstep(0.79, 0.99, extent));
+    float midplane = abs(back - 0.077 * sin(point.x * 6.4 + point.z * 5.0));
+    gain *= mix(0.08, 1.0, smoothstep(0.029, 0.14, midplane));
+  }
+  vec3 rel = basis * point + center;
+  float distance = max(length(rel), 1e-4);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(rel / distance * skyRadius, 1.0);
+  float rawPx = sampleParams.x * pxPerRad / distance;
+  gl_PointSize = clamp(rawPx, 1.65, maxPx);
+  float delay = sampleParams.z;
+  if (delay >= 0.0) {
+    if (effect == 1) gain = 0.02 + 0.98 * smoothstep(delay - 0.045, delay + 0.09, progress);
+    if (effect == 2) {
+      float time = progress * 0.86 + 0.035;
+      float pulse = (time - delay) / 0.15;
+      float lingering = smoothstep(-0.06, 0.10, time - delay)
+        * exp(-1.8 * max(0.0, time - delay));
+      gain = 0.025 + 0.82 * exp(-pulse * pulse) + 0.20 * lingering;
+    }
+  }
+  vColor = color;
+  if (effect == 3) gain *= smoothstep(0.035, 0.13, distance);
+  vAlpha = sampleParams.y * opacity * gain * min(1.0, rawPx * rawPx / 2.72);
+  #include <logdepthbuf_vertex>
+}
+`;
+
+export class ReachDeveloperEncounterView {
+  private active: ReachDeveloperEncounter | null = null;
+  private points: Points<BufferGeometry, ShaderMaterial> | null = null;
+  private readonly relative = new Vector3();
+  private readonly movingBasis = new Matrix4();
+  opacity = 0;
+
+  constructor(private readonly scene: Scene) {}
+
+  get residentPoints(): number { return this.points?.geometry.getAttribute('position').count ?? 0; }
+
+  update(encounter: ReachDeveloperEncounter, centerPc: Vector3, radiusPc: number,
+    cameraPc: Vector3, pxPerRad: number, pixelRatio: number, progress: number, pole?: Vector3): void {
+    this.relative.copy(centerPc).sub(cameraPc).divideScalar(radiusPc);
+    const visibleRadius = visibleRadiusByEncounter[encounter] ?? 2.5;
+    const opacity = 1 - reachEncounterEase((this.relative.length() - visibleRadius) / 3.0);
+    if (opacity <= 0) { this.dispose(); return; }
+    if (encounter !== this.active) this.create(encounter, centerPc, pole);
+    const uniforms = this.points!.material.uniforms;
+    if (encounter === 'halley-coma') {
+      const { right, up, direction } = reachDeveloperAxes(encounter, centerPc);
+      uniforms.basis.value.setFromMatrix4(this.movingBasis.makeBasis(right, up, direction));
+    }
+    uniforms.center.value.copy(this.relative);
+    uniforms.pxPerRad.value = pxPerRad * pixelRatio;
+    uniforms.progress.value = progress;
+    uniforms.opacity.value = opacity;
+    this.opacity = opacity;
+  }
+
+  dispose(): void {
+    this.opacity = 0;
+    if (!this.points) return;
+    this.scene.remove(this.points);
+    this.points.geometry.dispose();
+    this.points.material.dispose();
+    this.points = null;
+    this.active = null;
+  }
+
+  private create(encounter: ReachDeveloperEncounter, center: Vector3, pole?: Vector3): void {
+    this.dispose();
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const params: number[] = [];
+    buildSamples[encounter]((x, y, depth, size, weight, red, green, blue, delay) => {
+      positions.push(x, y, depth);
+      colors.push(red, green, blue);
+      params.push(size, weight, delay);
+    }, new Rng(0x82401987));
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+    geometry.setAttribute('sampleParams', new BufferAttribute(new Float32Array(params), 3));
+    const { right, up, direction } = reachDeveloperAxes(encounter, center, pole);
+    const basis = new Matrix3().setFromMatrix4(new Matrix4().makeBasis(right, up, direction));
+    const material = new ShaderMaterial({
+      vertexShader: vertex, fragmentShader: Shaders.pointsFrag,
+      uniforms: {
+        basis: { value: basis }, center: { value: new Vector3() },
+        pxPerRad: { value: 1 }, skyRadius: { value: SKY_RADIUS_KM * 0.980 },
+        maxPx: { value: encounter === 'sagittarius-stream' ? 38 : 56 }, progress: { value: 0 }, opacity: { value: 0 },
+        effect: { value: effectByEncounter[encounter] ?? 0 },
+        uSoftness: { value: 1 }, uTint: { value: [0, 0, 0, 0] },
+      },
+      transparent: true, blending: AdditiveBlending, depthWrite: false,
+    });
+    this.points = new Points(geometry, material);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = -10;
+    this.scene.add(this.points);
+    this.active = encounter;
+  }
+}

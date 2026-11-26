@@ -101,8 +101,9 @@ export class Universe {
   private readonly cache = new Map<StarId, StarSystem>();
   private readonly listeners: Array<(sys: StarSystem, prev: StarSystem) => void> = [];
 
-  constructor(readonly catalog: StarCatalog, private readonly previewSystem: StarSystem | null = null) {
-    this.galaxies = new GalaxyIndex();
+  constructor(readonly catalog: StarCatalog, private readonly previewSystem: StarSystem | null = null,
+    includeCartwheel = false, includeDistantObservations = false, extraLandmarks: readonly LandmarkDef[] = []) {
+    this.galaxies = new GalaxyIndex(undefined, includeCartwheel, includeDistantObservations);
     this.procStars = new ProcStars(this.galaxies);
     const findGalaxy = (q: string): number | null => {
       for (let i = 1; i < this.galaxies.catalogCount; i++) if (this.galaxies.rawName(i).includes(q)) return i;
@@ -136,7 +137,7 @@ export class Universe {
         if (info && entry.bodies) this.extraSystems.set(entry.id, { id: entry.id, name: entry.name, positionPc: pos, galaxy, info, bodies: entry.bodies });
       }
     }
-    LANDMARKS.forEach((raw, n) => {
+    [...LANDMARKS, ...extraLandmarks].forEach((raw, n) => {
       const def: LandmarkDef = { ...raw, name: _(raw.name), summary: _(raw.summary), description: _(raw.description) };
       const gi = def.galaxy === null ? 0 : findGalaxy(def.galaxy);
       if (gi === null) return;

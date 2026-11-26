@@ -31,6 +31,7 @@ export interface ReachPanoramaFrame {
   phase: 'NEXT' | 'DEPART' | 'CRUISE';
   secondsLeft: number;
   compositionShiftX: number;
+  encounterProgress?: number;
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -106,13 +107,16 @@ function validFrame(value: unknown): value is ReachPanoramaFrame {
     || typeof value.destinationId !== 'string'
     || !['NEXT', 'DEPART', 'CRUISE'].includes(value.phase as string)
     || typeof value.secondsLeft !== 'number' || !Number.isFinite(value.secondsLeft)
-    || typeof value.compositionShiftX !== 'number' || !Number.isFinite(value.compositionShiftX)) return false;
+    || typeof value.compositionShiftX !== 'number' || !Number.isFinite(value.compositionShiftX)
+    || (value.encounterProgress !== undefined && (typeof value.encounterProgress !== 'number'
+      || !Number.isFinite(value.encounterProgress) || value.encounterProgress < 0 || value.encounterProgress > 1))) return false;
   return true;
 }
 
 /** The primary publishes poses; followers never advance or save a voyage. */
 export class ReachPanoramaSync {
   private readonly channel: BroadcastChannel;
+  private closed = false;
   private nextSequence = 0;
   private receivedSequence = -1;
   private received: ReachPanoramaFrame | null = null;
@@ -124,11 +128,14 @@ export class ReachPanoramaSync {
       this.receivedSequence = event.data.sequence;
       this.received = event.data;
     };
-    window.addEventListener('pagehide', () => this.channel.close(), { once: true });
+    window.addEventListener('pagehide', () => {
+      this.closed = true;
+      this.channel.close();
+    }, { once: true });
   }
 
   publish(frame: Omit<ReachPanoramaFrame, 'sequence'>): void {
-    if (!this.contract.isPrimaryDisplay) return;
+    if (this.closed || !this.contract.isPrimaryDisplay) return;
     this.channel.postMessage({ ...frame, sequence: this.nextSequence++ });
   }
 

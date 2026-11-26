@@ -41,10 +41,11 @@ export class NebulaClouds {
   onReady: (() => void) | null = null;
   private pending = 0;
 
-  constructor(readonly landmarks: Landmark[], private readonly scene: Scene, private readonly maxPointPx: number) {
+  constructor(readonly landmarks: Landmark[], private readonly scene: Scene, private readonly maxPointPx: number,
+    photos: Readonly<Record<string, LandmarkImage>> = LANDMARK_IMAGES) {
     if (typeof document === 'undefined') return;
     landmarks.forEach((l, i) => {
-      const photo = LANDMARK_IMAGES[l.def.id];
+      const photo = photos[l.def.id];
       if (!photo) return;
       this.pending++;
       loadNebulaImage(photo.file).then((im) => {
@@ -94,7 +95,8 @@ export class NebulaClouds {
     // to a line when seen edge-on
     const sheets = [new ValueNoise(rng, 4, 9), new ValueNoise(rng, 5, 11), new ValueNoise(rng, 6, 13)];
     const kind = l.def.kind;
-    const depth = kind === 'cluster' ? half * 0.55 : kind === 'remnant' ? R : R * 0.6;
+    const depth = photo.depthFraction !== undefined ? half * photo.depthFraction
+      : kind === 'cluster' ? half * 0.55 : kind === 'remnant' ? R : R * 0.6;
 
     const pos = new Float32Array(COUNT * 3);
     const col = new Float32Array(COUNT * 3);
@@ -197,8 +199,9 @@ export class NebulaClouds {
    * @param camPc camera (scene pc)
    * @param k flux → alpha·px² calibration of the landmark sprites (keeps both LODs equally bright)
    */
-  update(camPc: Vector3, pxPerRad: number, pixelRatio: number, k: number, visible: boolean): void {
+  update(camPc: Vector3, pxPerRad: number, pixelRatio: number, k: number, visible: boolean, suppressedId?: string): void {
     for (const c of this.clouds) {
+      if (c.landmark.def.id === suppressedId) { c.points.visible = false; continue; }
       const u = c.mat.uniforms;
       const rel = u.uCenterRel.value as Vector3;
       rel.copy(c.center).sub(camPc);

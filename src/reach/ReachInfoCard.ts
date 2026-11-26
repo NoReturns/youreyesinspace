@@ -1,11 +1,17 @@
 import type { ReachDestinationRef, ReachStop } from './ReachDestinations';
 
+const EDGE_INSET_PX = 32;
+const VERTICAL_INSET_PX = 48;
+const SUBJECT_GAP_PX = 16;
+
 export type ReachInfoSide = 'left' | 'right';
 export interface ReachInfoPlacement {
   side: ReachInfoSide;
   vertical: 'center' | 'top' | 'bottom';
   width: number;
   availableHeight: number;
+  edgeInset: number;
+  verticalInset: number;
 }
 
 export interface ReachObservation {
@@ -31,13 +37,18 @@ export function reachInfoPlacement(projectedX: number, projectedY: number, radiu
   const side = reachInfoSide(projectedX, previous);
   const x = (projectedX + 1) * viewportWidth / 2;
   const y = (1 - projectedY) * viewportHeight / 2;
-  const clearance = (side === 'left' ? x : viewportWidth - x) - radiusPx - 32;
-  if (clearance >= 160) return { side, vertical: 'center', width: Math.min(400, clearance),
-    availableHeight: viewportHeight - 112 };
-  const above = y - radiusPx - 48;
-  const below = viewportHeight - y - radiusPx - 48;
-  return { side, vertical: above >= below ? 'top' : 'bottom',
-    width: Math.min(400, viewportWidth / 2 - 20), availableHeight: Math.max(80, Math.max(above, below)) };
+  const edgeInset = Math.min(EDGE_INSET_PX, viewportWidth / 4);
+  const verticalInset = Math.min(VERTICAL_INSET_PX, viewportHeight / 4);
+  const maxWidth = Math.min(400, viewportWidth - 2 * edgeInset);
+  const maxHeight = viewportHeight - 2 * verticalInset;
+  const clearance = (side === 'left' ? x : viewportWidth - x) - radiusPx - edgeInset - SUBJECT_GAP_PX;
+  if (clearance >= 160) return { side, vertical: 'center', width: Math.min(maxWidth, clearance),
+    availableHeight: Math.max(0, maxHeight - 16), edgeInset, verticalInset };
+  const above = y - radiusPx - verticalInset - SUBJECT_GAP_PX;
+  const below = viewportHeight - y - radiusPx - verticalInset - SUBJECT_GAP_PX;
+  return { side, vertical: above >= below ? 'top' : 'bottom', edgeInset, verticalInset,
+    width: Math.min(maxWidth, viewportWidth / 2 - edgeInset),
+    availableHeight: Math.min(maxHeight, Math.max(80, above, below)) };
 }
 
 export function reachInfoOpacity(observation: ReachObservation | null): number {

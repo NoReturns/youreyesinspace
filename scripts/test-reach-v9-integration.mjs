@@ -7,9 +7,9 @@ import * as THREE from 'three';
 
 // Exercise production branches without writing a bundle or touching browser storage.
 const entry = `
-  export { ReachVoyageDirector, REACH_ITINERARY, REACH_PRODUCTION_ROUTE, REACH_V8_ROUTE,
+  export { ReachVoyageDirector, REACH_ITINERARY, REACH_V9_ROUTE, REACH_V8_ROUTE,
     reachLandmarkObservationDistance } from './src/reach/ReachVoyageDirector.ts';
-  export { V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, V8_STOP_IDS, V9_STOP_IDS, REACH_JOURNEY_KEY, REACH_V8_JOURNEY_KEY, LocalStorageReachJourneyStore, saveReachJourney, reachStopIdsForVersion, parseReachJourney, inspectReachJourneyStore } from './src/reach/JourneyState.ts';
+  export { V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, V8_STOP_IDS, V9_STOP_IDS, REACH_V9_JOURNEY_KEY, REACH_V8_JOURNEY_KEY, LocalStorageReachJourneyStore, saveReachJourney, reachStopIdsForVersion, parseReachJourney, inspectReachJourneyStore } from './src/reach/JourneyState.ts';
   export { ReachPanoramaSync } from './src/reach/ReachPanorama.ts';
   export { destinationRef, destinationSystem } from './src/reach/ReachDestinations.ts';
   export { createAlphaCentauriPreviewSystem, ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX }
@@ -46,8 +46,8 @@ new Function('require', 'module', 'exports', output.output[0].code)(
   (id) => id === 'three' ? THREE : { _: (text) => text, fixed: String, fmtNum: String, localeTag: () => 'en' },
   module, module.exports,
 );
-const { ReachVoyageDirector, REACH_ITINERARY, REACH_PRODUCTION_ROUTE, REACH_V8_ROUTE, reachLandmarkObservationDistance,
-  V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, V8_STOP_IDS, V9_STOP_IDS, REACH_JOURNEY_KEY, REACH_V8_JOURNEY_KEY, LocalStorageReachJourneyStore, saveReachJourney,
+const { ReachVoyageDirector, REACH_ITINERARY, REACH_V9_ROUTE, REACH_V8_ROUTE, reachLandmarkObservationDistance,
+  V4_STOP_IDS, V5_STOP_IDS, V6_STOP_IDS, V7_STOP_IDS, V8_STOP_IDS, V9_STOP_IDS, REACH_V9_JOURNEY_KEY, REACH_V8_JOURNEY_KEY, LocalStorageReachJourneyStore, saveReachJourney,
   reachStopIdsForVersion, ReachPanoramaSync,
   parseReachJourney, inspectReachJourneyStore, destinationRef, destinationSystem, createAlphaCentauriPreviewSystem,
   ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX, CameraController, TimeSystem, Universe,
@@ -58,7 +58,7 @@ const names = JSON.parse(readFileSync('public/data/star-names.json', 'utf8'));
 const catalog = new StarCatalog(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), names);
 const input = { flush: () => ({ dx: 0, dy: 0, wheel: 0, pinch: 0, panX: 0, panY: 0 }),
   down: () => false };
-const route = REACH_PRODUCTION_ROUTE;
+const route = REACH_V9_ROUTE;
 const ids = route.stops.map(s=>s.id);
 assert.equal(route.version,9);assert.equal(ids.length,112);assert.equal(new Set(ids).size,112);
 assert.deepEqual(ids,V9_STOP_IDS);assert.deepEqual(ids.slice(0,86),V8_STOP_IDS);
@@ -125,11 +125,11 @@ const old=make(null,REACH_V8_ROUTE).director.capture();
 assert.equal(parseReachJourney(JSON.stringify(old),route,()=>true),null);
 assert.equal(inspectReachJourneyStore({read:()=>JSON.stringify(old)},route,()=>true).canWrite,false);
 const corrupt={...snapshots[0].state,cycleItineraryVersion:8};assert.equal(parseReachJourney(JSON.stringify(corrupt),route,()=>true),null);
-assert.equal(REACH_JOURNEY_KEY,'the-reach:journey:v9');assert.equal(REACH_V8_JOURNEY_KEY,'the-reach:journey:v1');
+assert.equal(REACH_V9_JOURNEY_KEY,'the-reach:journey:v9');assert.equal(REACH_V8_JOURNEY_KEY,'the-reach:journey:v1');
 const keys=new Map([[REACH_V8_JOURNEY_KEY,JSON.stringify(old)]]),calls=[];
 globalThis.window={localStorage:{getItem:k=>{calls.push(k);return keys.get(k)??null;},setItem:(k,v)=>{calls.push(k);keys.set(k,v);}}};
-const store=new LocalStorageReachJourneyStore();assert.equal(store.read(),null);saveReachJourney(store,final);
-assert.equal(keys.get(REACH_V8_JOURNEY_KEY),JSON.stringify(old));assert.ok(calls.every(k=>k===REACH_JOURNEY_KEY));
+const store=new LocalStorageReachJourneyStore(REACH_V9_JOURNEY_KEY);assert.equal(store.read(),null);saveReachJourney(store,final);
+assert.equal(keys.get(REACH_V8_JOURNEY_KEY),JSON.stringify(old));assert.ok(calls.every(k=>k===REACH_V9_JOURNEY_KEY));
 const evidence=resolve('../Screensaver/development/v9-live-evidence');mkdirSync(evidence,{recursive:true});
 writeFileSync(resolve(evidence,'inventory.json'),JSON.stringify({version:9,checksum,roundTripLegs:222,stops:route.stops},null,2));
 writeFileSync(resolve(evidence,'reconstruction-snapshots.json'),JSON.stringify(snapshots,null,2));

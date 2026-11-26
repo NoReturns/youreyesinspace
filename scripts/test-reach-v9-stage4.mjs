@@ -6,7 +6,7 @@ import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
 const entry = `
-  export { ReachVoyageDirector, REACH_V9_STAGE4_STOPS, REACH_PRODUCTION_ROUTE,
+  export { ReachVoyageDirector, REACH_V9_STAGE4_STOPS, REACH_V9_ROUTE,
     reachPreviewRoute } from './src/reach/ReachVoyageDirector.ts';
   export { destinationRef, destinationSystem } from './src/reach/ReachDestinations.ts';
   export { parseReachJourney, reachStopIdsForVersion, V8_STOP_IDS,
@@ -44,7 +44,7 @@ const module = { exports: {} };
 new Function('require', 'module', 'exports', output.output[0].code)(
   (id) => id === 'three' ? THREE : { _: (s) => s, fixed: String, fmtNum: String, localeTag: () => 'en' },
   module, module.exports);
-const { ReachVoyageDirector, REACH_V9_STAGE4_STOPS, REACH_PRODUCTION_ROUTE, reachPreviewRoute,
+const { ReachVoyageDirector, REACH_V9_STAGE4_STOPS, REACH_V9_ROUTE, reachPreviewRoute,
   destinationRef, destinationSystem, parseReachJourney, reachStopIdsForVersion, V8_STOP_IDS,
   REACH_ITINERARY_VERSION, CameraController, TimeSystem, Universe, StarCatalog, ReachTiming,
   PARSEC_KM, LANDMARKS, LANDMARK_IMAGES, raDecToScene, reachInfoTarget, reachGalaxyIndex, reachGalaxyVantage, reachGalaxyCloudSlots, BlackHolePass, reachBlackHoleVantage } = module.exports;
@@ -53,7 +53,7 @@ const expected=['lmcx1','lmcx3','l-g1','l-ngc206','m31star','cenastar','m87star'
 assert.equal(route.id,'preview:v9-stage4');assert.equal(route.version,1);
 assert.deepEqual(route.stops.slice(1).map(s=>s.id),expected);
 assert.equal(new Set(route.stops.map(s=>s.id)).size,8);
-assert.equal(REACH_PRODUCTION_ROUTE.version,9);assert.equal(REACH_PRODUCTION_ROUTE.stops.length,112);
+assert.equal(REACH_V9_ROUTE.version,9);assert.equal(REACH_V9_ROUTE.stops.length,112);
 assert.equal(createHash('sha256').update(JSON.stringify(V8_STOP_IDS)).digest('hex'),'610c3064f5faac9f788a1dc44234a84dca961559da9caec4a1fcd921242facfd');
 assert.equal(reachStopIdsForVersion(10),null);assert.equal(reachPreviewRoute('v9'),null);
 const bin=readFileSync('public/data/stars.bin');
@@ -84,7 +84,7 @@ function hasBody(r,id){
 let restarts=0;
 function restart(r,state){
  const parsed=parseReachJourney(JSON.stringify(state),r.route,id=>hasBody(r,id));assert.ok(parsed,`${state.destinationId} ${state.phase.kind} checkpoint`);
- assert.equal(parseReachJourney(JSON.stringify(state),REACH_PRODUCTION_ROUTE,()=>true),null);
+ assert.equal(parseReachJourney(JSON.stringify(state),REACH_V9_ROUTE,()=>true),null);
  const copy=makeRun(parsed,r.route);assert.equal(copy.camera.position.distanceTo(r.camera.position),0);
  assert.ok(copy.camera.quaternion.angleTo(r.camera.quaternion)<1e-6);
  assert.equal(copy.camera.reference.id,r.camera.reference.id);assert.equal(copy.camera.target?.id,r.camera.target?.id);

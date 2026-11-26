@@ -1,0 +1,117 @@
+[
+  {
+    "file": "ngc1850.jpg",
+    "archiveId": "heic0108a",
+    "source": "https://esahubble.org/images/heic0108a/",
+    "download": "https://cdn.esahubble.org/archives/images/large/heic0108a.jpg",
+    "credit": "ESA, NASA and Martino Romaniello (European Southern Observatory, Germany)",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceSize": [
+      2210,
+      1546
+    ],
+    "shipsSize": [
+      512,
+      512
+    ],
+    "sourceSha256": "be26b5124c19b11c8e5ddf5ec06f994923ae4802046a0bbdd1f6c502423a0ed6",
+    "derivativeSha256": "6e196ae4eec9777cbf9985a71df12b0e60d8cc8929f539ab07a5cdd3f2a44554",
+    "bytes": 129564,
+    "changes": "Aspect-preserving resize, black padding to a 512 px square, JPEG re-encoding. Existing landmark rendering feathers the field and samples image-derived point geometry. Reach uses a shallower cloud depth to retain the appearance of both cluster cores.",
+    "bundlePath": "nebulae/ngc1850.jpg",
+    "publisherTerms": "https://esahubble.org/copyright/"
+  },
+  {
+    "file": "m64.png",
+    "archiveId": "opo0404a",
+    "source": "https://esahubble.org/images/opo0404a/",
+    "download": "https://cdn.esahubble.org/archives/images/large/opo0404a.jpg",
+    "credit": "NASA/ESA and The Hubble Heritage Team (AURA/STScI)",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceSize": [
+      897,
+      1065
+    ],
+    "shipsSize": [
+      862,
+      1024
+    ],
+    "sourceSha256": "3bb6ed13bfaba40258a41c53d821dba789dcef64cd1f45e4f42bad77dad494aa",
+    "derivativeSha256": "eeb688224e2cc066416462a2d31435ef6d0010b445abbf16d9e0f3164f575723",
+    "bytes": 1466369,
+    "changes": "Aspect-preserving resize, transparent perimeter feather (each edge, 16% of its image axis), PNG encoding.",
+    "bundlePath": "reach-encounters/m64.png",
+    "publisherTerms": "https://esahubble.org/copyright/"
+  },
+  {
+    "file": "cartwheel.png",
+    "archiveId": "weic2211a",
+    "source": "https://esawebb.org/images/weic2211a/",
+    "download": "https://cdn.esawebb.org/archives/images/large/weic2211a.jpg",
+    "credit": "NASA, ESA, CSA, STScI",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceSize": [
+      4685,
+      4312
+    ],
+    "shipsSize": [
+      1024,
+      942
+    ],
+    "sourceSha256": "25009018399a238a144e5e4da965383b6c9580879cd96937257184fdc8cf0c76",
+    "derivativeSha256": "30b012b0ab9774d7f29ce2bbec8625052eb5e9ac967c2b91f67f9393d9add9dd",
+    "bytes": 1780534,
+    "changes": "Embedded profile converted to sRGB. Aspect-preserving resize, transparent perimeter feather (each edge, 15% of its image axis), PNG encoding.",
+    "bundlePath": "reach-encounters/cartwheel.png",
+    "publisherTerms": "https://esawebb.org/copyright/"
+  },
+  {
+    "file": "quintet.png",
+    "archiveId": "weic2208a",
+    "source": "https://esawebb.org/images/weic2208a/",
+    "download": "https://cdn.esawebb.org/archives/images/large/weic2208a.jpg",
+    "credit": "NASA, ESA, CSA, and STScI",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceSize": [
+      12654,
+      12132
+    ],
+    "shipsSize": [
+      864,
+      1024
+    ],
+    "sourceSha256": "a5227f7fd64b584649853fc748d9c981d39455ecbc4b1413ca6a2d6decfd9e43",
+    "derivativeSha256": "6b2864951f38bdde5151d4b4d01d05f0c4cc2d72fa3e49cc9c08c287c613b8d6",
+    "bytes": 1402942,
+    "changes": "Embedded profile converted to sRGB. Source pixel crop (1265, 607, 10376, 11404) (left, top, right, bottom). Aspect-preserving downscale. Transparent perimeter feather over 12% of each image axis and PNG encoding. Trimmed outer star field while retaining all five visible galaxies and central shock structure.",
+    "bundlePath": "reach-encounters/quintet.png",
+    "publisherTerms": "https://esawebb.org/copyright/"
+  },
+  {
+    "file": "horseshoe.png",
+    "archiveId": "potw1151a",
+    "source": "https://esahubble.org/images/potw1151a/",
+    "download": "https://cdn.esahubble.org/archives/images/large/potw1151a.jpg",
+    "credit": "ESA/Hubble & NASA",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceSize": [
+      3235,
+      2572
+    ],
+    "shipsSize": [
+      640,
+      640
+    ],
+    "sourceSha256": "c9e6d5b89a0cb74115f71a0f5549569b286d6f0bea9ebebbc8616e8832d31cd9",
+    "derivativeSha256": "d2460e4ec0b1d2b8ffcb90d8f8d093ba5e43308e3951cecd6e0c72077ae9b9f2",
+    "bytes": 983237,
+    "changes": "Embedded profile converted to sRGB. Source pixel crop (1934, 1157, 2574, 1797) (left, top, right, bottom). Transparent perimeter feather over 16% of each image axis and PNG encoding. Retained the foreground lens and the complete visible arc, including its natural gap.",
+    "bundlePath": "reach-encounters/horseshoe.png",
+    "publisherTerms": "https://esahubble.org/copyright/"
+  }
+]

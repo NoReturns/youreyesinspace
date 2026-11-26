@@ -1,4 +1,5 @@
 import type { CelestialBody } from '../core/CelestialBody';
+import { REACH_ENCOUNTER_IMAGES, type ReachEncounterImage, type ReachEncounterImageId } from '../reach/ReachEncounterImages';
 import type { ReachInfoPlacement } from '../reach/ReachInfoCard';
 import { MissionPanel, type MissionPanelHost } from './MissionPanel';
 import { TourPanel } from './TourPanel';
@@ -12,8 +13,9 @@ import type { CameraController } from '../camera/CameraController';
 import type { StarPoints } from '../render/StarPoints';
 import type { GalaxySprites } from '../render/GalaxySprites';
 import type { LandmarkSprites } from '../render/LandmarkSprites';
-import { LANDMARK_KIND_LABEL } from '../data/landmarks';
+import { REACH_DEVELOPER_INFO, type ReachDeveloperEncounter } from '../reach/ReachStage1';
 import { LANDMARK_IMAGES } from '../data/landmarkImages';
+import { LANDMARK_KIND_LABEL } from '../data/landmarks';
 import { starCardMetadata } from '../data/StarCatalog';
 import { AU_KM, LIGHT_YEAR_KM, PARSEC_KM, RAD } from '../core/constants';
 import { SUN_MASS_KG } from '../astro/stellar';
@@ -147,6 +149,8 @@ export class UI {
   readonly tourPanel: TourPanel;
   private lastInfoUpdate = 0;
   private reachInfoId: string | null = null;
+  private reachInfoHeight = 0;
+  private reachInfoAvailableHeight = 0;
   private toastTimer = 0;
   private searchIndex = -1;
   private fpsAcc = 0;
@@ -177,10 +181,22 @@ export class UI {
   enableReachInfo(): void {
     this.info.classList.remove('collapsed');
     document.body.appendChild(this.info);
+    // Track the untransformed border box after content reflow or a width change.
+    new ResizeObserver(([entry]) => {
+      this.reachInfoHeight = entry.borderBoxSize[0].blockSize;
+      this.scaleReachInfo();
+    }).observe(this.info, { box: 'border-box' });
+  }
+
+  private scaleReachInfo(): void {
+    if (this.reachInfoHeight > 0)
+      this.info.style.setProperty('--reach-card-scale',
+        String(Math.min(1, this.reachInfoAvailableHeight / this.reachInfoHeight)));
   }
 
   updateReachInfo(body: CelestialBody | null, starId: StarId | null,
-    placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null, galaxyIndex: number | null = null): void {
+    placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
+    galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     if (!id || !placement) {
@@ -192,6 +208,10 @@ export class UI {
     this.info.dataset.side = placement.side;
     this.info.dataset.vertical = placement.vertical;
     this.info.style.width = `${placement.width}px`;
+    this.info.style.setProperty('--reach-card-edge', `${placement.edgeInset}px`);
+    this.info.style.setProperty('--reach-card-vertical-inset', `${placement.verticalInset}px`);
+    this.reachInfoAvailableHeight = placement.availableHeight;
+    this.scaleReachInfo();
     this.info.style.opacity = String(opacity);
     if (id !== this.reachInfoId) {
       this.reachInfoId = id;
@@ -200,13 +220,18 @@ export class UI {
     const now = performance.now();
     if (now - this.lastInfoUpdate < 250) return;
     this.lastInfoUpdate = now;
-    if (galaxyIndex !== null) this.renderGalaxyInfo(galaxyIndex);
+    if (stage1) {
+      const info = REACH_DEVELOPER_INFO[stage1];
+      this.infoType.textContent = info.kind;
+      this.infoName.textContent = info.name;
+      this.infoParent.textContent = 'Illustrative encounter';
+      this.infoBody.innerHTML = rowsHtml([['Distance from Earth', info.distance]]);
+      this.infoDesc.textContent = info.description;
+    } else if (galaxyIndex !== null)
+      this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined);
     else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex);
     else if (starId) this.renderStarInfo(starId);
     else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position));
-    const availableHeight = Math.max(80, placement.availableHeight);
-    this.info.style.setProperty('--reach-card-scale',
-      String(Math.min(1, availableHeight / this.info.scrollHeight)));
   }
 
   /* ---------------- Time ---------------- */
@@ -612,7 +637,15 @@ export class UI {
     }
   }
 
-  private renderGalaxyInfo(i: number): void {
+  private renderGalaxyInfo(i: number, image?: ReachEncounterImage): void {
+    if (image?.details) {
+      this.infoName.textContent = image.details.name;
+      this.infoType.textContent = image.details.kind;
+      this.infoParent.textContent = 'Observational field';
+      this.infoBody.innerHTML = rowsHtml(image.details.rows.map(([name, value]) => [name, value]));
+      this.infoDesc.textContent = image.caption;
+      return;
+    }
     const u = this.host.universe;
     const g = u.galaxies;
     const type = g.typeOf(i);
@@ -640,7 +673,7 @@ export class UI {
     if (i < g.catalogCount && i !== 0) rows.push(['Kaynak', 'Messier / NGC (yaklaşık parametreler)']);
     rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
-    this.infoDesc.textContent = g.model(i).p.description ?? '';
+    this.infoDesc.textContent = image?.caption ?? g.model(i).p.description ?? '';
   }
 
   private renderLandmarkInfo(i: number): void {
@@ -673,6 +706,7 @@ export class UI {
     const photo = LANDMARK_IMAGES[d.id];
     this.infoDesc.textContent = `${d.description} ${photo
       ? _('Fotoğraf: {source}. Üç boyutlu bulut görsel bir modeldir.', { source: photo.source })
+      : this.host.landmarkSprites.photoFor(d.id) ? 'Image-derived model of the observed cluster field.'
       : _('Görsel: prosedürel model; fotoğraf değildir.')}`;
   }
 

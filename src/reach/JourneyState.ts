@@ -4,9 +4,15 @@ import { destinationRef, destinationSystem, type ReachRoute, type ReachStop } fr
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from './ReachAlphaCentauri';
 
 export const REACH_V8_JOURNEY_KEY = 'the-reach:journey:v1';
-export const REACH_JOURNEY_KEY = 'the-reach:journey:v9';
+export const REACH_V9_JOURNEY_KEY = 'the-reach:journey:v9';
+export const REACH_V10_JOURNEY_KEY = 'the-reach:journey:v10';
+export const REACH_JOURNEY_KEY = 'the-reach:journey:v11';
+import { isReachStage3Encounter, REACH_STAGE3_LANDMARKS } from './ReachStage3';
+import { REACH_STAGE2_LANDMARKS } from './ReachStage2';
+import { REACH_STAGE1_LANDMARKS } from './ReachStage1';
+
 export const REACH_ITINERARY_ID = 'solar-system-41';
-export const REACH_ITINERARY_VERSION = 9;
+export const REACH_ITINERARY_VERSION = 11;
 const EXPANDED_STOP_IDS = new Set(['iss', 'hubble', 'jwst', 'juno', 'newhorizons', 'parker']);
 /** Authored version 2 order, retained solely to validate and finish saved legs. */
 const V2_STOP_IDS = [
@@ -171,8 +177,8 @@ const record = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const vec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3
   && v.every((n) => finite(n) && Math.abs(n) < 1e15);
-const interstellarVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3
-  && v.every((n) => finite(n) && Math.abs(n) < 1e21);
+const interstellarVec3 = (v: unknown, limit = 1e21): v is Vec3 => Array.isArray(v) && v.length === 3
+  && v.every((n) => finite(n) && Math.abs(n) < limit);
 const nonzeroVec = (v: unknown): v is Vec3 => vec3(v) && v.some((n) => n !== 0);
 const quat = (v: unknown): v is Quat => Array.isArray(v) && v.length === 4 && v.every(finite)
   && Math.abs(v.reduce((sum: number, n: number) => sum + n * n, 0) - 1) < 1e-3;
@@ -191,7 +197,11 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   try { state = JSON.parse(raw); } catch { return null; }
   const sourceVersion = record(state) && record(state.itinerary) ? state.itinerary.version : null;
   const productionRoute = routeId === REACH_ITINERARY_ID && routeVersion >= 4;
-  // V9 starts a separate history. Never migrate, relabel or overwrite a V8 checkpoint.
+  // V10 and the isolated Stage 3 encounters travel beyond the V9 coordinate bound.
+  const stage3Route = !productionRoute && route.some(stop => 'developerEncounter' in stop
+    && typeof stop.developerEncounter === 'string' && isReachStage3Encounter(stop.developerEncounter));
+  const coordinateLimit = productionRoute && routeVersion >= 10 || stage3Route ? 1e23 : 1e21;
+  // Each production itinerary from V9 onward starts a separate history.
   if (productionRoute && routeVersion >= 9 && (sourceVersion !== routeVersion
     || !record(state) || state.cycleItineraryVersion !== routeVersion
     || state.transitionFromVersion !== undefined)) return null;
@@ -213,7 +223,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || state.simulation.jd < 2_000_000 || state.simulation.jd > 3_000_000
     || !finite(state.simulation.rate) || state.simulation.rate <= 0 || state.simulation.rate > 1_000_000
     || !record(state.frame) || typeof state.frame.starId !== 'string'
-    || !record(state.camera) || !interstellarVec3(state.camera.position) || !quat(state.camera.orientation)
+    || !record(state.camera) || !interstellarVec3(state.camera.position, coordinateLimit) || !quat(state.camera.orientation)
     || typeof state.camera.referenceId !== 'string' || !hasBody(state.camera.referenceId)
     || typeof state.camera.targetId !== 'string' || !hasBody(state.camera.targetId)
     || !finite(state.camera.autoOrbit) || Math.abs(state.camera.autoOrbit) > 1
@@ -270,7 +280,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const expectedFrame = destinationSystem(destination);
   if (currentRef.kind === 'galaxy' && (!/^g(0|[1-9]\d*)$/.test(currentRef.galaxyId)
     || destination.id !== expectedBodyId)) return null;
-  if (currentRef.kind === 'landmark' && (!LANDMARKS.some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
+  if (currentRef.kind === 'landmark' && (![...LANDMARKS, ...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS, ...REACH_STAGE3_LANDMARKS].some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
     || destination.id !== expectedBodyId)) return null;
   if (state.frame.starId !== expectedFrame
     || state.camera.referenceId !== (pointDestination ? 'sun' : expectedBodyId)) return null;
@@ -302,7 +312,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     if (!record(flight) || flight.targetId !== expectedBodyId
       || !duration(flight.duration) || !progress(flight.elapsed, flight.duration)
       || flight.duration !== phase.duration || flight.elapsed !== phase.elapsed
-      || !interstellarVec3(flight.startOffset) || flight.startOffset.every((n) => n === 0)
+      || !interstellarVec3(flight.startOffset, coordinateLimit) || flight.startOffset.every((n) => n === 0)
       || !unit(flight.endDirection)
       || !finite(flight.endDistance) || flight.endDistance <= 0
       || flight.endDistance >= (pointDestination ? 1e21 : 1e15)

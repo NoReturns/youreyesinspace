@@ -1,3 +1,5 @@
+import type { ReachDeveloperEncounter } from './ReachStage1';
+import type { ReachEncounterImageId } from './ReachEncounterImages';
 import type { ReachTimingDestination } from './ReachTiming';
 import { ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX } from './ReachAlphaCentauri';
 
@@ -22,6 +24,11 @@ export interface ReachStop extends ReachTimingDestination {
   hostGalaxyId?: string;
   /** Presentation angle to the existing pole and standoff in existing body radii, not new physical properties. */
   blackHolePresentation?: { observationDistanceRadii: number; inclinationDeg: number };
+  /** Catalogue-relative orientation for authored galaxy encounters. */
+  galaxyPresentation?: 'edge-on' | 'face-on';
+  encounterImage?: ReachEncounterImageId;
+  /** Authored spatial treatment shared by production stops and isolated review routes. */
+  developerEncounter?: ReachDeveloperEncounter;
   /** A/B barycentric establishing and departure overview. */
   binaryOverview?: boolean;
 }
@@ -31,6 +38,8 @@ export interface ReachRoute {
   version: number;
   stops: readonly ReachStop[];
   repeat: boolean;
+  /** Isolated development routes can use the outbound/return cycle. */
+  roundTrip?: boolean;
 }
 
 export const REACH_PROXIMA_PILOT: ReachRoute = {

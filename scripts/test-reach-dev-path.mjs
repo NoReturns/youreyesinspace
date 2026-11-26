@@ -5,7 +5,7 @@ import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
 const entry = `
-  export { ReachVoyageDirector, REACH_ITINERARY, reachDestinationQueueRoute,
+  export { ReachVoyageDirector, REACH_ITINERARY, REACH_PRODUCTION_ROUTE, reachDestinationQueueRoute,
     reachDestinationTestRoute, reachPreviewRoute }
     from './src/reach/ReachVoyageDirector.ts';
   export { destinationRef, destinationSystem } from './src/reach/ReachDestinations.ts';
@@ -39,7 +39,7 @@ new Function('require', 'module', 'exports', output.output[0].code)(
   (id) => id === 'three' ? THREE : { _: (text) => text, fixed: String, fmtNum: String, localeTag: () => 'en' },
   module, module.exports,
 );
-const { ReachVoyageDirector, REACH_ITINERARY, reachDestinationQueueRoute,
+const { ReachVoyageDirector, REACH_ITINERARY, REACH_PRODUCTION_ROUTE, reachDestinationQueueRoute,
   reachDestinationTestRoute, reachPreviewRoute,
   destinationRef, destinationSystem, parseReachJourney, CameraController,
   TimeSystem, Universe, StarCatalog, ReachTiming, createAlphaCentauriPreviewSystem,
@@ -99,7 +99,7 @@ run(oldRoute, 8);
 assert.equal(reachDestinationTestRoute(0, 0), null);
 assert.equal(reachDestinationTestRoute(-1, 5), null);
 assert.equal(reachDestinationTestRoute(59, 70), null);
-assert.equal(reachDestinationTestRoute(0, REACH_ITINERARY.length), null);
+assert.equal(reachDestinationTestRoute(0, REACH_PRODUCTION_ROUTE.stops.length), null);
 const byId = (id) => REACH_ITINERARY.findIndex((stop) => stop.id === id);
 run(reachDestinationTestRoute(byId('earth'), byId('mars')), 8);
 run(reachDestinationTestRoute(byId('star:c83130'), byId('star:l17')), 12);
@@ -109,7 +109,7 @@ assert.deepEqual(reachDestinationQueueRoute(0, ['sgra', ...['star:l17', 'l-30dor
 assert.throws(() => reachDestinationQueueRoute(0, []), /empty/);
 assert.throws(() => reachDestinationQueueRoute(59, ['4']), /source/);
 assert.throws(() => reachDestinationQueueRoute(0, ['bogus']), /destination 1.*unavailable/);
-assert.throws(() => reachDestinationQueueRoute(0, [String(REACH_ITINERARY.length)]), /destination 1.*unavailable/);
+assert.throws(() => reachDestinationQueueRoute(0, [String(REACH_PRODUCTION_ROUTE.stops.length)]), /destination 1.*unavailable/);
 assert.throws(() => reachDestinationQueueRoute(0, ['0']), /destination 1.*repeats/);
 assert.ok(REACH_ITINERARY.some((stop) => stop.id === 'sgra'));
 
