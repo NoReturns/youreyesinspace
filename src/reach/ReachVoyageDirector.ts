@@ -26,8 +26,12 @@ import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlph
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 
 import { isReachStage3Encounter, reachStage3BodyRadiusKm, reachStage3Stops } from './ReachStage3';
+import { isReachV12Encounter, REACH_V12_STAGE1_STOPS, reachV12ObserveSeconds } from './ReachV12Stage1';
+import { isReachV12Stage2Encounter, REACH_V12_STAGE2_STOPS, reachV12Stage2ObserveSeconds } from './ReachV12Stage2';
+import { isReachV12Stage3Encounter, REACH_V12_STAGE3_STOPS, reachV12Stage3ObserveSeconds } from './ReachV12Stage3';
+import { isReachV12Stage4Encounter, REACH_V12_STAGE4_STOPS, reachV12Stage4ObserveSeconds } from './ReachV12Stage4';
 import { REACH_STAGE2_STOPS } from './ReachStage2';
-import { REACH_STAGE1_STOPS, reachDeveloperPose } from './ReachStage1';
+import { REACH_STAGE1_STOPS, reachDeveloperPose, type ReachDeveloperEncounter } from './ReachStage1';
 
 type Stop = ReachStop;
 export const REACH_ALPHA_DESTINATION_ID = 'alpha-centauri-ab';
@@ -285,8 +289,8 @@ const v11Insertions: Readonly<Record<string, readonly string[]>> = {
   [HORSESHOE_STOP.id]: ['l-tadpole', 'l-hoag', 'l-markarian-chain'],
 };
 
-export const REACH_PRODUCTION_ROUTE: ReachRoute = {
-  ...REACH_V10_ROUTE, version: REACH_ITINERARY_VERSION,
+export const REACH_V11_ROUTE: ReachRoute = {
+  ...REACH_V10_ROUTE, version: 11,
   stops: REACH_V10_ROUTE.stops.flatMap(stop => {
     const treatment = v11Treatments.get(stop.id)?.developerEncounter;
     const integrated = treatment ? { ...stop, developerEncounter: treatment } : stop;
@@ -294,11 +298,46 @@ export const REACH_PRODUCTION_ROUTE: ReachRoute = {
   }),
 };
 
+const v12Treatments = new Map([
+  ...REACH_V12_STAGE1_STOPS, ...REACH_V12_STAGE2_STOPS, ...REACH_V12_STAGE3_STOPS, ...REACH_V12_STAGE4_STOPS,
+].map(stop => [stop.id, stop]));
+const v12Insertions: Readonly<Record<string, readonly string[]>> = {
+  'l-sn1987a': ['l-v12-n49'],
+  'galaxy:g3': ['l-v12-n44'],
+  'l-ngc602': ['l-v12-ngc6822'],
+  'l-ngc206': ['l-v12-m31nova'],
+  'm33x7': ['l-v12-wlm'],
+  'galaxy:g16': ['l-v12-ic342'],
+  'galaxy:g14': ['l-v12-ngc404'],
+  'galaxy:g19': ['l-v12-ngc4449'],
+  cenastar: ['l-v12-ngc5253'],
+  'galaxy:g22': ['l-v12-ngc5474', 'l-v12-ngc6946'],
+  'galaxy:g36': ['l-v12-ngc4625'],
+  'galaxy:g48': ['l-v12-m77'],
+  'l-hoag': ['l-v12-ngc4532'],
+  'l-markarian-chain': ['l-v12-m60ucd1'],
+};
+export const REACH_PRODUCTION_ROUTE: ReachRoute = {
+  ...REACH_V11_ROUTE, version: REACH_ITINERARY_VERSION,
+  stops: REACH_V11_ROUTE.stops.flatMap(stop =>
+    [stop, ...(v12Insertions[stop.id] ?? []).map(id => v12Treatments.get(id)!)]),
+};
+
+export function reachSpatialObservationSeconds(encounter: ReachDeveloperEncounter): number {
+  if (isReachV12Stage4Encounter(encounter)) return reachV12Stage4ObserveSeconds(encounter);
+  if (isReachV12Stage3Encounter(encounter)) return reachV12Stage3ObserveSeconds(encounter);
+  if (isReachV12Stage2Encounter(encounter)) return reachV12Stage2ObserveSeconds(encounter);
+  if (isReachV12Encounter(encounter)) return reachV12ObserveSeconds(encounter);
+  return 24;
+}
+
 // Numeric Destination Jump selections are retained across production route insertions.
-const productionStopsById = new Map(REACH_PRODUCTION_ROUTE.stops.map(stop => [stop.id, stop]));
+const v11StopsById = new Map(REACH_V11_ROUTE.stops.map(stop => [stop.id, stop]));
+const v10StopIds = new Set(REACH_V10_ROUTE.stops.map(stop => stop.id));
 export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
-  ...REACH_V10_ROUTE.stops.map(stop => productionStopsById.get(stop.id)!),
-  ...REACH_PRODUCTION_ROUTE.stops.filter(stop => !REACH_V10_ROUTE.stops.some(prior => prior.id === stop.id)),
+  ...REACH_V10_ROUTE.stops.map(stop => v11StopsById.get(stop.id)!),
+  ...REACH_V11_ROUTE.stops.filter(stop => !v10StopIds.has(stop.id)),
+  ...REACH_PRODUCTION_ROUTE.stops.filter(stop => !v11StopsById.has(stop.id)),
 ];
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -326,10 +365,18 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
   const stops = queue.map((token, index) => {
     if (token === 'sgra') return SAGITTARIUS_STOP;
     // Explicit stage + canonical ID keeps development content out of production history.
-    const match = /^(v9-stage[1-4]|v10-stage[1-3]|v11-stage[1-3]):(.+)$/.exec(token);
+    const match = /^(v9-stage[1-4]|v10-stage[1-3]|v11-stage[1-3]|v12-stage[1-4]):(.+)$/.exec(token);
+    const scopedStops = match?.[1] === 'v12-stage4' ? REACH_V12_STAGE4_STOPS
+      : match?.[1] === 'v12-stage3' ? REACH_V12_STAGE3_STOPS
+      : match?.[1] === 'v12-stage2' ? REACH_V12_STAGE2_STOPS : undefined;
+    if (scopedStops && match) {
+      const stop = scopedStops.find(candidate => candidate.id === match[2]);
+      if (stop) return stop;
+      throw new Error(`Queue destination ${index + 1} (${token}) is unavailable`);
+    }
     const stop = match
       ? reachPreviewRoute(match[1])?.stops.slice(1).find((candidate) =>
-        candidate.id === match[2] && (!match[1].startsWith('v11-') || !!candidate.developerEncounter))
+        candidate.id === match[2] && (!/^v1[12]-/.test(match[1]) || !!candidate.developerEncounter))
       : /^(0|[1-9]\d*)$/.test(token) ? REACH_DESTINATION_JUMP_STOPS[Number(token)] : undefined;
     if (!stop) throw new Error(`Queue destination ${index + 1} (${token}) is unavailable`);
     return stop;
@@ -343,6 +390,38 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
 
 /** Development-only routes are isolated from the production itinerary. */
 export function reachPreviewRoute(id: string): ReachRoute | null {
+  if (id === 'v12-stage4') {
+    const [mirach, fireworks, starburst] = REACH_V12_STAGE4_STOPS;
+    const stage3 = reachPreviewRoute('v12-stage3')!;
+    const insertAfter = new Map([
+      ['l-v12-ic342', mirach], ['l-v12-ngc5253', starburst], ['l-v12-ngc5474', fireworks],
+    ]);
+    const stops = stage3.stops.flatMap(stop => {
+      const added = insertAfter.get(stop.id);
+      return added ? [stop, added] : [stop];
+    });
+    return { ...stage3, id: 'preview:v12-stage4', stops };
+  }
+  if (id === 'v12-stage3') {
+    const [barnard, displaced, supernebula, shock] = REACH_V12_STAGE3_STOPS;
+    const [uv, compact, wlm, infrared] = REACH_V12_STAGE2_STOPS;
+    const [n44, nova, m77, bridge] = REACH_V12_STAGE1_STOPS;
+    return { id: 'preview:v12-stage3', version: 1, repeat: true, roundTrip: true,
+      stops: [REACH_ITINERARY[0], n44, shock, barnard, nova, wlm, infrared, supernebula,
+        displaced, uv, m77, bridge, compact, REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+    };
+  }
+  if (id === 'v12-stage2') {
+    const [uv, compact, wlm, infrared] = REACH_V12_STAGE2_STOPS;
+    const [n44, nova, m77, bridge] = REACH_V12_STAGE1_STOPS;
+    return { id: 'preview:v12-stage2', version: 1, repeat: true, roundTrip: true,
+      stops: [REACH_ITINERARY[0], n44, nova, wlm, infrared, uv, m77, bridge, compact,
+        REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+    };
+  }
+  if (id === 'v12-stage1') return { id: 'preview:v12-stage1', version: 1, repeat: true, roundTrip: true,
+    stops: [REACH_ITINERARY[0], ...REACH_V12_STAGE1_STOPS, REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+  };
   if (id === 'v11-stage3') return { id: 'preview:v11-stage3', version: 1, repeat: true, roundTrip: true,
     stops: [REACH_ITINERARY[0], ...stage3Stops, REACH_PRODUCTION_ROUTE.stops.at(-1)!],
   };
@@ -865,7 +944,8 @@ export class ReachVoyageDirector {
         this.stage = 'flyby';
       } else {
         this.stage = 'observe';
-        this.observeDuration = stop.developerEncounter ? 24 : this.timing.observe(stop);
+        const encounter = stop.developerEncounter;
+        this.observeDuration = encounter ? reachSpatialObservationSeconds(encounter) : this.timing.observe(stop);
         this.observeLeft = this.observeDuration;
         if (stop.developerEncounter) this.updateDeveloperPose(stop, 0);
         this.camera.autoOrbit = stop.developerEncounter || stop.profile === 'landmark' || stop.profile === 'galaxy' ? 0

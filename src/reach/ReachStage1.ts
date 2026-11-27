@@ -7,8 +7,17 @@ import {
   isReachStage3Encounter, REACH_STAGE3_INFO, reachStage3Axes, reachStage3Pose, type ReachStage3Encounter,
 } from './ReachStage3';
 import { REACH_STAGE2_INFO, reachStage2Axes, reachStage2Pose, type ReachStage2Encounter } from './ReachStage2';
+import { isReachV12Encounter, REACH_V12_STAGE1_INFO, reachV12Axes, reachV12Pose,
+  type ReachV12Encounter } from './ReachV12Stage1';
+import { isReachV12Stage2Encounter, REACH_V12_STAGE2_INFO, reachV12Stage2Pose,
+  type ReachV12Stage2Encounter } from './ReachV12Stage2';
+import { isReachV12Stage3Encounter, REACH_V12_STAGE3_INFO, reachV12Stage3Pose,
+  type ReachV12Stage3Encounter } from './ReachV12Stage3';
+import { isReachV12Stage4Encounter, REACH_V12_STAGE4_INFO, reachV12Stage4Pose,
+  type ReachV12Stage4Encounter } from './ReachV12Stage4';
 
-export type ReachDeveloperEncounter = ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
+export type ReachDeveloperEncounter = ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
+  | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
 
 export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
   {
@@ -34,6 +43,10 @@ export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
 }> = {
   ...REACH_STAGE2_INFO,
   ...REACH_STAGE3_INFO,
+  ...REACH_V12_STAGE1_INFO,
+  ...REACH_V12_STAGE2_INFO,
+  ...REACH_V12_STAGE3_INFO,
+  ...REACH_V12_STAGE4_INFO,
   'm82-wind': { kind: 'Starburst galaxy', name: 'M82 Galactic Wind', distance: 'About 12 million light-years',
     description: 'A bipolar outflow rises from the star-forming disc. The filament density, color and scale are illustrative.' },
   'sn1987a-shock': { kind: 'Supernova remnant', name: 'SN 1987A Shock Illumination', distance: 'About 168,000 light-years',
@@ -63,6 +76,14 @@ export function reachEncounterEase(value: number): number {
 /** Author all poses in the same right/up/depth frame used by the point layers. */
 export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: Vector3,
   radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3) {
+  if (isReachV12Stage4Encounter(encounter))
+    return reachV12Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV12Stage3Encounter(encounter))
+    return reachV12Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV12Stage2Encounter(encounter))
+    return reachV12Stage2Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV12Encounter(encounter))
+    return reachV12Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (encounter === 'sagittarius-stream' || encounter === 'ngc4650a-polar-ring')
     return reachStage2Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachStage3Encounter(encounter))
@@ -88,6 +109,9 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
 }
 
 export function reachDeveloperAxes(encounter: ReachDeveloperEncounter, center: Vector3, pole?: Vector3) {
+  if (isReachV12Encounter(encounter) || isReachV12Stage2Encounter(encounter)
+    || isReachV12Stage3Encounter(encounter) || isReachV12Stage4Encounter(encounter))
+    return reachV12Axes(center);
   if (encounter === 'sagittarius-stream' || encounter === 'ngc4650a-polar-ring')
     return reachStage2Axes(encounter, center);
   if (isReachStage3Encounter(encounter)) return reachStage3Axes(encounter, center);

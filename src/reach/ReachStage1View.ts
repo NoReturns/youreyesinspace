@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Points,
-  Scene, ShaderMaterial, Vector3,
+  Scene, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 import { SKY_RADIUS_KM } from '../core/constants';
 import { Rng } from '../gen/SystemGenerator';
@@ -8,6 +8,11 @@ import { Shaders } from '../render/shaders';
 import { reachDeveloperAxes, reachEncounterEase, type ReachDeveloperEncounter } from './ReachStage1';
 
 import { reachStage3Samples } from './ReachStage3Samples';
+import { reachV12Stage1Samples } from './ReachV12Stage1Samples';
+import { reachV12Stage2Samples } from './ReachV12Stage2Samples';
+import { reachV12Stage3Samples } from './ReachV12Stage3Samples';
+import { fireworksCue, MIRACH_PC } from './ReachV12Stage4';
+import { reachV12Stage4Samples } from './ReachV12Stage4Samples';
 import { reachStreamTrack } from './ReachStage2';
 
 type Sample = [x: number, y: number, depth: number, size: number, weight: number,
@@ -218,12 +223,20 @@ function polarRing(add: Append, rng: Rng): void {
 }
 
 const buildSamples = {
+  ...reachV12Stage1Samples,
+  ...reachV12Stage2Samples,
+  ...reachV12Stage3Samples,
+  ...reachV12Stage4Samples,
   ...reachStage3Samples,
   'm82-wind': wind, 'sn1987a-shock': shock, 'markarian-chain': chain, 'v838-echo': lightEcho,
   'sagittarius-stream': tidalStream, 'ngc4650a-polar-ring': polarRing,
 };
 
 const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
+  'm77-cone': 4.05, 'virgo-hydrogen': 8.2, 'm31-recurrent-nova': 3.5, 'n44-superbubble': 3.6,
+  'ngc4625-uv': 10.2, 'm60-ucd1': 20.6, 'wlm-sparse': 4.75, 'ic342-infrared': 10,
+  'barnard-dust': 4.9, 'ngc5474-offset': 6.4, 'ngc5253-radio': 5.2, 'n49-shock': 4.8,
+  'mirach-depth': 4.9, 'fireworks-history': 5.1, 'ngc4449-starburst': 4.9,
   'm82-wind': 3.9, 'sagittarius-stream': 3.9,
   'halley-coma': 3.5, 'eta-homunculus': 3.5, 'virgo-jet': 3.5, 'centaurus-outflow': 3.5,
   'fornax-lobes': 5.8, 'antennae-tails': 4.3, 'tadpole-tail': 4.3,
@@ -231,6 +244,10 @@ const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>>
 };
 
 const effectByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
+  'virgo-hydrogen': 9, 'm31-recurrent-nova': 10,
+  'ngc4625-uv': 11, 'ic342-infrared': 12, 'm60-ucd1': 13,
+  'ngc5253-radio': 14,
+  'mirach-depth': 15, 'fireworks-history': 16,
   'sn1987a-shock': 1, 'v838-echo': 2, 'sagittarius-stream': 3,
   'halley-coma': 4, 'virgo-jet': 5, 'fornax-lobes': 6, 'm33-eclipse': 7, 'centaurus-outflow': 8,
 };
@@ -244,6 +261,8 @@ attribute vec3 color;
 attribute vec3 sampleParams;
 uniform mat3 basis;
 uniform vec3 center;
+uniform vec3 foreground;
+uniform vec2 transientCue;
 uniform float pxPerRad;
 uniform float skyRadius;
 uniform float maxPx;
@@ -256,12 +275,47 @@ void main() {
   vec3 point = position;
   float gain = 1.0;
   float channel = sampleParams.z;
+  if (effect == 11 && channel >= 0.0)
+    gain = smoothstep(channel, channel + 0.21, progress);
+  if (effect == 12) {
+    float infrared = smoothstep(0.23, 0.61, progress);
+    if (channel < -2.5) {
+      gain = mix(1.0, 0.60, infrared);
+    } else if (channel < -1.5) {
+      gain = mix(1.0, 0.39, infrared);
+    } else {
+      vec3 observer = -(transpose(basis) * center);
+      float along = clamp((observer.z - 4.2) / max(0.0001, observer.z - point.z), 0.0, 1.0);
+      vec3 hit = mix(observer, point, along);
+      float sightline = hit.y - 0.36 * hit.x - 0.20 * sin(2.2 * hit.x);
+      float thickness = exp(-1.7 * abs(sightline));
+      float extinction = mix(1.0, 0.055, thickness);
+      gain = channel < 0.0 ? mix(extinction, 0.72, infrared)
+        : max(0.045 * extinction, smoothstep(channel, channel + 0.25, progress));
+    }
+  }
+  if (effect == 13 && length(point) < 0.12) {
+    float resolved = 1.0 - smoothstep(0.34, 1.32, length(center));
+    gain = channel < -1.5 ? 1.0 - resolved : resolved;
+  }
+  if (effect == 14) {
+    float closeView = 1.0 - smoothstep(0.12, 0.68, length(center));
+    float radioView = smoothstep(channel, channel + 0.18, progress) * closeView;
+    gain = channel >= 0.0 ? radioView : mix(1.0, channel < -1.5 ? 0.10 : 0.22, closeView);
+  }
   if (effect == 4 && channel >= 0.0)
     gain = 0.74 + 0.26 * sin(channel * 34.0 - progress * 30.0);
   if (effect == 5 && channel >= 0.0)
     gain = 0.76 + 0.24 * sin(channel * 21.0 - progress * 15.0);
   if (effect == 6 && channel >= 0.0)
     gain = smoothstep(channel, channel + 0.36, progress);
+  if (effect == 9 && channel >= 0.0)
+    gain = smoothstep(channel, channel + 0.16, progress);
+  if (effect == 10 && channel >= 0.0) {
+    float rise = smoothstep(0.36, 0.46, progress);
+    float decay = 1.0 - smoothstep(0.47, 0.64, progress);
+    gain = rise * decay;
+  }
   if (effect == 7) {
     vec3 observer = -(transpose(basis) * center);
     if (channel >= 0.0) {
@@ -289,9 +343,26 @@ void main() {
     gain *= mix(0.08, 1.0, smoothstep(0.029, 0.14, midplane));
   }
   vec3 rel = basis * point + center;
+  if (effect == 16 && channel >= 0.0)
+    gain = channel == transientCue.x ? transientCue.y : 0.0;
+  float magnification = 1.0;
+  if (effect == 15) {
+    if (channel >= 0.0) {
+      rel = foreground;
+      gain = (1.0 - smoothstep(0.19, 0.255, progress))
+        * (1.0 - smoothstep(0.033, 0.050, length(foreground)));
+    }
+    magnification += 47.0 * (1.0 - smoothstep(0.27, 0.56, progress));
+  }
   float distance = max(length(rel), 1e-4);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(rel / distance * skyRadius, 1.0);
-  float rawPx = sampleParams.x * pxPerRad / distance;
+  vec3 ray = rel / distance;
+  if (effect == 15) {
+    vec3 axis = normalize(center);
+    ray = normalize(axis + (ray - axis) * magnification);
+  }
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(ray * skyRadius, 1.0);
+  float rawPx = sampleParams.x * pxPerRad / distance
+    * (effect == 15 && channel >= 0.0 ? 1.0 : magnification);
   gl_PointSize = clamp(rawPx, 1.65, maxPx);
   float delay = sampleParams.z;
   if (delay >= 0.0) {
@@ -325,7 +396,8 @@ export class ReachDeveloperEncounterView {
   update(encounter: ReachDeveloperEncounter, centerPc: Vector3, radiusPc: number,
     cameraPc: Vector3, pxPerRad: number, pixelRatio: number, progress: number, pole?: Vector3): void {
     this.relative.copy(centerPc).sub(cameraPc).divideScalar(radiusPc);
-    const visibleRadius = visibleRadiusByEncounter[encounter] ?? 2.5;
+    const visibleRadius = encounter === 'mirach-depth' && progress < 0.63
+      ? centerPc.length() / radiusPc + 0.25 : visibleRadiusByEncounter[encounter] ?? 2.5;
     const opacity = 1 - reachEncounterEase((this.relative.length() - visibleRadius) / 3.0);
     if (opacity <= 0) { this.dispose(); return; }
     if (encounter !== this.active) this.create(encounter, centerPc, pole);
@@ -335,6 +407,12 @@ export class ReachDeveloperEncounterView {
       uniforms.basis.value.setFromMatrix4(this.movingBasis.makeBasis(right, up, direction));
     }
     uniforms.center.value.copy(this.relative);
+    if (encounter === 'mirach-depth')
+      uniforms.foreground.value.copy(MIRACH_PC).sub(cameraPc).divideScalar(radiusPc);
+    if (encounter === 'fireworks-history') {
+      const cue = fireworksCue(progress);
+      uniforms.transientCue.value.set(cue?.index ?? -1, cue?.gain ?? 0);
+    }
     uniforms.pxPerRad.value = pxPerRad * pixelRatio;
     uniforms.progress.value = progress;
     uniforms.opacity.value = opacity;
@@ -371,6 +449,7 @@ export class ReachDeveloperEncounterView {
       vertexShader: vertex, fragmentShader: Shaders.pointsFrag,
       uniforms: {
         basis: { value: basis }, center: { value: new Vector3() },
+        foreground: { value: new Vector3() }, transientCue: { value: new Vector2(-1, 0) },
         pxPerRad: { value: 1 }, skyRadius: { value: SKY_RADIUS_KM * 0.980 },
         maxPx: { value: encounter === 'sagittarius-stream' ? 38 : 56 }, progress: { value: 0 }, opacity: { value: 0 },
         effect: { value: effectByEncounter[encounter] ?? 0 },

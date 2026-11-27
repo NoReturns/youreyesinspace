@@ -6,13 +6,18 @@ import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from '.
 export const REACH_V8_JOURNEY_KEY = 'the-reach:journey:v1';
 export const REACH_V9_JOURNEY_KEY = 'the-reach:journey:v9';
 export const REACH_V10_JOURNEY_KEY = 'the-reach:journey:v10';
-export const REACH_JOURNEY_KEY = 'the-reach:journey:v11';
+export const REACH_V11_JOURNEY_KEY = 'the-reach:journey:v11';
+export const REACH_JOURNEY_KEY = 'the-reach:journey:v12';
 import { isReachStage3Encounter, REACH_STAGE3_LANDMARKS } from './ReachStage3';
+import { isReachV12Encounter, REACH_V12_STAGE1_LANDMARKS } from './ReachV12Stage1';
+import { isReachV12Stage2Encounter, REACH_V12_STAGE2_LANDMARKS } from './ReachV12Stage2';
+import { isReachV12Stage3Encounter, REACH_V12_STAGE3_LANDMARKS } from './ReachV12Stage3';
+import { isReachV12Stage4Encounter, REACH_V12_STAGE4_LANDMARKS } from './ReachV12Stage4';
 import { REACH_STAGE2_LANDMARKS } from './ReachStage2';
 import { REACH_STAGE1_LANDMARKS } from './ReachStage1';
 
 export const REACH_ITINERARY_ID = 'solar-system-41';
-export const REACH_ITINERARY_VERSION = 11;
+export const REACH_ITINERARY_VERSION = 12;
 const EXPANDED_STOP_IDS = new Set(['iss', 'hubble', 'jwst', 'juno', 'newhorizons', 'parker']);
 /** Authored version 2 order, retained solely to validate and finish saved legs. */
 const V2_STOP_IDS = [
@@ -197,10 +202,13 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   try { state = JSON.parse(raw); } catch { return null; }
   const sourceVersion = record(state) && record(state.itinerary) ? state.itinerary.version : null;
   const productionRoute = routeId === REACH_ITINERARY_ID && routeVersion >= 4;
-  // V10 and the isolated Stage 3 encounters travel beyond the V9 coordinate bound.
-  const stage3Route = !productionRoute && route.some(stop => 'developerEncounter' in stop
-    && typeof stop.developerEncounter === 'string' && isReachStage3Encounter(stop.developerEncounter));
-  const coordinateLimit = productionRoute && routeVersion >= 10 || stage3Route ? 1e23 : 1e21;
+  // V10 and the extended isolated encounters travel beyond the V9 coordinate bound.
+  const extendedPreview = !productionRoute && route.some(stop => 'developerEncounter' in stop
+    && typeof stop.developerEncounter === 'string'
+    && (isReachStage3Encounter(stop.developerEncounter) || isReachV12Encounter(stop.developerEncounter)
+      || isReachV12Stage2Encounter(stop.developerEncounter) || isReachV12Stage3Encounter(stop.developerEncounter)
+      || isReachV12Stage4Encounter(stop.developerEncounter)));
+  const coordinateLimit = productionRoute && routeVersion >= 10 || extendedPreview ? 1e23 : 1e21;
   // Each production itinerary from V9 onward starts a separate history.
   if (productionRoute && routeVersion >= 9 && (sourceVersion !== routeVersion
     || !record(state) || state.cycleItineraryVersion !== routeVersion
@@ -280,7 +288,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const expectedFrame = destinationSystem(destination);
   if (currentRef.kind === 'galaxy' && (!/^g(0|[1-9]\d*)$/.test(currentRef.galaxyId)
     || destination.id !== expectedBodyId)) return null;
-  if (currentRef.kind === 'landmark' && (![...LANDMARKS, ...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS, ...REACH_STAGE3_LANDMARKS].some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
+  if (currentRef.kind === 'landmark' && (![...LANDMARKS, ...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS,
+    ...REACH_STAGE3_LANDMARKS, ...REACH_V12_STAGE1_LANDMARKS, ...REACH_V12_STAGE2_LANDMARKS, ...REACH_V12_STAGE3_LANDMARKS,
+    ...REACH_V12_STAGE4_LANDMARKS]
+    .some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
     || destination.id !== expectedBodyId)) return null;
   if (state.frame.starId !== expectedFrame
     || state.camera.referenceId !== (pointDestination ? 'sun' : expectedBodyId)) return null;

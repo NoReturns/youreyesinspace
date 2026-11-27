@@ -14,6 +14,7 @@ import type { StarPoints } from '../render/StarPoints';
 import type { GalaxySprites } from '../render/GalaxySprites';
 import type { LandmarkSprites } from '../render/LandmarkSprites';
 import { REACH_DEVELOPER_INFO, type ReachDeveloperEncounter } from '../reach/ReachStage1';
+import { fireworksCue } from '../reach/ReachV12Stage4';
 import { LANDMARK_IMAGES } from '../data/landmarkImages';
 import { LANDMARK_KIND_LABEL } from '../data/landmarks';
 import { starCardMetadata } from '../data/StarCatalog';
@@ -196,7 +197,8 @@ export class UI {
 
   updateReachInfo(body: CelestialBody | null, starId: StarId | null,
     placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
-    galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter): void {
+    galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
+    encounterProgress = 0): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     if (!id || !placement) {
@@ -225,7 +227,17 @@ export class UI {
       this.infoType.textContent = info.kind;
       this.infoName.textContent = info.name;
       this.infoParent.textContent = 'Illustrative encounter';
-      this.infoBody.innerHTML = rowsHtml([['Distance from Earth', info.distance]]);
+      const rows: [string, string][] = [['Distance from Earth', info.distance]];
+      if (stage1 === 'fireworks-history') {
+        this.infoParent.textContent = 'Compressed historical time';
+        rows.push(['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
+      }
+      if (stage1 === 'mirach-depth') {
+        const view = encounterProgress < 0.255 ? 'Magnified Earth sightline'
+          : encounterProgress < 0.63 ? 'Travel to NGC 404' : 'Local view of NGC 404';
+        this.infoParent.textContent = view;
+      }
+      this.infoBody.innerHTML = rowsHtml(rows);
       this.infoDesc.textContent = info.description;
     } else if (galaxyIndex !== null)
       this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined);
