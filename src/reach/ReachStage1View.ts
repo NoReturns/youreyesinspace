@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Points,
-  Scene, ShaderMaterial, Vector2, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Mesh, Points,
+  Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { SKY_RADIUS_KM } from '../core/constants';
 import { Rng } from '../gen/SystemGenerator';
@@ -13,6 +13,11 @@ import { reachV12Stage2Samples } from './ReachV12Stage2Samples';
 import { reachV12Stage3Samples } from './ReachV12Stage3Samples';
 import { fireworksCue, MIRACH_PC } from './ReachV12Stage4';
 import { reachV12Stage4Samples } from './ReachV12Stage4Samples';
+import { reachV13Stage1Samples } from './ReachV13Stage1Samples';
+import { reachSn1993jEpoch, SN1993J_EPOCHS } from './ReachV13Stage2';
+import { reachV13Stage2Samples } from './ReachV13Stage2Samples';
+import { reachV13Stage3Samples } from './ReachV13Stage3Samples';
+import { reachV13Stage4Samples } from './ReachV13Stage4Samples';
 import { reachStreamTrack } from './ReachStage2';
 
 type Sample = [x: number, y: number, depth: number, size: number, weight: number,
@@ -227,6 +232,10 @@ const buildSamples = {
   ...reachV12Stage2Samples,
   ...reachV12Stage3Samples,
   ...reachV12Stage4Samples,
+  ...reachV13Stage1Samples,
+  ...reachV13Stage2Samples,
+  ...reachV13Stage3Samples,
+  ...reachV13Stage4Samples,
   ...reachStage3Samples,
   'm82-wind': wind, 'sn1987a-shock': shock, 'markarian-chain': chain, 'v838-echo': lightEcho,
   'sagittarius-stream': tidalStream, 'ngc4650a-polar-ring': polarRing,
@@ -237,6 +246,12 @@ const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>>
   'ngc4625-uv': 10.2, 'm60-ucd1': 20.6, 'wlm-sparse': 4.75, 'ic342-infrared': 10,
   'barnard-dust': 4.9, 'ngc5474-offset': 6.4, 'ngc5253-radio': 5.2, 'n49-shock': 4.8,
   'mirach-depth': 4.9, 'fireworks-history': 5.1, 'ngc4449-starburst': 4.9,
+  's26-cocoon': 4.7, 'ngc300-ulx-funnel': 4.7, 'ngc4631-radio-halo': 4.9,
+  'm49-shells': 5.0, 'ngc4522-stripping': 4.8,
+  'frb-cluster': 4.5, 'circinus-masers': 4.7, 'boomerang-outflow': 4.9,
+  'fermi-bubbles': 5.2, 'ngc4550-counterrotation': 4.8,
+  'hh1177-disc': 4.7, 'sn1885-absorption': 4.6, 'smcx1-warp': 4.7, 'sn1993j-radio': 4.1, 'mrk71-channel': 4.6,
+  'ngc247-void': 4.25, 'e0102-bands': 4.2, 'snr0540-wind': 4.0, 'ngc185-dust': 4.25, 'fornax5-nested': 4.65,
   'm82-wind': 3.9, 'sagittarius-stream': 3.9,
   'halley-coma': 3.5, 'eta-homunculus': 3.5, 'virgo-jet': 3.5, 'centaurus-outflow': 3.5,
   'fornax-lobes': 5.8, 'antennae-tails': 4.3, 'tadpole-tail': 4.3,
@@ -248,9 +263,20 @@ const effectByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
   'ngc4625-uv': 11, 'ic342-infrared': 12, 'm60-ucd1': 13,
   'ngc5253-radio': 14,
   'mirach-depth': 15, 'fireworks-history': 16,
+  'ngc300-ulx-funnel': 23, 'ngc4631-radio-halo': 24,
+  'frb-cluster': 25, 'circinus-masers': 26, 'boomerang-outflow': 27,
+  'fermi-bubbles': 28, 'ngc4550-counterrotation': 29,
+  'sn1885-absorption': 20, 'smcx1-warp': 21, 'sn1993j-radio': 22,
+  'e0102-bands': 17, 'ngc185-dust': 18, 'fornax5-nested': 19,
   'sn1987a-shock': 1, 'v838-echo': 2, 'sagittarius-stream': 3,
   'halley-coma': 4, 'virgo-jet': 5, 'fornax-lobes': 6, 'm33-eclipse': 7, 'centaurus-outflow': 8,
 };
+
+// SMC X-1 carries local distance order inside its sky layer. The rest of the
+// distant sky remains behind it, and ordinary scene geometry can pass in front.
+const binaryDepth = `float binaryDepth(float distance, float centerDistance) {
+  return (0.977 + 0.0025 * clamp(distance - centerDistance, -1.5, 1.5)) / 0.980;
+}`;
 
 // Uses the normal panorama projection. True relative directions retain parallax even though
 // the far layer itself is drawn on the sky sphere to fit the floating-origin depth range.
@@ -271,6 +297,7 @@ uniform float opacity;
 uniform int effect;
 varying vec3 vColor;
 varying float vAlpha;
+${binaryDepth}
 void main() {
   vec3 point = position;
   float gain = 1.0;
@@ -342,6 +369,98 @@ void main() {
     float midplane = abs(back - 0.077 * sin(point.x * 6.4 + point.z * 5.0));
     gain *= mix(0.08, 1.0, smoothstep(0.029, 0.14, midplane));
   }
+  if (effect == 17) {
+    // Keep the transition legible while retaining a faint optical context.
+    float xray = smoothstep(0.25, 0.53, progress) * (1.0 - smoothstep(0.76, 0.97, progress));
+    gain = channel > 0.5 ? 0.035 + 0.965 * xray : 1.0 - 0.78 * xray;
+  }
+  if (effect == 18) {
+    // Apply absorption where the sightline to a star crosses a small, fractured central dust screen.
+    vec3 observer = -(transpose(basis) * center);
+    float plane = 0.088;
+    if (observer.z > plane && point.z < plane) {
+      vec2 hit = mix(point, observer, (plane - point.z) / (observer.z - point.z)).xy;
+      float warp = sin(hit.x * 113.0 + sin(hit.y * 79.0)) * 0.009;
+      vec2 p = vec2(hit.x, hit.y + warp - 0.34 * hit.x);
+      float cloudA = 1.0 - smoothstep(0.62, 1.08, length((p - vec2(-0.051, 0.031)) / vec2(0.065, 0.023)));
+      float cloudB = 1.0 - smoothstep(0.48, 1.06, length((p - vec2(0.033, -0.036)) / vec2(0.049, 0.017)));
+      float cloudC = 1.0 - smoothstep(0.40, 1.00, length((p - vec2(0.086, 0.038)) / vec2(0.036, 0.025)));
+      gain *= 1.0 - 0.96 * max(cloudA, max(cloudB, cloudC));
+    }
+  }
+  if (effect == 19) {
+    float resolved = 1.0 - smoothstep(0.10, 0.55, length(center));
+    gain = channel > 0.5 ? 1.0 - resolved : channel < -0.5 ? resolved : 1.0;
+  }
+  if (effect == 20) {
+    vec3 observer = -(transpose(basis) * center);
+    if (observer.z > 0.04 && point.z < 0.04) {
+      vec2 p = mix(point, observer, (0.04 - point.z) / (observer.z - point.z)).xy;
+      p = mat2(0.94, -0.34, 0.34, 0.94) * (p - vec2(-0.13, 0.055));
+      vec2 q = p / vec2(0.56, 0.47);
+      float a = atan(q.y, q.x);
+      float r = length(q);
+      float rim = 0.94 + 0.075 * sin(a*7.0) + 0.06 * cos(a*3.0);
+      float texture = 0.90 + 0.10 * sin(q.x*16.0+sin(q.y*11.0))*cos(q.y*13.0);
+      float calcium = (1.0-smoothstep(rim-0.13, rim+0.08, r)) * texture;
+      float iron = (1.0-smoothstep(0.56, 1.11, r)) * (0.39 + 0.61 * pow(abs(cos(a*2.0 + r*0.5)), 2.0));
+      gain *= 1.0 - 0.99 * mix(calcium, iron, smoothstep(0.49, 0.57, progress));
+    }
+  }
+  if (effect == 21) {
+    vec3 observer = -(transpose(basis) * center);
+    if (channel < -0.5) {
+      float limb = dot(normalize(point), normalize(observer - point));
+      gain = 0.23 * smoothstep(0.03, 0.70, limb);
+      point *= 1.004;
+    } else {
+      float phase = (progress - 0.40) * 4.3;
+      point += vec3(1.03*sin(phase), 0.015 + 0.05*cos(phase), -0.73*cos(phase));
+      vec3 ray = point-observer;
+      float along = clamp(-dot(observer,ray)/dot(ray,ray),0.0,1.0);
+      gain = smoothstep(0.394,0.412,length(observer+ray*along));
+      if (channel > 0.5 && channel < 1.5) gain *= 1.0 - 0.76 * smoothstep(0.59,0.71,progress)
+        * (1.0 - smoothstep(0.76,0.91,progress));
+    }
+  }
+  if (effect == 22) {
+    float delta = transientCue.x - channel;
+    gain = delta < 0.0 ? 0.0 : delta < 0.5 ? transientCue.y
+      : delta < 1.5 ? mix(0.92,0.19,transientCue.y) : 0.13;
+  }
+  if (effect == 23 && channel >= 0.0) {
+    float phase = 38.0 * progress + 12.0 * progress * progress;
+    gain = 0.61 + 0.39 * pow(0.5 + 0.5 * cos(channel - phase), 3.0);
+  }
+  if (effect == 24 && channel >= 0.0)
+    gain = 0.24 + 0.76 * smoothstep(0.08,0.58,progress);
+  if (effect == 25) {
+    if (channel < -1.5) gain = smoothstep(0.13,0.30,progress);
+    if (channel < -0.5 && channel > -1.5)
+      gain = mix(1.0,0.64,smoothstep(0.14,0.30,progress)*(1.0-smoothstep(0.12,0.27,length(point.xy))));
+    if (channel >= 0.0) {
+      float first = smoothstep(0.29,0.40,progress) * (1.0-smoothstep(0.42,0.56,progress));
+      float second = smoothstep(0.64,0.74,progress) * (1.0-smoothstep(0.76,0.93,progress));
+      point.xy *= 1.0 + 0.11 * (first + second);
+      gain = 0.04 + (0.65-0.14*channel)*(first+second);
+    }
+  }
+  if (effect == 26) {
+    float velocity = smoothstep(0.12,0.44,progress);
+    gain = channel < 0.0 ? mix(1.0,0.36,velocity)
+      : mix(0.13,1.0,smoothstep(0.12+channel*0.23,0.44+channel*0.19,progress));
+  }
+  if (effect == 27 && channel >= 0.0)
+    gain = 0.12 + 0.88 * smoothstep(0.14,0.56,progress);
+  if (effect == 28 && channel >= 0.0)
+    gain = 0.15 + 0.78 * smoothstep(0.12,0.60,progress);
+  if (effect == 29 && channel >= 0.0) {
+    float signOfMotion = mod(channel,2.0)<0.5 ? -1.0 : 1.0;
+    float reveal = smoothstep(0.14,0.45,progress);
+    float angle = signOfMotion * (1.7*progress) / (0.62+0.44*length(point.xz));
+    point.xz = mat2(cos(angle),sin(angle),-sin(angle),cos(angle)) * point.xz;
+    gain = channel > 2.5 ? reveal : 0.39+0.61*reveal;
+  }
   vec3 rel = basis * point + center;
   if (effect == 16 && channel >= 0.0)
     gain = channel == transientCue.x ? transientCue.y : 0.0;
@@ -360,7 +479,8 @@ void main() {
     vec3 axis = normalize(center);
     ray = normalize(axis + (ray - axis) * magnification);
   }
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(ray * skyRadius, 1.0);
+  float depth = effect == 21 ? binaryDepth(distance,length(center)) : 1.0;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(ray * (skyRadius*depth), 1.0);
   float rawPx = sampleParams.x * pxPerRad / distance
     * (effect == 15 && channel >= 0.0 ? 1.0 : magnification);
   gl_PointSize = clamp(rawPx, 1.65, maxPx);
@@ -385,6 +505,7 @@ void main() {
 export class ReachDeveloperEncounterView {
   private active: ReachDeveloperEncounter | null = null;
   private points: Points<BufferGeometry, ShaderMaterial> | null = null;
+  private donor: Mesh<SphereGeometry, ShaderMaterial> | null = null;
   private readonly relative = new Vector3();
   private readonly movingBasis = new Matrix4();
   opacity = 0;
@@ -413,9 +534,15 @@ export class ReachDeveloperEncounterView {
       const cue = fireworksCue(progress);
       uniforms.transientCue.value.set(cue?.index ?? -1, cue?.gain ?? 0);
     }
+    if (encounter === 'sn1993j-radio') {
+      const index = reachSn1993jEpoch(progress);
+      const blend = index === 0 ? 1 : reachEncounterEase((progress - SN1993J_EPOCHS[index].start) / 0.06);
+      uniforms.transientCue.value.set(index, blend);
+    }
     uniforms.pxPerRad.value = pxPerRad * pixelRatio;
     uniforms.progress.value = progress;
     uniforms.opacity.value = opacity;
+    if (this.donor) this.donor.material.uniforms.opacity.value = opacity;
     this.opacity = opacity;
   }
 
@@ -425,6 +552,12 @@ export class ReachDeveloperEncounterView {
     this.scene.remove(this.points);
     this.points.geometry.dispose();
     this.points.material.dispose();
+    if (this.donor) {
+      this.scene.remove(this.donor);
+      this.donor.geometry.dispose();
+      this.donor.material.dispose();
+      this.donor = null;
+    }
     this.points = null;
     this.active = null;
   }
@@ -461,6 +594,64 @@ export class ReachDeveloperEncounterView {
     this.points.frustumCulled = false;
     this.points.renderOrder = -10;
     this.scene.add(this.points);
+    if (encounter === 'smcx1-warp') {
+      this.donor = makeDonorPhotosphere(material);
+      this.scene.add(this.donor);
+    }
     this.active = encounter;
   }
+}
+
+// The ordinary stellar mesh uses km-space and expensive solar granulation.
+// This small opaque surface fits the binary's apparent-depth layer and uses
+// independent low-frequency mottling with limb darkening.
+function makeDonorPhotosphere(points: ShaderMaterial): Mesh<SphereGeometry, ShaderMaterial> {
+  const { basis, center, skyRadius } = points.uniforms;
+  const material = new ShaderMaterial({
+    uniforms: { basis, center, skyRadius, opacity: { value: 0 } },
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      uniform mat3 basis;
+      uniform vec3 center;
+      uniform float skyRadius;
+      varying vec3 localSurface;
+      varying vec3 viewDirection;
+      ${binaryDepth}
+      void main() {
+        vec3 relative=basis*position+center;
+        float distance=length(relative);
+        float depth=binaryDepth(distance,length(center));
+        localSurface=position;
+        viewDirection=-transpose(basis)*relative;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(relative/distance*skyRadius*depth,1.0);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      uniform float opacity;
+      varying vec3 localSurface;
+      varying vec3 viewDirection;
+      void main() {
+        // Dither only the distant activation envelope; the resolved disc is fully opaque.
+        float coverage=fract(dot(floor(gl_FragCoord.xy),vec2(0.75487766,0.56984029)));
+        if (coverage>opacity) discard;
+        #include <logdepthbuf_fragment>
+        vec3 n=normalize(localSurface);
+        float mu=max(0.0,dot(n,normalize(viewDirection)));
+        float limb=0.20+0.80*pow(mu,0.55);
+        float granules=sin(16.0*n.x+7.0*n.y+9.0*n.z+sin(15.0*n.y))
+          * sin(13.0*n.y-10.0*n.z+sin(17.0*n.x));
+        float broad=cos(7.0*n.x-5.0*n.y+8.0*n.z)*sin(8.0*n.y+3.0*n.z);
+        vec3 cool=vec3(0.026,0.093,0.20);
+        vec3 hot=vec3(0.12,0.30,0.56);
+        gl_FragColor=vec4(mix(cool,hot,0.45+0.11*granules+0.09*broad)*limb,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    depthTest: true, depthWrite: true,
+  });
+  const mesh = new Mesh(new SphereGeometry(.40, 72, 48), material);
+  mesh.frustumCulled = false;
+  return mesh;
 }

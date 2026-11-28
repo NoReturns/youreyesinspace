@@ -1,6 +1,7 @@
 import type { CelestialBody } from '../core/CelestialBody';
 import { REACH_ENCOUNTER_IMAGES, type ReachEncounterImage, type ReachEncounterImageId } from '../reach/ReachEncounterImages';
 import type { ReachInfoPlacement } from '../reach/ReachInfoCard';
+import { reachSn1885Band, reachSn1993jEpoch, SN1993J_EPOCHS } from '../reach/ReachV13Stage2';
 import { MissionPanel, type MissionPanelHost } from './MissionPanel';
 import { TourPanel } from './TourPanel';
 import type { TourPlayer } from '../core/TourPlayer';
@@ -232,6 +233,10 @@ export class UI {
         this.infoParent.textContent = 'Compressed historical time';
         rows.push(['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
       }
+      if (stage1 === 'sn1993j-radio')
+        rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);
+      if (stage1 === 'sn1885-absorption')
+        rows.push(['Absorption band', reachSn1885Band(encounterProgress)]);
       if (stage1 === 'mirach-depth') {
         const view = encounterProgress < 0.255 ? 'Magnified Earth sightline'
           : encounterProgress < 0.63 ? 'Travel to NGC 404' : 'Local view of NGC 404';

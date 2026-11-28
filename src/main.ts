@@ -33,12 +33,17 @@ import { LANDMARK_IMAGES, NGC1850_IMAGE } from './data/landmarkImages';
 import { CARTWHEEL_GALAXY_ID, HORSESHOE_GALAXY_ID, QUINTET_GALAXY_ID } from './reach/ReachEncounterImages';
 import { ReachEncounterImageView } from './reach/ReachEncounterImageView';
 import { reachGalaxyIndex, reachGalaxyCloudSlots } from './reach/ReachGalaxyEncounter';
-import { reachInfoOpacity, reachInfoPlacement, reachInfoTarget, type ReachInfoSide } from './reach/ReachInfoCard';
+import { reachInfoOpacity, reachInfoPlacement, reachInfoTarget, reachStage1ReviewInfoPlacement,
+  type ReachInfoSide } from './reach/ReachInfoCard';
 import { REACH_STAGE3_LANDMARKS, isReachStage3Encounter, reachStage3BodyRadiusKm } from './reach/ReachStage3';
 import { REACH_V12_STAGE1_LANDMARKS } from './reach/ReachV12Stage1';
 import { REACH_V12_STAGE2_LANDMARKS } from './reach/ReachV12Stage2';
 import { REACH_V12_STAGE3_LANDMARKS } from './reach/ReachV12Stage3';
 import { REACH_V12_STAGE4_LANDMARKS } from './reach/ReachV12Stage4';
+import { isReachV13Stage1Encounter, REACH_V13_STAGE1_LANDMARKS } from './reach/ReachV13Stage1';
+import { isReachV13Stage2Encounter, REACH_V13_STAGE2_LANDMARKS } from './reach/ReachV13Stage2';
+import { isReachV13Stage3Encounter, REACH_V13_STAGE3_LANDMARKS } from './reach/ReachV13Stage3';
+import { isReachV13Stage4Encounter, REACH_V13_STAGE4_LANDMARKS } from './reach/ReachV13Stage4';
 import { REACH_STAGE2_LANDMARKS } from './reach/ReachStage2';
 import { REACH_STAGE1_LANDMARKS } from './reach/ReachStage1';
 import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
@@ -141,7 +146,8 @@ const REACH_SPATIAL_ENCOUNTERS = REACH_MODE && REACH_ROUTE.stops.some(stop => st
 const REACH_SPATIAL_LANDMARKS = REACH_SPATIAL_ENCOUNTERS
   ? [...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS, ...REACH_STAGE3_LANDMARKS,
     ...REACH_V12_STAGE1_LANDMARKS, ...REACH_V12_STAGE2_LANDMARKS, ...REACH_V12_STAGE3_LANDMARKS,
-    ...REACH_V12_STAGE4_LANDMARKS]
+    ...REACH_V12_STAGE4_LANDMARKS, ...REACH_V13_STAGE1_LANDMARKS, ...REACH_V13_STAGE2_LANDMARKS,
+    ...REACH_V13_STAGE3_LANDMARKS, ...REACH_V13_STAGE4_LANDMARKS]
     .filter(landmark => REACH_ROUTE.stops.some(stop => stop.id === landmark.id)) : [];
 const REACH_NGC1850 = REACH_ROUTE.stops.some(stop => stop.id === 'l-ngc1850');
 const REACH_TIMING_MODE = REACH_PREVIEW_ROUTE ? 'preview'
@@ -1769,6 +1775,12 @@ class App implements UIHost {
     } else this.developerEncounterView?.dispose();
     const effectOpacity = this.developerEncounterView?.opacity ?? 0;
     const treatment = developerTarget && developerTarget.developerEncounter;
+    const binary = treatment === 'smcx1-warp' && effectOpacity > 0
+      ? this.universe.landmark(developerTargetId!) : undefined;
+    const binaryDistance = binary?.positionPc.distanceTo(this.camPc) ?? 0;
+    const binaryRadius = binary?.def.radiusPc ?? 0;
+    this.starPoints.setReachBinaryRange(binaryDistance, binaryRadius);
+    this.procPoints.setReachBinaryRange(binaryDistance, binaryRadius);
     for (const cloud of this.clouds.values()) {
       let opacity = cloud.galaxyIndex === imageIndex ? 1 - imageMix : 1;
       if (treatment && isReachStage3Encounter(treatment)
@@ -1778,6 +1790,10 @@ class App implements UIHost {
       if (treatment === 'markarian-chain') opacity *= 1 - 0.97 * effectOpacity;
       if (treatment === 'm33-eclipse' && cloud.galaxyIndex === 2) opacity *= 1 - 0.74 * effectOpacity;
       if (treatment === 'm77-cone' && cloud.galaxyIndex === 38) opacity *= 1 - 0.98 * effectOpacity;
+      if (treatment === 'sn1885-absorption' && cloud.galaxyIndex === 1) opacity *= 1 - 0.97 * effectOpacity;
+      if (treatment === 'm49-shells' && cloud.galaxyIndex === 26) opacity *= 1 - 0.92 * effectOpacity;
+      if (treatment === 'fermi-bubbles' && cloud.galaxyIndex === 0) opacity *= 1 - 0.82 * effectOpacity;
+      if (treatment === 'boomerang-outflow' && cloud.galaxyIndex === 0) opacity *= 1 - 0.29 * effectOpacity;
       if (treatment === 'wlm-sparse' && cloud.galaxyIndex === 9) opacity *= 1 - effectOpacity;
       if (treatment === 'm60-ucd1' && cloud.galaxyIndex === 27) opacity *= 1 - effectOpacity;
       if (treatment === 'barnard-dust' && cloud.galaxyIndex === 7) opacity *= 1 - effectOpacity;
@@ -1786,7 +1802,7 @@ class App implements UIHost {
     }
     const hidePhoto = effectOpacity < 0.15 ? undefined
       : treatment === 'sn1987a-shock' ? 'l-sn1987a' : treatment === 'ngc602-nursery' ? 'l-ngc602'
-        : treatment === 'eta-homunculus' ? 'l-carina' : undefined;
+        : treatment === 'eta-homunculus' ? 'l-carina' : treatment === 'sn1885-absorption' ? 'l-sandr' : undefined;
     this.landmarkSprites.update(this.camPc, pxPerRad, this.universe.current.starId,
       (gi) => this.galaxySprites.apparent(gi).ratio, hidePhoto);
     this.nebulaClouds.update(this.camPc, pxPerRad, eng.pixelRatio, this.landmarkSprites.k,
@@ -1892,7 +1908,12 @@ class App implements UIHost {
           : target?.kind === 'body' ? this.universe.get(target.bodyId) : null
         : null;
       const galaxyIndex = target?.kind === 'galaxy' ? reachGalaxyIndex(this.universe.galaxies, target.galaxyId) : null;
+      const spatial = this.developerEncounterView ? observation?.stop.developerEncounter : undefined;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
+        // A landmark radius expands as the camera closes in. The V13 authored views reserve a fixed card area.
+        if (spatial && (isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
+          || isReachV13Stage3Encounter(spatial) || isReachV13Stage4Encounter(spatial)))
+          return reachStage1ReviewInfoPlacement(eng.width, eng.height);
         const landmark = landmarkIndex >= 0 ? this.universe.landmarks[landmarkIndex] : null;
         const relative = galaxyIndex !== null ? this.universe.galaxyRelative(galaxyIndex, camPos)
           : landmark ? this.universe.landmarkRelative(landmarkIndex, camPos)
@@ -1908,7 +1929,7 @@ class App implements UIHost {
       if (placement) this.reachInfoSide = placement.side;
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
         placement, reachInfoOpacity(observation), landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,
-        observation?.stop.encounterImage, this.developerEncounterView ? observation?.stop.developerEncounter : undefined,
+        observation?.stop.encounterImage, spatial,
         this.reach.encounterProgress);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {

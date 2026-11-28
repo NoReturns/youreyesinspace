@@ -7,7 +7,7 @@ const fixture = readFileSync(new URL('scripts/test-reach-v9-integration.mjs', un
   .split('const route = REACH_V9_ROUTE;')[0]
   .replace("from 'rolldown'", `from '${new URL('node_modules/rolldown/dist/index.mjs', universe)}'`)
   .replace("from 'three'", `from '${new URL('node_modules/three/build/three.module.js', universe)}'`)
-  .replace('export { ReachVoyageDirector,', 'export { REACH_PRODUCTION_ROUTE, REACH_V11_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,')
+  .replace('export { ReachVoyageDirector,', 'export { REACH_V12_ROUTE, REACH_V11_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,')
   .replace('  export { LANDMARKS }', `  export { REACH_STAGE1_LANDMARKS } from './src/reach/ReachStage1.ts';
   export { REACH_STAGE2_LANDMARKS } from './src/reach/ReachStage2.ts';
   export { REACH_STAGE3_LANDMARKS } from './src/reach/ReachStage3.ts';
@@ -16,11 +16,11 @@ const fixture = readFileSync(new URL('scripts/test-reach-v9-integration.mjs', un
   export { REACH_V12_STAGE3_LANDMARKS } from './src/reach/ReachV12Stage3.ts';
   export { REACH_V12_STAGE4_LANDMARKS, FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue } from './src/reach/ReachV12Stage4.ts';
   export { LANDMARKS }`)
-  .replaceAll('V9_STOP_IDS, REACH_V9_JOURNEY_KEY', 'V9_STOP_IDS, REACH_JOURNEY_KEY, REACH_V11_JOURNEY_KEY, REACH_V9_JOURNEY_KEY')
-  .replace('const { ReachVoyageDirector,', 'const { REACH_V12_STAGE1_LANDMARKS, REACH_V12_STAGE2_LANDMARKS, REACH_V12_STAGE3_LANDMARKS, REACH_V12_STAGE4_LANDMARKS, FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue, REACH_STAGE1_LANDMARKS, REACH_STAGE2_LANDMARKS, REACH_STAGE3_LANDMARKS, REACH_PRODUCTION_ROUTE, REACH_V11_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,');
+  .replaceAll('V9_STOP_IDS, REACH_V9_JOURNEY_KEY', 'V9_STOP_IDS, REACH_V12_JOURNEY_KEY, REACH_V11_JOURNEY_KEY, REACH_V9_JOURNEY_KEY')
+  .replace('const { ReachVoyageDirector,', 'const { REACH_V12_STAGE1_LANDMARKS, REACH_V12_STAGE2_LANDMARKS, REACH_V12_STAGE3_LANDMARKS, REACH_V12_STAGE4_LANDMARKS, FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue, REACH_STAGE1_LANDMARKS, REACH_STAGE2_LANDMARKS, REACH_STAGE3_LANDMARKS, REACH_V12_ROUTE, REACH_V11_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,');
 
 const source = fixture + `
-const route = REACH_PRODUCTION_ROUTE;
+const route = REACH_V12_ROUTE;
 const ids = route.stops.map(stop => stop.id);
 const priorIds = REACH_V11_ROUTE.stops.map(stop => stop.id);
 const added = route.stops.filter(stop => stop.id.startsWith('l-v12-'));
@@ -175,7 +175,7 @@ const prior = make(null, REACH_V11_ROUTE).director.capture();
 const priorRaw = JSON.stringify(prior);
 assert.equal(parseReachJourney(priorRaw, route, () => true), null);
 assert.equal(parseReachJourney(JSON.stringify(final), REACH_V11_ROUTE, () => true), null);
-assert.equal(REACH_JOURNEY_KEY, 'the-reach:journey:v12');
+assert.equal(REACH_V12_JOURNEY_KEY, 'the-reach:journey:v12');
 assert.equal(parseReachJourney('{invalid', route, () => true), null);
 const keys = new Map([[REACH_V11_JOURNEY_KEY, priorRaw]]);
 globalThis.window = { localStorage: { getItem: key => keys.get(key) ?? null, setItem: (key, value) => keys.set(key, value) } };

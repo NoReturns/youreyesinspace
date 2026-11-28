@@ -30,6 +30,14 @@ import { isReachV12Encounter, REACH_V12_STAGE1_STOPS, reachV12ObserveSeconds } f
 import { isReachV12Stage2Encounter, REACH_V12_STAGE2_STOPS, reachV12Stage2ObserveSeconds } from './ReachV12Stage2';
 import { isReachV12Stage3Encounter, REACH_V12_STAGE3_STOPS, reachV12Stage3ObserveSeconds } from './ReachV12Stage3';
 import { isReachV12Stage4Encounter, REACH_V12_STAGE4_STOPS, reachV12Stage4ObserveSeconds } from './ReachV12Stage4';
+import { isReachV13Stage1Encounter, REACH_V13_STAGE1_INSERTIONS,
+  reachV13Stage1ObserveSeconds } from './ReachV13Stage1';
+import { isReachV13Stage2Encounter, reachV13Stage2Following,
+  reachV13Stage2ObserveSeconds } from './ReachV13Stage2';
+import { isReachV13Stage3Encounter, reachV13Stage3Following,
+  reachV13Stage3ObserveSeconds } from './ReachV13Stage3';
+import { isReachV13Stage4Encounter, reachV13Stage4Following,
+  reachV13Stage4ObserveSeconds } from './ReachV13Stage4';
 import { REACH_STAGE2_STOPS } from './ReachStage2';
 import { REACH_STAGE1_STOPS, reachDeveloperPose, type ReachDeveloperEncounter } from './ReachStage1';
 
@@ -317,13 +325,30 @@ const v12Insertions: Readonly<Record<string, readonly string[]>> = {
   'l-hoag': ['l-v12-ngc4532'],
   'l-markarian-chain': ['l-v12-m60ucd1'],
 };
-export const REACH_PRODUCTION_ROUTE: ReachRoute = {
-  ...REACH_V11_ROUTE, version: REACH_ITINERARY_VERSION,
+export const REACH_V12_ROUTE: ReachRoute = {
+  ...REACH_V11_ROUTE, version: 12,
   stops: REACH_V11_ROUTE.stops.flatMap(stop =>
     [stop, ...(v12Insertions[stop.id] ?? []).map(id => v12Treatments.get(id)!)]),
 };
 
+const v12StopIds = new Set(REACH_V12_ROUTE.stops.map(stop => stop.id));
+export const REACH_PRODUCTION_ROUTE: ReachRoute = {
+  ...REACH_V12_ROUTE, version: REACH_ITINERARY_VERSION,
+  stops: REACH_V12_ROUTE.stops
+    .flatMap(stop => {
+      const following = REACH_V13_STAGE1_INSERTIONS.get(stop.id);
+      return following ? [stop, following] : [stop];
+    })
+    .flatMap(stop => [stop, ...reachV13Stage2Following(stop.id)])
+    .flatMap(stop => [stop, ...reachV13Stage3Following(stop.id)])
+    .flatMap(stop => [stop, ...reachV13Stage4Following(stop.id)]),
+};
+
 export function reachSpatialObservationSeconds(encounter: ReachDeveloperEncounter): number {
+  if (isReachV13Stage4Encounter(encounter)) return reachV13Stage4ObserveSeconds(encounter);
+  if (isReachV13Stage3Encounter(encounter)) return reachV13Stage3ObserveSeconds(encounter);
+  if (isReachV13Stage2Encounter(encounter)) return reachV13Stage2ObserveSeconds(encounter);
+  if (isReachV13Stage1Encounter(encounter)) return reachV13Stage1ObserveSeconds(encounter);
   if (isReachV12Stage4Encounter(encounter)) return reachV12Stage4ObserveSeconds(encounter);
   if (isReachV12Stage3Encounter(encounter)) return reachV12Stage3ObserveSeconds(encounter);
   if (isReachV12Stage2Encounter(encounter)) return reachV12Stage2ObserveSeconds(encounter);
@@ -337,7 +362,8 @@ const v10StopIds = new Set(REACH_V10_ROUTE.stops.map(stop => stop.id));
 export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
   ...REACH_V10_ROUTE.stops.map(stop => v11StopsById.get(stop.id)!),
   ...REACH_V11_ROUTE.stops.filter(stop => !v10StopIds.has(stop.id)),
-  ...REACH_PRODUCTION_ROUTE.stops.filter(stop => !v11StopsById.has(stop.id)),
+  ...REACH_V12_ROUTE.stops.filter(stop => !v11StopsById.has(stop.id)),
+  ...REACH_PRODUCTION_ROUTE.stops.filter(stop => !v12StopIds.has(stop.id)),
 ];
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -807,6 +833,7 @@ export class ReachVoyageDirector {
       dir1: new Vector3().fromArray(flight.endDirection), dist1: flight.endDistance,
       q0: new Quaternion().fromArray(flight.startOrientation),
       up1: flight.up ? new Vector3().fromArray(flight.up) : undefined,
+      pointAim: point && current.id.startsWith('l-v13-') ? this.developerPose(current, 0).aim : undefined,
       gentleStart: flight.gentleStart,
       cinematicCruise: flight.cinematicCruise ?? false,
       rollDelta: flight.rollDelta,
@@ -1114,6 +1141,7 @@ export class ReachVoyageDirector {
     // The stored angle is the arrival orientation. The flight owns the transition from
     // its captured start quaternion, so a restart can reconstruct any point in it.
     if (pointVantage?.up) this.camera.autopilot!.up1 = pointVantage.up;
+    if (point && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
     if (sagittarius || pointVantage?.up) this.rollQuarterTurns = 0;
     else if (!stop.binaryOverview) {
       const targetRoll = reachArrivalRollQuarterTurns(this.leg!.fromId,
@@ -1237,11 +1265,12 @@ export class ReachVoyageDirector {
   }
 
   private pointVantage(stop: Stop, incoming: Vector3): {
-    direction: Vector3; distanceKm: number; up?: Vector3;
+    direction: Vector3; distanceKm: number; up?: Vector3; aim?: Vector3;
   } | null {
     if (stop.developerEncounter) {
       const pose = this.developerPose(stop, 0);
-      return { distanceKm: pose.offset.length(), direction: pose.offset.normalize(), up: pose.up };
+      return { distanceKm: pose.offset.length(), direction: pose.offset.normalize(), up: pose.up,
+        aim: stop.id.startsWith('l-v13-') ? pose.aim : undefined };
     }
     const ref = destinationRef(stop);
     if (ref.kind === 'galaxy') {

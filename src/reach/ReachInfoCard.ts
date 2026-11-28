@@ -51,6 +51,14 @@ export function reachInfoPlacement(projectedX: number, projectedY: number, radiu
     availableHeight: Math.min(maxHeight, Math.max(80, above, below)) };
 }
 
+/** Stage 1 composition reserves the left edge across the entire authored shot. */
+export function reachStage1ReviewInfoPlacement(viewportWidth: number, viewportHeight: number): ReachInfoPlacement {
+  const edgeInset = Math.min(EDGE_INSET_PX, viewportWidth / 4);
+  const verticalInset = Math.min(VERTICAL_INSET_PX, viewportHeight / 4);
+  return { side: 'left', vertical: 'center', width: Math.min(340, viewportWidth - 2 * edgeInset),
+    availableHeight: Math.max(0, viewportHeight - 2 * verticalInset), edgeInset, verticalInset };
+}
+
 export function reachInfoOpacity(observation: ReachObservation | null): number {
   if (!observation) return 0;
   const duration = observation.elapsed + observation.remaining;

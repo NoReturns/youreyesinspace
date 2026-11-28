@@ -1,6 +1,6 @@
 import { _ } from '../i18n';
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Points, Scene, ShaderMaterial, Vector3, type PerspectiveCamera,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Points, Scene, ShaderMaterial, Vector2, Vector3, type PerspectiveCamera,
 } from 'three';
 import { SKY_RADIUS_KM } from '../core/constants';
 import type { StarCatalog } from '../data/StarCatalog';
@@ -65,6 +65,7 @@ export class StarPoints {
         uCamPc: { value: new Vector3() },
         uPixelRatio: { value: 1 },
         uSkyRadius: { value: SKY_RADIUS_KM },
+        uReachBinaryRange: { value: new Vector2() },
         uHideIndex: { value: 0 },
         uReachTargetIndex: { value: -1 },
         uReachTargetOpacity: { value: 1 },
@@ -99,6 +100,10 @@ export class StarPoints {
 
   setVisible(v: boolean): void {
     this.points.visible = v;
+  }
+
+  setReachBinaryRange(distancePc: number, radiusPc: number): void {
+    this.mat.uniforms.uReachBinaryRange.value.set(distancePc, radiusPc);
   }
 
   /** Apparent magnitude of star i as seen from the current camera position */

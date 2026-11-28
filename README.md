@@ -10,10 +10,10 @@ presented as endorsing this fork.
 The `reach-v1-release` branch supplies the offline web bundle for
 [The Reach Screensaver](https://github.com/NoReturns/TheReachScreensaver). The
 Windows host is maintained in a separate repository. The current Reach source has a passive
-144-stop V12 itinerary from Earth through the Solar System, stars and nearby
-galaxies to M87*, then back along the route (286 travel legs per round trip). It saves checkpoints
-and a cumulative odometer under a separate V12 key. V12 starts fresh at Earth and earlier history
-remains under its original keys. Thirty-one authored spatial encounters are available in ordinary playback. On multiple displays, the primary view leads the
+164-stop V13 itinerary from Earth through the Solar System, stars and nearby
+galaxies to M87*, then back along the route (326 travel legs per round trip). It saves checkpoints
+and a cumulative odometer under a separate V13 key. V13 starts fresh at Earth and earlier history
+remains under its original keys. Fifty-one authored spatial encounters are available in ordinary playback. On multiple displays, the primary view leads the
 voyage and secondary views follow adjoining panorama slices. The host owns
 Windows installation, Settings, Reset Trip, and the isolated preview.
 

@@ -5,6 +5,12 @@ autonomous Reach presentation used by the Windows screensaver. Read the
 relevant code and README.md before editing. Preserve explorer behavior when
 changing shared code unless the task explicitly calls for a shared change.
 
+Reach development is independent. Use independent astronomical research and original
+implementations. Do not audit, compare against, or synchronize with the historical
+upstream project. Do not import upstream code, shaders, assets, catalogue entries,
+designs, or other content. Preserve historical licensing obligations, attribution,
+and repository ancestry. Existing historical references document provenance.
+
 Keep changes focused and maintainable. Inspect Git status first, preserve
 unrelated work, and make sensible decisions within the requested scope.
 Use existing utilities where they fit; justify a different approach when it

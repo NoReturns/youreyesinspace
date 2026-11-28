@@ -30,6 +30,8 @@ interface Autopilot {
   q0: Quaternion;
   /** 'goto': screen-up at arrival (unit); default keeps the roll the flight started with */
   up1?: Vector3;
+  /** Fixed offset from the point anchor to the authored aim, in scene km. */
+  pointAim?: Vector3;
   /** Reach departure: ease into the usual flight, matching it by one-quarter duration. */
   gentleStart?: boolean;
   /** Reach long cruise: a small, deterministic viewing drift around the flight aim. */
@@ -342,7 +344,8 @@ export class CameraController {
         const dot = Math.min(Math.max(from.dot(ap.dir1), -1), 1);
         const ang = Math.acos(dot);
         let dir: Vector3;
-        if (ang < 1e-4) dir = from;
+        if (raw === 1 && ap.pointAim) dir = ap.dir1;
+        else if (ang < 1e-4) dir = from;
         else {
           const sa = Math.sin(ang);
           dir = _v2.copy(from).multiplyScalar(Math.sin((1 - s) * ang) / sa).addScaledVector(ap.dir1, Math.sin(s * ang) / sa);
@@ -360,7 +363,10 @@ export class CameraController {
           }
         }
         // orientation: blend toward looking at target
-        _m.lookAt(new Vector3(), _v.copy(tgtPos).sub(this.position), ap.up1 ? _v2.copy(ap.up1) : _v2.set(0, 1, 0).applyQuaternion(ap.q0));
+        const aim = ap.pointAim
+          ? _v.copy(dir).multiplyScalar(-dist).add(ap.pointAim)
+          : _v.copy(tgtPos).sub(this.position);
+        _m.lookAt(new Vector3(), aim, ap.up1 ? _v2.copy(ap.up1) : _v2.set(0, 1, 0).applyQuaternion(ap.q0));
         _q.setFromRotationMatrix(_m);
         this.quaternion.copy(ap.q0).slerp(_q, smoothstep(Math.min(1, s * 1.6)));
         if (ap.cinematicCruise && ap.duration >= 120) {
@@ -392,7 +398,7 @@ export class CameraController {
           this.target = null;
           this.setReference(null);
           this.mode = 'orbit';
-          this.lookAt(ap.point);
+          if (!ap.pointAim) this.lookAt(ap.point);
         }
         this.autopilot = null;
       }
