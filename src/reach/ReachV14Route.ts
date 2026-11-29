@@ -1,0 +1,20 @@
+// Fixed production order beyond the unchanged route through M33 X-7.
+export const REACH_V14_EXTRAGALACTIC_ORDER = [
+  'l-v12-wlm', 'l-v13-ngc300ulx1', 'galaxy:g16', 'l-v13-s26',
+  'galaxy:g14', 'l-v13-ngc247', 'l-v12-m77', 'l-v14-df2',
+  'galaxy:g49', 'galaxy:g51', 'l-v13-circinusmasers', 'cenastar',
+  'galaxy:g17', 'l-v12-ngc5253', 'galaxy:g24', 'galaxy:g54',
+  'l-v13-ngc4522', 'l-v12-m60ucd1', 'l-v13-ngc4550', 'galaxy:g25',
+  'm87star', 'l-markarian-chain', 'l-v13-m49', 'l-v12-ngc4532',
+  'galaxy:g48', 'l-v12-ngc4625', 'galaxy:g23', 'l-v12-ngc5474',
+  'galaxy:g22', 'galaxy:g36', 'l-v13-ngc4631', 'galaxy:g33',
+  'l-v12-ngc4449', 'l-v13-frb20200120e', 'l-v13-sn1993j', 'galaxy:g19',
+  'galaxy:g20', 'l-v13-mrk71', 'l-v12-ic342', 'l-v12-ngc404',
+  'l-v12-ngc6946', 'l-v14-ugc3697', 'l-v14-ngc1275', 'galaxy:g56',
+  'l-v14-einsteincross', 'galaxy:g55', 'l-v14-abell3376', 'l-v14-quipu',
+  'l-v14-at2022tsd', 'l-v14-j0313', 'l-v14-bullet', 'l-v14-sunburst',
+  'l-v14-refsdal', 'galaxy:g57', 'l-v14-3c273', 'l-v14-sloan',
+  'l-v14-hannysvoorwerp', 'l-v14-abell1367', 'l-v14-gw170817', 'l-ngc4650a',
+  'l-v14-ngc5291', 'l-v14-ngc6240', 'l-tadpole', 'l-v14-bootes',
+  'l-hoag', 'l-v14-herculesa',
+] as const;

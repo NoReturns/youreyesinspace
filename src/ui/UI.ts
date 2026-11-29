@@ -16,6 +16,7 @@ import type { GalaxySprites } from '../render/GalaxySprites';
 import type { LandmarkSprites } from '../render/LandmarkSprites';
 import { REACH_DEVELOPER_INFO, type ReachDeveloperEncounter } from '../reach/ReachStage1';
 import { fireworksCue } from '../reach/ReachV12Stage4';
+import { reachV14FlareCue, reachV14KilonovaCue } from '../reach/ReachV14Stage4';
 import { LANDMARK_IMAGES } from '../data/landmarkImages';
 import { LANDMARK_KIND_LABEL } from '../data/landmarks';
 import { starCardMetadata } from '../data/StarCatalog';
@@ -235,6 +236,8 @@ export class UI {
       }
       if (stage1 === 'sn1993j-radio')
         rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);
+      if (stage1 === 'at2022tsd-flares') rows.push(['Optical epoch', reachV14FlareCue(encounterProgress).label]);
+      if (stage1 === 'gw170817-kilonova') rows.push(['Optical epoch', reachV14KilonovaCue(encounterProgress).label]);
       if (stage1 === 'sn1885-absorption')
         rows.push(['Absorption band', reachSn1885Band(encounterProgress)]);
       if (stage1 === 'mirach-depth') {

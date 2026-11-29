@@ -24,8 +24,16 @@ import { isReachV13Stage3Encounter, REACH_V13_STAGE3_INFO, reachV13Stage3Pose,
   type ReachV13Stage3Encounter } from './ReachV13Stage3';
 import { isReachV13Stage4Encounter, REACH_V13_STAGE4_INFO, reachV13Stage4Axes, reachV13Stage4Pose,
   type ReachV13Stage4Encounter } from './ReachV13Stage4';
+import { isReachV14Stage1Encounter, REACH_V14_STAGE1_INFO, reachV14Stage1Pose,
+  type ReachV14Stage1Encounter } from './ReachV14Stage1';
+import { isReachV14Stage2Encounter, REACH_V14_STAGE2_INFO, reachV14Stage2Pose,
+  type ReachV14Stage2Encounter } from './ReachV14Stage2';
+import { isReachV14Stage3Encounter, REACH_V14_STAGE3_INFO, reachV14Stage3Pose,
+  type ReachV14Stage3Encounter } from './ReachV14Stage3';
+import { isReachV14Stage4Encounter, REACH_V14_STAGE4_INFO, reachV14Stage4Pose,
+  type ReachV14Stage4Encounter } from './ReachV14Stage4';
 
-export type ReachDeveloperEncounter = ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
+export type ReachDeveloperEncounter = ReachV14Stage4Encounter | ReachV14Stage3Encounter | ReachV14Stage2Encounter | ReachV14Stage1Encounter | ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
   | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
 
 export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
@@ -60,6 +68,10 @@ export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
   ...REACH_V13_STAGE2_INFO,
   ...REACH_V13_STAGE3_INFO,
   ...REACH_V13_STAGE4_INFO,
+  ...REACH_V14_STAGE1_INFO,
+  ...REACH_V14_STAGE2_INFO,
+  ...REACH_V14_STAGE3_INFO,
+  ...REACH_V14_STAGE4_INFO,
   'm82-wind': { kind: 'Starburst galaxy', name: 'M82 Galactic Wind', distance: 'About 12 million light-years',
     description: 'A bipolar outflow rises from the star-forming disc. The filament density, color and scale are illustrative.' },
   'sn1987a-shock': { kind: 'Supernova remnant', name: 'SN 1987A Shock Illumination', distance: 'About 168,000 light-years',
@@ -89,6 +101,14 @@ export function reachEncounterEase(value: number): number {
 /** Author all poses in the same right/up/depth frame used by the point layers. */
 export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: Vector3,
   radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3): { offset: Vector3; up: Vector3; aim?: Vector3; orientation: Matrix4 } {
+  if (isReachV14Stage3Encounter(encounter))
+    return reachV14Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV14Stage4Encounter(encounter))
+    return reachV14Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV14Stage2Encounter(encounter))
+    return reachV14Stage2Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV14Stage1Encounter(encounter))
+    return reachV14Stage1Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV13Stage4Encounter(encounter))
     return reachV13Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV13Stage3Encounter(encounter))
@@ -130,6 +150,9 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
 }
 
 export function reachDeveloperAxes(encounter: ReachDeveloperEncounter, center: Vector3, pole?: Vector3) {
+  if (isReachV14Stage1Encounter(encounter) || isReachV14Stage2Encounter(encounter)
+    || isReachV14Stage3Encounter(encounter) || isReachV14Stage4Encounter(encounter))
+    return reachV12Axes(center);
   if (isReachV13Stage4Encounter(encounter)) return reachV13Stage4Axes(encounter, center);
   if (isReachV13Stage3Encounter(encounter) || isReachV13Stage2Encounter(encounter) || isReachV13Stage1Encounter(encounter) || isReachV12Encounter(encounter) || isReachV12Stage2Encounter(encounter)
     || isReachV12Stage3Encounter(encounter) || isReachV12Stage4Encounter(encounter))

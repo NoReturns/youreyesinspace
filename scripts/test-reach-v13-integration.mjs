@@ -10,7 +10,7 @@ const fixture = readFileSync(new URL('scripts/test-reach-v9-integration.mjs', un
   .split('const route = REACH_V9_ROUTE;')[0]
   .replace("from 'rolldown'", `from '${new URL('node_modules/rolldown/dist/index.mjs', universe)}'`)
   .replace("from 'three'", `from '${new URL('node_modules/three/build/three.module.js', universe)}'`)
-  .replace('export { ReachVoyageDirector,', 'export { REACH_PRODUCTION_ROUTE, REACH_V12_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,')
+  .replace('export { ReachVoyageDirector,', 'export { REACH_V13_ROUTE, REACH_V12_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,')
   .replace('  export { LANDMARKS }', `  export { REACH_STAGE1_LANDMARKS } from './src/reach/ReachStage1.ts';
   export { REACH_STAGE2_LANDMARKS } from './src/reach/ReachStage2.ts';
   export { REACH_STAGE3_LANDMARKS } from './src/reach/ReachStage3.ts';
@@ -23,11 +23,11 @@ const fixture = readFileSync(new URL('scripts/test-reach-v9-integration.mjs', un
   export { REACH_V13_STAGE4_LANDMARKS } from './src/reach/ReachV13Stage4.ts';
   export { REACH_V12_STAGE4_LANDMARKS, FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue } from './src/reach/ReachV12Stage4.ts';
   export { LANDMARKS }`)
-  .replaceAll('V9_STOP_IDS, REACH_V9_JOURNEY_KEY', 'V9_STOP_IDS, REACH_JOURNEY_KEY, REACH_V12_JOURNEY_KEY, REACH_V9_JOURNEY_KEY')
-  .replace('const { ReachVoyageDirector,', 'const { REACH_V13_STAGE1_LANDMARKS, REACH_V13_STAGE2_LANDMARKS, REACH_V13_STAGE3_LANDMARKS, REACH_V13_STAGE4_LANDMARKS, REACH_V12_STAGE1_LANDMARKS, REACH_V12_STAGE2_LANDMARKS, REACH_V12_STAGE3_LANDMARKS, REACH_V12_STAGE4_LANDMARKS, FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue, REACH_STAGE1_LANDMARKS, REACH_STAGE2_LANDMARKS, REACH_STAGE3_LANDMARKS, REACH_PRODUCTION_ROUTE, REACH_V12_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,');
+  .replaceAll('V9_STOP_IDS, REACH_V9_JOURNEY_KEY', 'V9_STOP_IDS, REACH_V13_JOURNEY_KEY, REACH_V12_JOURNEY_KEY, REACH_V9_JOURNEY_KEY')
+  .replace('const { ReachVoyageDirector,', 'const { REACH_V13_STAGE1_LANDMARKS, REACH_V13_STAGE2_LANDMARKS, REACH_V13_STAGE3_LANDMARKS, REACH_V13_STAGE4_LANDMARKS, REACH_V12_STAGE1_LANDMARKS, REACH_V12_STAGE2_LANDMARKS, REACH_V12_STAGE3_LANDMARKS, REACH_V12_STAGE4_LANDMARKS, FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue, REACH_STAGE1_LANDMARKS, REACH_STAGE2_LANDMARKS, REACH_STAGE3_LANDMARKS, REACH_V13_ROUTE, REACH_V12_ROUTE, reachSpatialObservationSeconds, ReachVoyageDirector,');
 
 const source = fixture + `
-const route = REACH_PRODUCTION_ROUTE;
+const route = REACH_V13_ROUTE;
 const ids = route.stops.map(stop => stop.id);
 const priorIds = REACH_V12_ROUTE.stops.map(stop => stop.id);
 const added = route.stops.filter(stop => stop.id.startsWith('l-v13-'));
@@ -174,18 +174,18 @@ const prior = make(null, REACH_V12_ROUTE).director.capture();
 const priorRaw = JSON.stringify(prior);
 assert.equal(parseReachJourney(priorRaw, route, () => true), null);
 assert.equal(parseReachJourney(JSON.stringify(final), REACH_V12_ROUTE, () => true), null);
-assert.equal(REACH_JOURNEY_KEY, 'the-reach:journey:v13');
+assert.equal(REACH_V13_JOURNEY_KEY, 'the-reach:journey:v13');
 assert.equal(parseReachJourney('{invalid', route, () => true), null);
 const keys = new Map([[REACH_V12_JOURNEY_KEY, priorRaw]]);
 globalThis.window = { localStorage: { getItem: key => keys.get(key) ?? null, setItem: (key, value) => keys.set(key, value) } };
-const store = new LocalStorageReachJourneyStore();
+const store = new LocalStorageReachJourneyStore(REACH_V13_JOURNEY_KEY);
 for (const [id, version] of [['preview:v13-stage4-placement', 1], ['preview:v13-stage4-continuity', 1], ['preview:destination-queue', 1]]) {
   const raw=JSON.stringify({...fresh,itinerary:{id,version},cycleItineraryVersion:version});
-  keys.set(REACH_JOURNEY_KEY,raw);
+  keys.set(REACH_V13_JOURNEY_KEY,raw);
   assert.deepEqual(inspectReachJourneyStore(store,route,()=>true),{state:null,canWrite:false});
-  assert.equal(keys.get(REACH_JOURNEY_KEY),raw);
+  assert.equal(keys.get(REACH_V13_JOURNEY_KEY),raw);
 }
-keys.delete(REACH_JOURNEY_KEY);
+keys.delete(REACH_V13_JOURNEY_KEY);
 assert.equal(store.read(), null);
 assert.equal(saveReachJourney(store, fresh), true);
 assert.equal(keys.get(REACH_V12_JOURNEY_KEY), priorRaw);

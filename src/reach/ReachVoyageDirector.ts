@@ -38,6 +38,15 @@ import { isReachV13Stage3Encounter, reachV13Stage3Following,
   reachV13Stage3ObserveSeconds } from './ReachV13Stage3';
 import { isReachV13Stage4Encounter, reachV13Stage4Following,
   reachV13Stage4ObserveSeconds } from './ReachV13Stage4';
+import { isReachV14Stage1Encounter, REACH_V14_STAGE1_INSERTIONS, REACH_V14_STAGE1_STOPS,
+  reachV14Stage1ObserveSeconds } from './ReachV14Stage1';
+import { isReachV14Stage2Encounter, REACH_V14_STAGE2_INSERTIONS, REACH_V14_STAGE2_STOPS,
+  reachV14Stage2ObserveSeconds } from './ReachV14Stage2';
+import { isReachV14Stage3Encounter, REACH_V14_STAGE3_INSERTIONS, REACH_V14_STAGE3_STOPS,
+  REACH_V14_TURNAROUND_REVIEWS, reachV14Stage3ObserveSeconds } from './ReachV14Stage3';
+import { isReachV14Stage4Encounter, REACH_V14_STAGE4_INSERTIONS, REACH_V14_STAGE4_STOPS,
+  reachV14Stage4ObserveSeconds } from './ReachV14Stage4';
+import { REACH_V14_EXTRAGALACTIC_ORDER } from './ReachV14Route';
 import { REACH_STAGE2_STOPS } from './ReachStage2';
 import { REACH_STAGE1_STOPS, reachDeveloperPose, type ReachDeveloperEncounter } from './ReachStage1';
 
@@ -332,8 +341,8 @@ export const REACH_V12_ROUTE: ReachRoute = {
 };
 
 const v12StopIds = new Set(REACH_V12_ROUTE.stops.map(stop => stop.id));
-export const REACH_PRODUCTION_ROUTE: ReachRoute = {
-  ...REACH_V12_ROUTE, version: REACH_ITINERARY_VERSION,
+export const REACH_V13_ROUTE: ReachRoute = {
+  ...REACH_V12_ROUTE, version: 13,
   stops: REACH_V12_ROUTE.stops
     .flatMap(stop => {
       const following = REACH_V13_STAGE1_INSERTIONS.get(stop.id);
@@ -344,7 +353,24 @@ export const REACH_PRODUCTION_ROUTE: ReachRoute = {
     .flatMap(stop => [stop, ...reachV13Stage4Following(stop.id)]),
 };
 
+const v14Stops = [...REACH_V14_STAGE1_STOPS, ...REACH_V14_STAGE2_STOPS,
+  ...REACH_V14_STAGE3_STOPS, ...REACH_V14_STAGE4_STOPS];
+const v14StopsById = new Map([...REACH_V13_ROUTE.stops, ...v14Stops].map(stop => [stop.id, stop]));
+const extragalacticStart = REACH_V13_ROUTE.stops.findIndex(stop => stop.id === 'm33x7') + 1;
+export const REACH_PRODUCTION_ROUTE: ReachRoute = {
+  ...REACH_V13_ROUTE, version: REACH_ITINERARY_VERSION, roundTrip: true,
+  stops: [...REACH_V13_ROUTE.stops.slice(0, extragalacticStart).flatMap(stop => {
+    const following = REACH_V14_STAGE1_INSERTIONS.get(stop.id);
+    return following ? [stop, following] : [stop];
+  }),
+    ...REACH_V14_EXTRAGALACTIC_ORDER.map(id => v14StopsById.get(id)!)],
+};
+
 export function reachSpatialObservationSeconds(encounter: ReachDeveloperEncounter): number {
+  if (isReachV14Stage3Encounter(encounter)) return reachV14Stage3ObserveSeconds(encounter);
+  if (isReachV14Stage4Encounter(encounter)) return reachV14Stage4ObserveSeconds(encounter);
+  if (isReachV14Stage2Encounter(encounter)) return reachV14Stage2ObserveSeconds(encounter);
+  if (isReachV14Stage1Encounter(encounter)) return reachV14Stage1ObserveSeconds(encounter);
   if (isReachV13Stage4Encounter(encounter)) return reachV13Stage4ObserveSeconds(encounter);
   if (isReachV13Stage3Encounter(encounter)) return reachV13Stage3ObserveSeconds(encounter);
   if (isReachV13Stage2Encounter(encounter)) return reachV13Stage2ObserveSeconds(encounter);
@@ -363,7 +389,8 @@ export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
   ...REACH_V10_ROUTE.stops.map(stop => v11StopsById.get(stop.id)!),
   ...REACH_V11_ROUTE.stops.filter(stop => !v10StopIds.has(stop.id)),
   ...REACH_V12_ROUTE.stops.filter(stop => !v11StopsById.has(stop.id)),
-  ...REACH_PRODUCTION_ROUTE.stops.filter(stop => !v12StopIds.has(stop.id)),
+  ...REACH_V13_ROUTE.stops.filter(stop => !v12StopIds.has(stop.id)),
+  ...v14Stops,
 ];
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -391,8 +418,12 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
   const stops = queue.map((token, index) => {
     if (token === 'sgra') return SAGITTARIUS_STOP;
     // Explicit stage + canonical ID keeps development content out of production history.
-    const match = /^(v9-stage[1-4]|v10-stage[1-3]|v11-stage[1-3]|v12-stage[1-4]):(.+)$/.exec(token);
-    const scopedStops = match?.[1] === 'v12-stage4' ? REACH_V12_STAGE4_STOPS
+    const match = /^(v9-stage[1-4]|v10-stage[1-3]|v11-stage[1-3]|v12-stage[1-4]|v14-stage[1-4]):(.+)$/.exec(token);
+    const scopedStops = match?.[1] === 'v14-stage4' ? REACH_V14_STAGE4_STOPS
+      : match?.[1] === 'v14-stage3' ? REACH_V14_STAGE3_STOPS
+      : match?.[1] === 'v14-stage2' ? REACH_V14_STAGE2_STOPS
+      : match?.[1] === 'v14-stage1' ? REACH_V14_STAGE1_STOPS
+      : match?.[1] === 'v12-stage4' ? REACH_V12_STAGE4_STOPS
       : match?.[1] === 'v12-stage3' ? REACH_V12_STAGE3_STOPS
       : match?.[1] === 'v12-stage2' ? REACH_V12_STAGE2_STOPS : undefined;
     if (scopedStops && match) {
@@ -416,6 +447,48 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
 
 /** Development-only routes are isolated from the production itinerary. */
 export function reachPreviewRoute(id: string): ReachRoute | null {
+  const turnaround = REACH_V14_TURNAROUND_REVIEWS.get(id);
+  if (turnaround) {
+    const target = [...REACH_V14_STAGE1_STOPS, ...REACH_V14_STAGE2_STOPS, ...REACH_V14_STAGE3_STOPS]
+      .find(stop => stop.id === turnaround)!;
+    return { id: `preview:${id}`, version: 1, repeat: true, roundTrip: true,
+      stops: [REACH_PRODUCTION_ROUTE.stops[0], target] };
+  }
+  if (id === 'v14-stage4') return { id: 'preview:v14-stage4', version: 1, repeat: true, roundTrip: true,
+    stops: [REACH_PRODUCTION_ROUTE.stops[0], ...REACH_V14_STAGE4_STOPS, REACH_V13_ROUTE.stops.at(-1)!] };
+  if (id === 'v14-stage4-placement') {
+    const stage3 = reachPreviewRoute('v14-stage3-placement')!;
+    return { ...stage3, id: 'preview:v14-stage4-placement', stops: stage3.stops.flatMap(stop => {
+      const addition = REACH_V14_STAGE4_INSERTIONS.get(stop.id);
+      return addition ? [stop, addition] : [stop];
+    }) };
+  }
+  if (id === 'v14-stage3') return { id: 'preview:v14-stage3', version: 1, repeat: true, roundTrip: true,
+    stops: [REACH_PRODUCTION_ROUTE.stops[0], ...REACH_V14_STAGE3_STOPS, REACH_V13_ROUTE.stops.at(-1)!] };
+  if (id === 'v14-stage3-placement') {
+    const stage2 = reachPreviewRoute('v14-stage2-placement')!;
+    return { ...stage2, id: 'preview:v14-stage3-placement', stops: stage2.stops.flatMap(stop => {
+      const addition = REACH_V14_STAGE3_INSERTIONS.get(stop.id);
+      return addition ? [stop, addition] : [stop];
+    }) };
+  }
+  if (id === 'v14-stage2') return { id: 'preview:v14-stage2', version: 1, repeat: true, roundTrip: true,
+    stops: [REACH_PRODUCTION_ROUTE.stops[0], ...REACH_V14_STAGE2_STOPS, REACH_V13_ROUTE.stops.at(-1)!] };
+  if (id === 'v14-stage2-placement') {
+    const stage1 = reachPreviewRoute('v14-stage1-placement')!;
+    return { ...stage1, id: 'preview:v14-stage2-placement', stops: stage1.stops.flatMap(stop => {
+      const addition = REACH_V14_STAGE2_INSERTIONS.get(stop.id);
+      return addition ? [stop, addition] : [stop];
+    }) };
+  }
+  if (id === 'v14-stage1') return { id: 'preview:v14-stage1', version: 1, repeat: true, roundTrip: true,
+    stops: [REACH_PRODUCTION_ROUTE.stops[0], ...REACH_V14_STAGE1_STOPS, REACH_V13_ROUTE.stops.at(-1)!] };
+  if (id === 'v14-stage1-placement') return { ...REACH_V13_ROUTE, id: 'preview:v14-stage1-placement', version: 1,
+    roundTrip: true,
+    stops: REACH_V13_ROUTE.stops.flatMap(stop => {
+      const addition = REACH_V14_STAGE1_INSERTIONS.get(stop.id);
+      return addition ? [stop, addition] : [stop];
+    }) };
   if (id === 'v12-stage4') {
     const [mirach, fireworks, starburst] = REACH_V12_STAGE4_STOPS;
     const stage3 = reachPreviewRoute('v12-stage3')!;
@@ -434,7 +507,7 @@ export function reachPreviewRoute(id: string): ReachRoute | null {
     const [n44, nova, m77, bridge] = REACH_V12_STAGE1_STOPS;
     return { id: 'preview:v12-stage3', version: 1, repeat: true, roundTrip: true,
       stops: [REACH_ITINERARY[0], n44, shock, barnard, nova, wlm, infrared, supernebula,
-        displaced, uv, m77, bridge, compact, REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+        displaced, uv, m77, bridge, compact, REACH_V13_ROUTE.stops.at(-1)!],
     };
   }
   if (id === 'v12-stage2') {
@@ -442,18 +515,18 @@ export function reachPreviewRoute(id: string): ReachRoute | null {
     const [n44, nova, m77, bridge] = REACH_V12_STAGE1_STOPS;
     return { id: 'preview:v12-stage2', version: 1, repeat: true, roundTrip: true,
       stops: [REACH_ITINERARY[0], n44, nova, wlm, infrared, uv, m77, bridge, compact,
-        REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+        REACH_V13_ROUTE.stops.at(-1)!],
     };
   }
   if (id === 'v12-stage1') return { id: 'preview:v12-stage1', version: 1, repeat: true, roundTrip: true,
-    stops: [REACH_ITINERARY[0], ...REACH_V12_STAGE1_STOPS, REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+    stops: [REACH_ITINERARY[0], ...REACH_V12_STAGE1_STOPS, REACH_V13_ROUTE.stops.at(-1)!],
   };
   if (id === 'v11-stage3') return { id: 'preview:v11-stage3', version: 1, repeat: true, roundTrip: true,
-    stops: [REACH_ITINERARY[0], ...stage3Stops, REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+    stops: [REACH_ITINERARY[0], ...stage3Stops, REACH_V13_ROUTE.stops.at(-1)!],
   };
   if (id === 'v11-stage1' || id === 'v11-stage2') return { id: `preview:${id}`, version: 1, repeat: true, roundTrip: true,
     stops: [REACH_ITINERARY[0], ...(id === 'v11-stage1' ? REACH_STAGE1_STOPS : REACH_STAGE2_STOPS),
-      REACH_PRODUCTION_ROUTE.stops.at(-1)!],
+      REACH_V13_ROUTE.stops.at(-1)!],
   };
   if (id === 'v10-stage2') return { id: 'preview:v10-stage2', version: 1, repeat: true,
     stops: [REACH_ITINERARY[0], ...V10_STAGE2_INSERTIONS.values()],
@@ -591,8 +664,10 @@ export class ReachVoyageDirector {
 
   get directing(): boolean { return !!this.sagittarius || !!this.alpha || this.stage === 'departure' || this.stage === 'flyby'; }
   startDeveloperDeparture(): void {
+    const turnaround = this.route.id.startsWith('preview:')
+      && REACH_V14_TURNAROUND_REVIEWS.has(this.route.id.slice('preview:'.length));
     if ((this.route.id !== 'preview:pluto-to-sgra' && this.route.id !== 'preview:destination-jump'
-      && this.route.id !== 'preview:destination-queue')
+      && this.route.id !== 'preview:destination-queue' && !turnaround)
       || this.stop !== 0 || this.stage !== 'observe')
       throw new Error('Developer departure is unavailable for this route');
     this.observeLeft = 0;
@@ -833,7 +908,7 @@ export class ReachVoyageDirector {
       dir1: new Vector3().fromArray(flight.endDirection), dist1: flight.endDistance,
       q0: new Quaternion().fromArray(flight.startOrientation),
       up1: flight.up ? new Vector3().fromArray(flight.up) : undefined,
-      pointAim: point && current.id.startsWith('l-v13-') ? this.developerPose(current, 0).aim : undefined,
+      pointAim: point && this.usesAuthoredPointAim(current) ? this.developerPose(current, 0).aim : undefined,
       gentleStart: flight.gentleStart,
       cinematicCruise: flight.cinematicCruise ?? false,
       rollDelta: flight.rollDelta,
@@ -1254,8 +1329,10 @@ export class ReachVoyageDirector {
     const ref = destinationRef(stop);
     const pole = ref.kind === 'galaxy' ? new Vector3().setFromMatrix3Column(
       this.universe.galaxies.model(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)).basis, 1).normalize() : undefined;
+    // A V14 preview reverses the route at arrival, within the same authored shot.
+    const turnaround = this.returnsAlongRoute && stop.id.startsWith('l-v14-') && this.stops.at(-1)?.id === stop.id;
     return reachDeveloperPose(encounter, center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM),
-      radius, this.verticalFovRad, progress, this.direction === 'inbound', pole);
+      radius, this.verticalFovRad, progress, this.direction === 'inbound' && !turnaround, pole);
   }
 
   private updateDeveloperPose(stop: Stop, progress: number): void {
@@ -1264,13 +1341,20 @@ export class ReachVoyageDirector {
     this.camera.quaternion.setFromRotationMatrix(pose.orientation);
   }
 
+  private usesAuthoredPointAim(stop: Stop): boolean {
+    return stop.id.startsWith('l-v13-')
+      || (stop.developerEncounter !== undefined
+        && (isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
+          || isReachV14Stage3Encounter(stop.developerEncounter) || isReachV14Stage4Encounter(stop.developerEncounter)));
+  }
+
   private pointVantage(stop: Stop, incoming: Vector3): {
     direction: Vector3; distanceKm: number; up?: Vector3; aim?: Vector3;
   } | null {
     if (stop.developerEncounter) {
       const pose = this.developerPose(stop, 0);
       return { distanceKm: pose.offset.length(), direction: pose.offset.normalize(), up: pose.up,
-        aim: stop.id.startsWith('l-v13-') ? pose.aim : undefined };
+        aim: this.usesAuthoredPointAim(stop) ? pose.aim : undefined };
     }
     const ref = destinationRef(stop);
     if (ref.kind === 'galaxy') {

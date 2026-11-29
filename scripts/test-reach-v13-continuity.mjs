@@ -9,7 +9,7 @@ const fixtures = readFileSync(new URL('scripts/test-reach-v9-integration.mjs',ro
   .split('const route = REACH_V9_ROUTE;')[0]
   .replace("from 'rolldown'", 'from '+JSON.stringify(new URL('node_modules/rolldown/dist/index.mjs',root).href))
   .replace("from 'three'", 'from '+JSON.stringify(new URL('node_modules/three/build/three.module.js',root).href))
-  .replace('export { ReachVoyageDirector,','export { REACH_PRODUCTION_ROUTE, ReachVoyageDirector,')
+  .replace('export { ReachVoyageDirector,','export { REACH_V13_ROUTE, ReachVoyageDirector,')
   .replace('  export { LANDMARKS }',[
     ...[1,2,3,4].flatMap(stage=>[12,13].map(version=>
       '  export { REACH_V'+version+'_STAGE'+stage+'_LANDMARKS } from "./src/reach/ReachV'+version+'Stage'+stage+'.ts";')),
@@ -18,7 +18,7 @@ const fixtures = readFileSync(new URL('scripts/test-reach-v9-integration.mjs',ro
     '  export { LANDMARKS }',
   ].join('\n'));
 const run = fixtures + `
-const {REACH_PRODUCTION_ROUTE: route, ReachDeveloperEncounterView} = module.exports;
+const {REACH_V13_ROUTE: route, ReachDeveloperEncounterView} = module.exports;
 const definitions=Object.entries(module.exports).filter(([key])=>/^REACH_(V(12|13)_)?STAGE.*_LANDMARKS$/.test(key))
   .flatMap(([,value])=>value).filter(def=>route.stops.some(stop=>stop.id===def.id));
 const fov=50*Math.PI/180, dt=1/30, width=2560, height=1440;

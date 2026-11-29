@@ -8,7 +8,8 @@ export const REACH_V9_JOURNEY_KEY = 'the-reach:journey:v9';
 export const REACH_V10_JOURNEY_KEY = 'the-reach:journey:v10';
 export const REACH_V11_JOURNEY_KEY = 'the-reach:journey:v11';
 export const REACH_V12_JOURNEY_KEY = 'the-reach:journey:v12';
-export const REACH_JOURNEY_KEY = 'the-reach:journey:v13';
+export const REACH_V13_JOURNEY_KEY = 'the-reach:journey:v13';
+export const REACH_JOURNEY_KEY = 'the-reach:journey:v14';
 import { isReachStage3Encounter, REACH_STAGE3_LANDMARKS } from './ReachStage3';
 import { isReachV12Encounter, REACH_V12_STAGE1_LANDMARKS } from './ReachV12Stage1';
 import { isReachV12Stage2Encounter, REACH_V12_STAGE2_LANDMARKS } from './ReachV12Stage2';
@@ -18,11 +19,15 @@ import { isReachV13Stage1Encounter, REACH_V13_STAGE1_LANDMARKS } from './ReachV1
 import { isReachV13Stage2Encounter, REACH_V13_STAGE2_LANDMARKS } from './ReachV13Stage2';
 import { isReachV13Stage3Encounter, REACH_V13_STAGE3_LANDMARKS } from './ReachV13Stage3';
 import { isReachV13Stage4Encounter, REACH_V13_STAGE4_LANDMARKS } from './ReachV13Stage4';
+import { isReachV14Stage1Encounter, REACH_V14_STAGE1_LANDMARKS } from './ReachV14Stage1';
+import { isReachV14Stage2Encounter, REACH_V14_STAGE2_LANDMARKS } from './ReachV14Stage2';
+import { isReachV14Stage3Encounter, REACH_V14_STAGE3_LANDMARKS } from './ReachV14Stage3';
+import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS } from './ReachV14Stage4';
 import { REACH_STAGE2_LANDMARKS } from './ReachStage2';
 import { REACH_STAGE1_LANDMARKS } from './ReachStage1';
 
 export const REACH_ITINERARY_ID = 'solar-system-41';
-export const REACH_ITINERARY_VERSION = 13;
+export const REACH_ITINERARY_VERSION = 14;
 const EXPANDED_STOP_IDS = new Set(['iss', 'hubble', 'jwst', 'juno', 'newhorizons', 'parker']);
 /** Authored version 2 order, retained solely to validate and finish saved legs. */
 const V2_STOP_IDS = [
@@ -215,8 +220,12 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || isReachV12Stage4Encounter(stop.developerEncounter)
       || isReachV13Stage1Encounter(stop.developerEncounter)
       || isReachV13Stage2Encounter(stop.developerEncounter)
-      || isReachV13Stage3Encounter(stop.developerEncounter) || isReachV13Stage4Encounter(stop.developerEncounter)));
-  const coordinateLimit = productionRoute && routeVersion >= 10 || extendedPreview ? 1e23 : 1e21;
+      || isReachV13Stage3Encounter(stop.developerEncounter) || isReachV13Stage4Encounter(stop.developerEncounter)
+      || isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
+      || isReachV14Stage3Encounter(stop.developerEncounter) || isReachV14Stage4Encounter(stop.developerEncounter)));
+  const deepQuasarRoute = route.some(stop => stop.id === 'l-v14-j0313');
+  const coordinateLimit = deepQuasarRoute ? 2e23
+    : productionRoute && routeVersion >= 10 || extendedPreview ? 1e23 : 1e21;
   // Each production itinerary from V9 onward starts a separate history.
   if (productionRoute && routeVersion >= 9 && (sourceVersion !== routeVersion
     || !record(state) || state.cycleItineraryVersion !== routeVersion
@@ -293,13 +302,18 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     : currentRef.kind === 'landmark' ? currentRef.landmarkId
     : currentRef.kind === 'galaxy' ? `galaxy:${currentRef.galaxyId}` : currentRef.bodyId;
   const pointDestination = currentRef.kind === 'landmark' || currentRef.kind === 'galaxy';
+  // Large-scale preview shots have larger departure envelopes.
+  const pointOffsetLimit = destination.id === 'l-v14-quipu' ? 3e22
+    : destination.id === 'l-v14-bootes' || destination.id === 'l-v14-sloan' ? 4e22
+    : destination.id === 'l-v14-bullet' ? 3e21 : 1e21;
   const expectedFrame = destinationSystem(destination);
   if (currentRef.kind === 'galaxy' && (!/^g(0|[1-9]\d*)$/.test(currentRef.galaxyId)
     || destination.id !== expectedBodyId)) return null;
   if (currentRef.kind === 'landmark' && (![...LANDMARKS, ...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS,
     ...REACH_STAGE3_LANDMARKS, ...REACH_V12_STAGE1_LANDMARKS, ...REACH_V12_STAGE2_LANDMARKS, ...REACH_V12_STAGE3_LANDMARKS,
     ...REACH_V12_STAGE4_LANDMARKS, ...REACH_V13_STAGE1_LANDMARKS, ...REACH_V13_STAGE2_LANDMARKS,
-    ...REACH_V13_STAGE3_LANDMARKS, ...REACH_V13_STAGE4_LANDMARKS]
+    ...REACH_V13_STAGE3_LANDMARKS, ...REACH_V13_STAGE4_LANDMARKS, ...REACH_V14_STAGE1_LANDMARKS,
+    ...REACH_V14_STAGE2_LANDMARKS, ...REACH_V14_STAGE3_LANDMARKS, ...REACH_V14_STAGE4_LANDMARKS]
     .some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
     || destination.id !== expectedBodyId)) return null;
   if (state.frame.starId !== expectedFrame
@@ -321,11 +335,11 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
           ? predecessor(transitionIds, state.destinationId) : successor(transitionIds, state.destinationId)
         : direction === 'inbound' ? predecessor(cycleIds, state.destinationId)
           : successor(cycleIds, state.destinationId))
-      || !(pointDestination ? interstellarVec3(phase.offset) && phase.offset.some((n) => n !== 0)
+      || !(pointDestination ? interstellarVec3(phase.offset, pointOffsetLimit) && phase.offset.some((n) => n !== 0)
         : nonzeroVec(phase.offset)) || !quat(phase.orientation) || !unit(phase.up)
       || !finite(phase.orbitRate) || Math.abs(phase.orbitRate) > 1
       || !finite(phase.radialSpeed) || !finite(phase.endRadius) || phase.endRadius <= 0
-      || phase.endRadius >= (pointDestination ? 1e21 : 1e15)
+      || phase.endRadius >= (pointDestination ? pointOffsetLimit : 1e15)
       || state.camera.flight !== null) return null;
   } else if (phase.kind === 'cruise') {
     const flight = state.camera.flight;
@@ -335,7 +349,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || !interstellarVec3(flight.startOffset, coordinateLimit) || flight.startOffset.every((n) => n === 0)
       || !unit(flight.endDirection)
       || !finite(flight.endDistance) || flight.endDistance <= 0
-      || flight.endDistance >= (pointDestination ? 1e21 : 1e15)
+      || flight.endDistance >= (pointDestination ? pointOffsetLimit : 1e15)
       || !quat(flight.startOrientation) || (flight.up !== null && !unit(flight.up))
       || typeof flight.gentleStart !== 'boolean'
       || (flight.cinematicCruise !== undefined && typeof flight.cinematicCruise !== 'boolean')

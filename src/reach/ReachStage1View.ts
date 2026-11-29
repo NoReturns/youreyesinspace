@@ -18,6 +18,12 @@ import { reachSn1993jEpoch, SN1993J_EPOCHS } from './ReachV13Stage2';
 import { reachV13Stage2Samples } from './ReachV13Stage2Samples';
 import { reachV13Stage3Samples } from './ReachV13Stage3Samples';
 import { reachV13Stage4Samples } from './ReachV13Stage4Samples';
+import { reachV14Stage1Samples } from './ReachV14Stage1Samples';
+import { reachV14Stage2Samples } from './ReachV14Stage2Samples';
+import { reachV14Stage3Samples } from './ReachV14Stage3Samples';
+import { reachV14Stage4Samples } from './ReachV14Stage4Samples';
+import { reachV14FlareCue, reachV14KilonovaCue } from './ReachV14Stage4';
+import { makeReachContactSurface, reachContactRotation } from './ReachV14ContactSurface';
 import { reachStreamTrack } from './ReachStage2';
 
 type Sample = [x: number, y: number, depth: number, size: number, weight: number,
@@ -236,12 +242,23 @@ const buildSamples = {
   ...reachV13Stage2Samples,
   ...reachV13Stage3Samples,
   ...reachV13Stage4Samples,
+  ...reachV14Stage1Samples,
+  ...reachV14Stage2Samples,
+  ...reachV14Stage3Samples,
+  ...reachV14Stage4Samples,
   ...reachStage3Samples,
   'm82-wind': wind, 'sn1987a-shock': shock, 'markarian-chain': chain, 'v838-echo': lightEcho,
   'sagittarius-stream': tidalStream, 'ngc4650a-polar-ring': polarRing,
 };
 
 const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
+  'ngc6240-nuclei': 6.1, 'at2022tsd-flares': 5.1, 'gw170817-kilonova': 5.4,
+  'ugc3697-warp': 7.0, 'ngc5291-debris': 6.2, 'ngc1052df2-clusters': 6.1,
+  'bootes-void': 5.2, 'sloan-wall': 5.6, 'hercules-rings': 6.7, 'quasar-273': 5.5,
+  'j0313-shell': 6.65, 'perseus-filaments': 6.1,
+  'refsdal-delay': 5.25, 'einstein-cross': 6.6, 'sunburst-arcs': 6.9,
+  'abell3376-relics': 5.7, 'abell1367-cloud': 5.3,
+  'bullet-cluster': 5.0, 'quipu-survey': 5.2, 'voorwerp-echo': 4.55, 'vfts352-contact': 4.2,
   'm77-cone': 4.05, 'virgo-hydrogen': 8.2, 'm31-recurrent-nova': 3.5, 'n44-superbubble': 3.6,
   'ngc4625-uv': 10.2, 'm60-ucd1': 20.6, 'wlm-sparse': 4.75, 'ic342-infrared': 10,
   'barnard-dust': 4.9, 'ngc5474-offset': 6.4, 'ngc5253-radio': 5.2, 'n49-shock': 4.8,
@@ -259,6 +276,11 @@ const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>>
 };
 
 const effectByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
+  'ngc6240-nuclei': 43, 'at2022tsd-flares': 44, 'gw170817-kilonova': 45,
+  'ugc3697-warp': 46, 'ngc5291-debris': 47, 'ngc1052df2-clusters': 48,
+  'hercules-rings': 39, 'quasar-273': 40, 'j0313-shell': 41, 'perseus-filaments': 42,
+  'refsdal-delay': 34, 'einstein-cross': 35, 'sunburst-arcs': 36, 'abell3376-relics': 37, 'abell1367-cloud': 38,
+  'bullet-cluster': 30, 'quipu-survey': 31, 'vfts352-contact': 32, 'voorwerp-echo': 33,
   'virgo-hydrogen': 9, 'm31-recurrent-nova': 10,
   'ngc4625-uv': 11, 'ic342-infrared': 12, 'm60-ucd1': 13,
   'ngc5253-radio': 14,
@@ -297,7 +319,11 @@ uniform float opacity;
 uniform int effect;
 varying vec3 vColor;
 varying float vAlpha;
+#ifdef REACH_CLOSE_TRANSIENT_OPTICS
+varying float vCloseOptics;
+#endif
 ${binaryDepth}
+${reachContactRotation}
 void main() {
   vec3 point = position;
   float gain = 1.0;
@@ -461,6 +487,76 @@ void main() {
     point.xz = mat2(cos(angle),sin(angle),-sin(angle),cos(angle)) * point.xz;
     gain = channel > 2.5 ? reveal : 0.39+0.61*reveal;
   }
+  if (effect == 30) {
+    float gas = smoothstep(0.23,0.39,progress);
+    float mass = smoothstep(0.51,0.68,progress);
+    gain = channel < 0.0 ? mix(1.0,0.56,gas) : channel < 0.5 ? gas * mix(1.0,0.80,mass) : mass;
+  }
+  if (effect == 31 && channel >= 0.0) gain = mix(0.27,1.0,smoothstep(0.22,0.58,progress));
+  if (effect == 32) point = contactRotation(point,progress);
+  if (effect == 33) {
+    float echo = smoothstep(0.16,0.42,progress);
+    gain = channel < 0.0 ? mix(1.0,0.56,echo) : mix(0.055,1.0,echo);
+  }
+  if (effect == 34 && channel >= 0.0) {
+    // The same light-curve shape repeats. The long gap is compressed separately from the quad.
+    // S3 leads S2 in the combined fit. Their brief gap is enlarged for readability.
+    float start = channel >= 3.5 ? 0.681 : channel >= 2.5 ? 0.191
+      : channel >= 1.5 ? 0.154 : channel >= 0.5 ? 0.160 : 0.130;
+    float elapsed = progress - start;
+    gain = smoothstep(0.0,0.078,elapsed) * (1.0-smoothstep(0.095,0.36,elapsed));
+  }
+  if (effect == 35 && channel >= 0.0)
+    gain = 0.94 + 0.055*cos(progress*3.0+channel*1.8);
+  if (effect == 36) {
+    float counterarc = smoothstep(0.40,0.68,progress);
+    if (channel > 0.5) gain = mix(0.14,1.0,counterarc);
+    else if (channel > -0.5) gain = mix(0.72,1.0,smoothstep(0.08,0.36,progress));
+  }
+  if (effect == 37 && channel >= 0.0) gain = mix(0.36,1.0,smoothstep(0.08,0.40,progress));
+  if (effect == 38) {
+    float band = smoothstep(0.31,0.57,progress);
+    if (channel > 0.5) gain = mix(0.05,1.0,band);
+    else if (channel >= 0.0) gain = mix(1.0,0.76,band);
+  }
+  if (effect == 39 && channel >= 0.0) {
+    float radio = smoothstep(0.12,0.43,progress);
+    gain = channel > 0.5 ? mix(0.24,1.0,radio) : mix(0.42,0.90,radio);
+  }
+  if (effect == 40) {
+    float mask = smoothstep(0.20,0.42,progress);
+    if (channel > 1.5) gain = mix(0.04,1.0,mask);
+    else if (channel > 0.5) gain = mix(1.0,0.014,mask);
+    else if (channel >= 0.0) gain = mix(0.11,0.92,mask);
+    else gain = mix(1.0,0.32,mask);
+  }
+  if (effect == 41 && channel >= 0.0) gain = mix(0.05,1.0,smoothstep(0.22,0.51,progress));
+  if (effect == 42 && channel >= 0.0) gain = mix(0.40,1.0,smoothstep(0.08,0.35,progress));
+  if (effect == 43) {
+    float xray = smoothstep(0.16,0.44,progress);
+    if (channel < 0.0) {
+      float middle = abs(point.x - 0.31*point.y + 0.08 + 0.095*sin(point.y*6.2));
+      gain = (0.16 + 0.84*smoothstep(0.015,0.26,middle)) * mix(1.0,0.64,xray);
+    } else if (channel > 1.5) gain = smoothstep(0.51,0.73,progress);
+    else gain = channel > 0.5 ? mix(0.13,0.95,xray) : mix(0.045,1.0,xray);
+  }
+  bool focusedTransient = effect == 44 || effect == 45;
+  if (focusedTransient) {
+    if (channel >= 0.0) {
+      gain = mod(channel,2.0) < 0.5 ? transientCue.x : transientCue.y;
+      if (channel >= 2.0) gain *= gain;
+    } else if (channel > -1.5) {
+      float focus = smoothstep(0.09,0.25,progress) * (1.0-smoothstep(0.87,1.0,progress));
+      gain = mix(0.84, effect == 44 ? 0.19 : 0.25,focus);
+    }
+  }
+  if (effect == 46 && channel >= 0.0) gain = 0.02 + 0.93*smoothstep(0.28,0.61,progress);
+  if (effect == 47 && channel >= 0.0) {
+    if (channel < 0.5) gain = 0.75 - 0.36*smoothstep(0.27,0.66,progress);
+    else gain = 0.35 + 0.65*smoothstep(0.11 + 0.16*(channel-1.0),0.36 + 0.12*(channel-1.0),progress);
+  }
+  if (effect == 48) gain = channel < 0.0 ? 0.90 + 0.10*smoothstep(0.65,0.92,progress)
+    : 0.62 + 0.38*smoothstep(0.14,0.37,progress);
   vec3 rel = basis * point + center;
   if (effect == 16 && channel >= 0.0)
     gain = channel == transientCue.x ? transientCue.y : 0.0;
@@ -474,16 +570,21 @@ void main() {
     magnification += 47.0 * (1.0 - smoothstep(0.27, 0.56, progress));
   }
   float distance = max(length(rel), 1e-4);
+#ifdef REACH_CLOSE_TRANSIENT_OPTICS
+  vCloseOptics = channel >= 0.0 ? 1.0 - smoothstep(0.55, 1.15, distance) : 0.0;
+#endif
   vec3 ray = rel / distance;
   if (effect == 15) {
     vec3 axis = normalize(center);
     ray = normalize(axis + (ray - axis) * magnification);
   }
-  float depth = effect == 21 ? binaryDepth(distance,length(center)) : 1.0;
+  float depth = effect == 21 || effect == 32 ? binaryDepth(distance,length(center)) : 1.0;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(ray * (skyRadius*depth), 1.0);
   float rawPx = sampleParams.x * pxPerRad / distance
     * (effect == 15 && channel >= 0.0 ? 1.0 : magnification);
-  gl_PointSize = clamp(rawPx, 1.65, maxPx);
+  if (focusedTransient && channel >= 0.0) rawPx *= mix(0.60,1.0,clamp(gain,0.0,1.0));
+  float pointLimit = focusedTransient && channel >= 2.0 ? 320.0 : maxPx;
+  gl_PointSize = clamp(rawPx, 1.65, pointLimit);
   float delay = sampleParams.z;
   if (delay >= 0.0) {
     if (effect == 1) gain = 0.02 + 0.98 * smoothstep(delay - 0.045, delay + 0.09, progress);
@@ -506,6 +607,7 @@ export class ReachDeveloperEncounterView {
   private active: ReachDeveloperEncounter | null = null;
   private points: Points<BufferGeometry, ShaderMaterial> | null = null;
   private donor: Mesh<SphereGeometry, ShaderMaterial> | null = null;
+  private contactSurface: Mesh<SphereGeometry, ShaderMaterial> | null = null;
   private readonly relative = new Vector3();
   private readonly movingBasis = new Matrix4();
   opacity = 0;
@@ -539,6 +641,14 @@ export class ReachDeveloperEncounterView {
       const blend = index === 0 ? 1 : reachEncounterEase((progress - SN1993J_EPOCHS[index].start) / 0.06);
       uniforms.transientCue.value.set(index, blend);
     }
+    if (encounter === 'at2022tsd-flares') {
+      const { original, pulse } = reachV14FlareCue(progress);
+      uniforms.transientCue.value.set(original, pulse);
+    }
+    if (encounter === 'gw170817-kilonova') {
+      const { blue, red } = reachV14KilonovaCue(progress);
+      uniforms.transientCue.value.set(blue, red);
+    }
     uniforms.pxPerRad.value = pxPerRad * pixelRatio;
     uniforms.progress.value = progress;
     uniforms.opacity.value = opacity;
@@ -557,6 +667,12 @@ export class ReachDeveloperEncounterView {
       this.donor.geometry.dispose();
       this.donor.material.dispose();
       this.donor = null;
+    }
+    if (this.contactSurface) {
+      this.scene.remove(this.contactSurface);
+      this.contactSurface.geometry.dispose();
+      this.contactSurface.material.dispose();
+      this.contactSurface = null;
     }
     this.points = null;
     this.active = null;
@@ -580,6 +696,8 @@ export class ReachDeveloperEncounterView {
     const basis = new Matrix3().setFromMatrix4(new Matrix4().makeBasis(right, up, direction));
     const material = new ShaderMaterial({
       vertexShader: vertex, fragmentShader: Shaders.pointsFrag,
+      defines: encounter === 'at2022tsd-flares' || encounter === 'gw170817-kilonova'
+        ? { REACH_CLOSE_TRANSIENT_OPTICS: 1 } : {},
       uniforms: {
         basis: { value: basis }, center: { value: new Vector3() },
         foreground: { value: new Vector3() }, transientCue: { value: new Vector2(-1, 0) },
@@ -597,6 +715,10 @@ export class ReachDeveloperEncounterView {
     if (encounter === 'smcx1-warp') {
       this.donor = makeDonorPhotosphere(material);
       this.scene.add(this.donor);
+    }
+    if (encounter === 'vfts352-contact') {
+      this.contactSurface = makeReachContactSurface(material, binaryDepth);
+      this.scene.add(this.contactSurface);
     }
     this.active = encounter;
   }
