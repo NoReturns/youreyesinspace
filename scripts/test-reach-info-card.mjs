@@ -1,21 +1,35 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { dirname, resolve as resolvePath } from 'node:path';
+import * as THREE from 'three';
 import { rolldown } from 'rolldown';
 
 const bundle = await rolldown({
   input: '\0reach-info-card-test',
+  external: (id) => id === 'three' || id.includes('i18n'),
   plugins: [{
     name: 'reach-info-card-test',
-    resolveId(id) { if (id === '\0reach-info-card-test') return id; },
+    resolveId(id, importer) {
+      if (id === '\0reach-info-card-test') return id;
+      if (id.endsWith('?raw') && importer) return `${resolvePath(dirname(importer), id.slice(0, -4))}?raw`;
+    },
     load(id) {
       if (id === '\0reach-info-card-test')
-        return "export { reachInfoTarget, reachInfoSide, reachInfoPlacement, reachInfoOpacity } from './src/reach/ReachInfoCard.ts';";
+        return `
+          export { reachInfoTarget, reachInfoSide, reachInfoPlacement, reachInfoOpacity } from './src/reach/ReachInfoCard.ts';
+          export { isReachEarthDistance, reachSolarEarthDistance, REACH_CATALOG_EARTH_DISTANCES } from './src/reach/ReachEarthDistance.ts';
+          export { REACH_PRODUCTION_ROUTE } from './src/reach/ReachVoyageDirector.ts';
+          export { REACH_DEVELOPER_INFO } from './src/reach/ReachStage1.ts';
+          export { destinationRef } from './src/reach/ReachDestinations.ts';`;
+      if (id.endsWith('?raw')) return `export default ${JSON.stringify(readFileSync(id.slice(0, -4), 'utf8'))};`;
     },
   }],
 });
 const output = await bundle.generate({ format: 'cjs' });
 const module = { exports: {} };
-new Function('module', 'exports', output.output[0].code)(module, module.exports);
+new Function('require', 'module', 'exports', output.output[0].code)(
+  (id) => id === 'three' ? THREE : { _: text => text, fixed: String, fmtNum: String },
+  module, module.exports);
 const { reachInfoTarget, reachInfoSide, reachInfoPlacement, reachInfoOpacity } = module.exports;
 
 assert.equal(reachInfoSide(-0.6, null), 'right');
@@ -108,4 +122,26 @@ const landmarks = readFileSync('src/data/landmarks.ts', 'utf8');
 assert.match(landmarks, /id: 'l-30dor'[\s\S]*?facts: \{ 'Uzaklık': '49,6 kpc \(LMC\)'/);
 assert.match(ui, /const photo = LANDMARK_IMAGES\[d\.id\]/);
 
-console.log('PASS Reach card position, labels, translations, provenance, and explorer controls');
+const { REACH_PRODUCTION_ROUTE, REACH_DEVELOPER_INFO, REACH_CATALOG_EARTH_DISTANCES, destinationRef,
+  isReachEarthDistance, reachSolarEarthDistance } = module.exports;
+const distances = REACH_PRODUCTION_ROUTE.stops.map(stop => {
+  const ref = destinationRef(stop);
+  const solarKm = stop.id === 'earth' ? 0 : 384_400;
+  const distance = REACH_DEVELOPER_INFO[stop.developerEncounter]?.distance ?? REACH_CATALOG_EARTH_DISTANCES[stop.id]
+    ?? (ref.kind === 'body' && ref.systemId === 'c0' ? reachSolarEarthDistance(solarKm) : '');
+  assert.ok(isReachEarthDistance(distance), `${stop.id}: invalid Earth distance "${distance}"`);
+  return distance;
+});
+assert.equal(distances.length, 207);
+assert.equal(distances[0], '0 km');
+for (const { distance } of Object.values(REACH_DEVELOPER_INFO))
+  assert.ok(isReachEarthDistance(distance), distance);
+for (const invalid of ['', 'Redshift 1.14', 'In the Fireworks Galaxy', 'Light traveled about 3.5 billion years',
+  'About 14 million light-years, assuming proximity to M94', '35', 'About 3 km and redshift 1.14', '10 million ly?'])
+  assert.equal(isReachEarthDistance(invalid), false, invalid);
+assert.equal(reachSolarEarthDistance(384_400), 'About 384,000 km (simulated position)');
+assert.equal(reachSolarEarthDistance(149_597_870.7), 'About 1 AU (simulated position)');
+assert.throws(() => reachSolarEarthDistance(Infinity));
+assert.throws(() => reachSolarEarthDistance(-1));
+
+console.log('PASS 207 Earth distance entries, malformed value rejection, card layout, provenance and explorer controls');

@@ -47,7 +47,7 @@ export const REACH_ENCOUNTER_IMAGES = {
     details: {
       kind: 'Gravitational lens', name: 'Cosmic Horseshoe (LRG 3-757)',
       rows: [['Foreground lens redshift', '0.444'], ['Background source redshift', '2.379'],
-        ['Lens light-travel distance', 'About 4.63 billion ly']],
+        ['Lens light-travel distance', 'About 4.8 billion light-years']],
     },
   },
 } as const satisfies Record<string, ReachEncounterImage>;

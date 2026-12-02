@@ -11,11 +11,11 @@ export const REACH_V14_STAGE1_INFO = {
     distance: 'About 650 million light-years',
     description: "An oxygen-bright cloud lies beside IC 2497. The galaxy's now-faint nucleus helped ionize distant gas when it was much brighter. Green traces [O III] emission. The cloud depth is illustrative." },
   'quipu-survey': { kind: 'X-ray cluster survey reconstruction', name: 'Quipu',
-    distance: 'Survey band about 420-820 million light-years',
-    description: 'Surveyed galaxy clusters form a chain with shorter branches across roughly 1.4 billion light-years. The schematic compresses the scene and uses illustrative cluster positions and linking populations.' },
+    distance: 'About 380-900 million light-years (light-travel distance)',
+    description: 'Member clusters span redshifts 0.027 to 0.065. Surveyed galaxy clusters form a chain with shorter branches across roughly 1.4 billion light-years. The schematic compresses the scene and uses illustrative cluster positions and linking populations.' },
   'bullet-cluster': { kind: 'Merging galaxy clusters', name: 'Bullet Cluster',
-    distance: 'Light traveled about 3.5 billion years',
-    description: 'Warm points show the optical galaxies. Rose traces hot X-ray gas and its bow shock. Cyan contours show mass inferred from lensing. The gas lags the two displaced mass concentrations in this schematic view.' },
+    distance: 'About 3.5 billion light-years (light-travel distance)',
+    description: 'The merging clusters are at redshift 0.296. Warm points show the optical galaxies. Rose traces hot X-ray gas and its bow shock. Cyan contours show mass inferred from lensing. The gas lags the two displaced mass concentrations in this schematic view.' },
 };
 
 export type ReachV14Stage1Encounter = keyof typeof REACH_V14_STAGE1_INFO;

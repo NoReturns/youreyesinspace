@@ -47,6 +47,13 @@ import { isReachV14Stage3Encounter, REACH_V14_STAGE3_INSERTIONS, REACH_V14_STAGE
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_INSERTIONS, REACH_V14_STAGE4_STOPS,
   reachV14Stage4ObserveSeconds } from './ReachV14Stage4';
 import { REACH_V14_EXTRAGALACTIC_ORDER } from './ReachV14Route';
+import { isReachV15Encounter, REACH_V15_STOPS } from './ReachV15Preview';
+import { insertReachV15Stops } from './ReachV15Route';
+import { ORC1_ENCOUNTER, ORC1_HOLD_SECONDS } from './ReachV15Orc1';
+import { isReachV15BatchEncounter, reachV15BatchObserveSeconds } from './ReachV15Stage1Batch';
+import { isReachV15Stage2Encounter, reachV15Stage2ObserveSeconds } from './ReachV15Stage2';
+import { isReachV15Stage3Encounter, reachV15Stage3ObserveSeconds } from './ReachV15Stage3';
+import { isReachV15Stage4Encounter, reachV15Stage4ObserveSeconds } from './ReachV15Stage4';
 import { REACH_STAGE2_STOPS } from './ReachStage2';
 import { REACH_STAGE1_STOPS, reachDeveloperPose, type ReachDeveloperEncounter } from './ReachStage1';
 
@@ -357,8 +364,8 @@ const v14Stops = [...REACH_V14_STAGE1_STOPS, ...REACH_V14_STAGE2_STOPS,
   ...REACH_V14_STAGE3_STOPS, ...REACH_V14_STAGE4_STOPS];
 const v14StopsById = new Map([...REACH_V13_ROUTE.stops, ...v14Stops].map(stop => [stop.id, stop]));
 const extragalacticStart = REACH_V13_ROUTE.stops.findIndex(stop => stop.id === 'm33x7') + 1;
-export const REACH_PRODUCTION_ROUTE: ReachRoute = {
-  ...REACH_V13_ROUTE, version: REACH_ITINERARY_VERSION, roundTrip: true,
+export const REACH_V14_ROUTE: ReachRoute = {
+  ...REACH_V13_ROUTE, version: 14, roundTrip: true,
   stops: [...REACH_V13_ROUTE.stops.slice(0, extragalacticStart).flatMap(stop => {
     const following = REACH_V14_STAGE1_INSERTIONS.get(stop.id);
     return following ? [stop, following] : [stop];
@@ -366,7 +373,17 @@ export const REACH_PRODUCTION_ROUTE: ReachRoute = {
     ...REACH_V14_EXTRAGALACTIC_ORDER.map(id => v14StopsById.get(id)!)],
 };
 
+export const REACH_PRODUCTION_ROUTE: ReachRoute = {
+  ...REACH_V14_ROUTE, version: REACH_ITINERARY_VERSION,
+  stops: insertReachV15Stops(REACH_V14_ROUTE.stops),
+};
+
 export function reachSpatialObservationSeconds(encounter: ReachDeveloperEncounter): number {
+  if (encounter === ORC1_ENCOUNTER) return ORC1_HOLD_SECONDS;
+  if (isReachV15BatchEncounter(encounter)) return reachV15BatchObserveSeconds(encounter);
+  if (isReachV15Stage2Encounter(encounter)) return reachV15Stage2ObserveSeconds(encounter);
+  if (isReachV15Stage4Encounter(encounter)) return reachV15Stage4ObserveSeconds(encounter);
+  if (isReachV15Stage3Encounter(encounter)) return reachV15Stage3ObserveSeconds(encounter);
   if (isReachV14Stage3Encounter(encounter)) return reachV14Stage3ObserveSeconds(encounter);
   if (isReachV14Stage4Encounter(encounter)) return reachV14Stage4ObserveSeconds(encounter);
   if (isReachV14Stage2Encounter(encounter)) return reachV14Stage2ObserveSeconds(encounter);
@@ -391,6 +408,7 @@ export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
   ...REACH_V12_ROUTE.stops.filter(stop => !v11StopsById.has(stop.id)),
   ...REACH_V13_ROUTE.stops.filter(stop => !v12StopIds.has(stop.id)),
   ...v14Stops,
+  ...REACH_V15_STOPS,
 ];
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -418,8 +436,9 @@ export function reachDestinationQueueRoute(fromIndex: number, queue: readonly st
   const stops = queue.map((token, index) => {
     if (token === 'sgra') return SAGITTARIUS_STOP;
     // Explicit stage + canonical ID keeps development content out of production history.
-    const match = /^(v9-stage[1-4]|v10-stage[1-3]|v11-stage[1-3]|v12-stage[1-4]|v14-stage[1-4]):(.+)$/.exec(token);
-    const scopedStops = match?.[1] === 'v14-stage4' ? REACH_V14_STAGE4_STOPS
+    const match = /^(v9-stage[1-4]|v10-stage[1-3]|v11-stage[1-3]|v12-stage[1-4]|v14-stage[1-4]|v15):(.+)$/.exec(token);
+    const scopedStops = match?.[1] === 'v15' ? REACH_V15_STOPS
+      : match?.[1] === 'v14-stage4' ? REACH_V14_STAGE4_STOPS
       : match?.[1] === 'v14-stage3' ? REACH_V14_STAGE3_STOPS
       : match?.[1] === 'v14-stage2' ? REACH_V14_STAGE2_STOPS
       : match?.[1] === 'v14-stage1' ? REACH_V14_STAGE1_STOPS
@@ -1344,7 +1363,7 @@ export class ReachVoyageDirector {
   private usesAuthoredPointAim(stop: Stop): boolean {
     return stop.id.startsWith('l-v13-')
       || (stop.developerEncounter !== undefined
-        && (isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
+        && (isReachV15Encounter(stop.developerEncounter) || isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
           || isReachV14Stage3Encounter(stop.developerEncounter) || isReachV14Stage4Encounter(stop.developerEncounter)));
   }
 

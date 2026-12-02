@@ -29,8 +29,8 @@ export const REACH_STAGE2_STOPS: readonly ReachStop[] = [
 export const REACH_STAGE2_INFO = {
   'sagittarius-stream': {
     kind: 'Disrupting dwarf galaxy', name: 'Sagittarius Dwarf and Tidal Stream',
-    distance: 'Core about 86,000 light-years',
-    description: 'Stars stripped from the dwarf trace an arc around the Milky Way. The stream is brighter and denser here so its path can be followed.',
+    distance: 'About 86,000 light-years',
+    description: 'The distance is to the dwarf galaxy core. Stars stripped from the dwarf trace an arc around the Milky Way. The stream is brighter and denser here so its path can be followed.',
   },
   'ngc4650a-polar-ring': {
     kind: 'Polar-ring galaxy', name: 'NGC 4650A', distance: 'About 130 million light-years',

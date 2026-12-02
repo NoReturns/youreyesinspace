@@ -5,8 +5,8 @@ import type { ReachStop } from './ReachDestinations';
 import { reachImageAxes } from './ReachEncounterImages';
 
 export const REACH_STAGE3_INFO = {
-  'halley-coma': { kind: 'Periodic comet', name: "Halley's Comet", distance: 'Varies along its orbit',
-    description: 'Sunlight illuminates the coma. The narrow ion tail points away from the Sun, beside a broader, curved dust tail. This flyby shows an active apparition.' },
+  'halley-coma': { kind: 'Periodic comet', name: "Halley's Comet", distance: 'About 0.42 AU',
+    description: 'This distance is for the April 1986 close approach to Earth. Sunlight illuminates the coma. The narrow ion tail points away from the Sun, beside a broader, curved dust tail. This flyby shows an active apparition.' },
   'eta-homunculus': { kind: 'Bipolar nebula', name: 'Eta Carinae', distance: 'About 7,500 light-years',
     description: 'Two dusty lobes from the Great Eruption meet at a narrow waist around the star. An oblique pass shows the depth of the shells and the equatorial ejecta.' },
   'virgo-jet': { kind: 'Active elliptical galaxy', name: 'Virgo A (M87)', distance: 'About 53 million light-years',

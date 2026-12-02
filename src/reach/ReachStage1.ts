@@ -33,7 +33,15 @@ import { isReachV14Stage3Encounter, REACH_V14_STAGE3_INFO, reachV14Stage3Pose,
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_INFO, reachV14Stage4Pose,
   type ReachV14Stage4Encounter } from './ReachV14Stage4';
 
-export type ReachDeveloperEncounter = ReachV14Stage4Encounter | ReachV14Stage3Encounter | ReachV14Stage2Encounter | ReachV14Stage1Encounter | ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
+import { isReachV15Stage3Encounter, REACH_V15_STAGE3_INFO, reachV15Stage3Pose, type ReachV15Stage3Encounter } from './ReachV15Stage3';
+import { isReachV15Stage4Encounter, REACH_V15_STAGE4_INFO, reachV15Stage4Pose, type ReachV15Stage4Encounter } from './ReachV15Stage4';
+
+import { isReachV15Encounter } from './ReachV15Preview';
+import { ORC1_ENCOUNTER, ORC1_INFO, reachOrc1Pose } from './ReachV15Orc1';
+import { isReachV15BatchEncounter, REACH_V15_BATCH_INFO, reachV15BatchPose, type ReachV15BatchEncounter } from './ReachV15Stage1Batch';
+import { isReachV15Stage2Encounter, REACH_V15_STAGE2_INFO, reachV15Stage2Pose, type ReachV15Stage2Encounter } from './ReachV15Stage2';
+
+export type ReachDeveloperEncounter = typeof ORC1_ENCOUNTER | ReachV15BatchEncounter | ReachV15Stage2Encounter | ReachV15Stage4Encounter | ReachV15Stage3Encounter | ReachV14Stage4Encounter | ReachV14Stage3Encounter | ReachV14Stage2Encounter | ReachV14Stage1Encounter | ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
   | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
 
 export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
@@ -72,6 +80,11 @@ export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
   ...REACH_V14_STAGE2_INFO,
   ...REACH_V14_STAGE3_INFO,
   ...REACH_V14_STAGE4_INFO,
+  [ORC1_ENCOUNTER]: ORC1_INFO,
+  ...REACH_V15_BATCH_INFO,
+  ...REACH_V15_STAGE2_INFO,
+  ...REACH_V15_STAGE3_INFO,
+  ...REACH_V15_STAGE4_INFO,
   'm82-wind': { kind: 'Starburst galaxy', name: 'M82 Galactic Wind', distance: 'About 12 million light-years',
     description: 'A bipolar outflow rises from the star-forming disc. The filament density, color and scale are illustrative.' },
   'sn1987a-shock': { kind: 'Supernova remnant', name: 'SN 1987A Shock Illumination', distance: 'About 168,000 light-years',
@@ -103,6 +116,16 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
   radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3): { offset: Vector3; up: Vector3; aim?: Vector3; orientation: Matrix4 } {
   if (isReachV14Stage3Encounter(encounter))
     return reachV14Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (encounter === ORC1_ENCOUNTER)
+    return reachOrc1Pose(center, radius, verticalFovRad, progress, inbound);
+  if (isReachV15BatchEncounter(encounter))
+    return reachV15BatchPose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV15Stage2Encounter(encounter))
+    return reachV15Stage2Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV15Stage4Encounter(encounter))
+    return reachV15Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV15Stage3Encounter(encounter))
+    return reachV15Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV14Stage4Encounter(encounter))
     return reachV14Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV14Stage2Encounter(encounter))
@@ -150,7 +173,7 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
 }
 
 export function reachDeveloperAxes(encounter: ReachDeveloperEncounter, center: Vector3, pole?: Vector3) {
-  if (isReachV14Stage1Encounter(encounter) || isReachV14Stage2Encounter(encounter)
+  if (isReachV15Encounter(encounter) || isReachV14Stage1Encounter(encounter) || isReachV14Stage2Encounter(encounter)
     || isReachV14Stage3Encounter(encounter) || isReachV14Stage4Encounter(encounter))
     return reachV12Axes(center);
   if (isReachV13Stage4Encounter(encounter)) return reachV13Stage4Axes(encounter, center);

@@ -48,6 +48,7 @@ import { isReachV14Stage1Encounter, REACH_V14_STAGE1_LANDMARKS } from './reach/R
 import { isReachV14Stage2Encounter, REACH_V14_STAGE2_LANDMARKS } from './reach/ReachV14Stage2';
 import { isReachV14Stage3Encounter, REACH_V14_STAGE3_LANDMARKS, REACH_V14_TURNAROUND_REVIEWS } from './reach/ReachV14Stage3';
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS, reachV14TransientZoom } from './reach/ReachV14Stage4';
+import { isReachV15Encounter, REACH_V15_LANDMARKS } from './reach/ReachV15Preview';
 import { REACH_STAGE2_LANDMARKS } from './reach/ReachStage2';
 import { REACH_STAGE1_LANDMARKS } from './reach/ReachStage1';
 import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
@@ -82,8 +83,13 @@ const reachParams = new URLSearchParams(window.location.search);
 const REACH_MODE = reachParams.get('reach') === '1';
 const reachTestPreview = reachParams.get('reachPreview');
 const reachTurnaroundTest = reachTestPreview !== null && REACH_V14_TURNAROUND_REVIEWS.has(reachTestPreview);
+// The staged Windows launcher uses the ordinary V15 build and a fresh profile.
+const stagedNumericJump = reachParams.get('reachStagedJump') === '15'
+  && REACH_PRODUCTION_ROUTE.version === 15
+  && (reachTestPreview === 'destination-jump' || (reachTestPreview === 'destination-queue'
+    && /^\d+(,\d+)*$/.test(reachParams.get('reachTestQueue') ?? '')));
 const REACH_DESTINATION_TEST = REACH_MODE
-  && (import.meta.env.DEV || import.meta.env.VITE_REACH_DEV_TEST === '1')
+  && (import.meta.env.DEV || import.meta.env.VITE_REACH_DEV_TEST === '1' || stagedNumericJump)
   && (reachTestPreview === 'pluto-to-sgra' || reachTestPreview === 'destination-jump'
     || reachTestPreview === 'destination-queue' || reachTurnaroundTest)
   && reachParams.get('reachTestStart') === 'departure';
@@ -153,7 +159,8 @@ const REACH_SPATIAL_LANDMARKS = REACH_SPATIAL_ENCOUNTERS
     ...REACH_V12_STAGE1_LANDMARKS, ...REACH_V12_STAGE2_LANDMARKS, ...REACH_V12_STAGE3_LANDMARKS,
     ...REACH_V12_STAGE4_LANDMARKS, ...REACH_V13_STAGE1_LANDMARKS, ...REACH_V13_STAGE2_LANDMARKS,
     ...REACH_V13_STAGE3_LANDMARKS, ...REACH_V13_STAGE4_LANDMARKS, ...REACH_V14_STAGE1_LANDMARKS,
-    ...REACH_V14_STAGE2_LANDMARKS, ...REACH_V14_STAGE3_LANDMARKS, ...REACH_V14_STAGE4_LANDMARKS]
+    ...REACH_V14_STAGE2_LANDMARKS, ...REACH_V14_STAGE3_LANDMARKS, ...REACH_V14_STAGE4_LANDMARKS,
+    ...REACH_V15_LANDMARKS]
     .filter(landmark => REACH_ROUTE.stops.some(stop => stop.id === landmark.id)) : [];
 const REACH_NGC1850 = REACH_ROUTE.stops.some(stop => stop.id === 'l-ngc1850');
 const REACH_TIMING_MODE = REACH_PREVIEW_ROUTE ? 'preview'
@@ -327,7 +334,7 @@ class App implements UIHost {
       0, this.projectionMode === 'cylindrical');
     const photos = REACH_MODE && REACH_NGC1850
       ? { ...LANDMARK_IMAGES, 'l-ngc1850': NGC1850_IMAGE } : LANDMARK_IMAGES;
-    this.developerEncounterView = REACH_SPATIAL_ENCOUNTERS ? new ReachDeveloperEncounterView(scene) : null;
+    this.developerEncounterView = REACH_SPATIAL_ENCOUNTERS ? new ReachDeveloperEncounterView(scene, this.engine) : null;
     if (this.developerEncounterView)
       window.addEventListener('pagehide', () => this.developerEncounterView!.dispose(), { once: true });
     this.landmarkSprites = new LandmarkSprites(this.universe.landmarks, scene, photos);
@@ -410,7 +417,7 @@ class App implements UIHost {
         savedJourney, () => this.checkpointReach(), REACH_ROUTE,
         this.engine.camera.fov * Math.PI / 180);
       if (REACH_DESTINATION_TEST) {
-        this.reach.startDeveloperDeparture();
+        if (!savedJourney) this.reach.startDeveloperDeparture();
         this.reachTestStatus = document.createElement('div');
         this.reachTestStatus.style.cssText = 'position:fixed;left:16px;top:16px;z-index:1000;' +
           'padding:8px 12px;color:white;background:#000b;font:14px monospace;pointer-events:none';
@@ -1759,11 +1766,12 @@ class App implements UIHost {
       departing: visualPhase === 'CRUISE',
     }, this.camPc) ?? 0;
 
-    this.galaxySprites.update(this.camPc, pxPerRad, eng.pixelRatio, this.galaxyBoost, this.universe.currentGalaxy ?? -1);
     const developerTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
     const developerTarget = this.developerEncounterView && REACH_ROUTE.stops.find(
       stop => stop.id === developerTargetId
         || stop.developerEncounter === 'eta-homunculus' && developerTargetId === 'l-etacar');
+    this.developerEncounterView?.prepareUpcoming(developerTarget?.id ?? null,
+      developerTarget?.developerEncounter ?? null, visualPhase === 'NEXT');
     if (developerTarget && developerTarget.developerEncounter) {
       const ref = destinationRef(developerTarget);
       const progress = shared ? shared.encounterProgress ?? 0 : this.reach?.encounterProgress ?? 0;
@@ -1788,6 +1796,12 @@ class App implements UIHost {
     } else this.developerEncounterView?.dispose();
     const effectOpacity = this.developerEncounterView?.opacity ?? 0;
     const treatment = developerTarget && developerTarget.developerEncounter;
+    // The review uses the Cepheid distance. Hide the inherited, farther NGC 55 sprite
+    // while the authored view of the same galaxy is present.
+    const ngc55 = treatment === 'ngc55-hii' && effectOpacity > 0.04
+      ? reachGalaxyIndex(this.universe.galaxies, 'g15') : -1;
+    this.galaxySprites.update(this.camPc, pxPerRad, eng.pixelRatio, this.galaxyBoost,
+      ngc55 >= 0 ? ngc55 : this.universe.currentGalaxy ?? -1);
     const binary = (treatment === 'smcx1-warp' || treatment === 'vfts352-contact') && effectOpacity > 0
       ? this.universe.landmark(developerTargetId!) : undefined;
     const binaryDistance = binary?.positionPc.distanceTo(this.camPc) ?? 0;
@@ -1798,6 +1812,7 @@ class App implements UIHost {
       let opacity = cloud.galaxyIndex === imageIndex ? 1 - imageMix : 1;
       if (treatment && isReachStage3Encounter(treatment)
         && developerTargetId === `galaxy:g${cloud.galaxyIndex}`) opacity *= 1 - effectOpacity;
+      if (cloud.galaxyIndex === ngc55) opacity *= 1 - effectOpacity;
       if (treatment === 'm82-wind' && cloud.galaxyIndex === 20) opacity *= 1 - effectOpacity;
       if (treatment === 'sagittarius-stream' && cloud.galaxyIndex === 0) opacity *= 1 - 0.55 * effectOpacity;
       if (treatment === 'markarian-chain') opacity *= 1 - 0.97 * effectOpacity;
@@ -1928,7 +1943,7 @@ class App implements UIHost {
       const spatial = this.developerEncounterView ? observation?.stop.developerEncounter : undefined;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
         // A landmark radius expands as the camera closes in. These authored views reserve a fixed card area.
-        if (spatial && (isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
+        if (spatial && (isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
           || isReachV13Stage3Encounter(spatial) || isReachV13Stage4Encounter(spatial)
           || isReachV14Stage1Encounter(spatial) || isReachV14Stage2Encounter(spatial)
           || isReachV14Stage3Encounter(spatial) || isReachV14Stage4Encounter(spatial)))
@@ -1949,7 +1964,7 @@ class App implements UIHost {
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
         placement, reachInfoOpacity(observation), landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,
         observation?.stop.encounterImage, spatial,
-        this.reach.encounterProgress);
+        this.reach.encounterProgress, observation?.stop.id);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

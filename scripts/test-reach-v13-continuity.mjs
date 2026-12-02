@@ -31,7 +31,7 @@ for(const speed of ['accelerated','production']) {
   universe.update(time.jd,time.t);
   const camera=new CameraController(universe);
   const director=new ReachVoyageDirector(universe,camera,time,timing,undefined,undefined,route,fov);
-  const scene=new THREE.Scene(), view=new ReachDeveloperEncounterView(scene);
+  const scene=new THREE.Scene(), view=new ReachDeveloperEncounterView(scene, {renderer:{domElement:new EventTarget()}});
   const perspective=new THREE.PerspectiveCamera(50,width/height,.01,1e30);
   const data=new Map();
   let completion;

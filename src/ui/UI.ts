@@ -1,3 +1,4 @@
+import { REACH_CATALOG_EARTH_DISTANCES, reachSolarEarthDistance } from '../reach/ReachEarthDistance';
 import type { CelestialBody } from '../core/CelestialBody';
 import { REACH_ENCOUNTER_IMAGES, type ReachEncounterImage, type ReachEncounterImageId } from '../reach/ReachEncounterImages';
 import type { ReachInfoPlacement } from '../reach/ReachInfoCard';
@@ -124,6 +125,10 @@ const SETTING_DEFS: SettingDef[] = [
 ];
 
 /** Info-grid rows → HTML; labels and plain-text values are run through the dictionary */
+function reachDistanceRows(distance?: string): [string, string][] {
+  return distance === undefined ? [] : [['Distance from Earth', distance]];
+}
+
 function rowsHtml(rows: Array<[string, string] | 'sep'>): string {
   return rows
     .map((r) => (r === 'sep' ? '<div class="sep"></div>' : `<dt>${_(r[0])}</dt><dd>${_(r[1])}</dd>`))
@@ -200,7 +205,7 @@ export class UI {
   updateReachInfo(body: CelestialBody | null, starId: StarId | null,
     placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
-    encounterProgress = 0): void {
+    encounterProgress = 0, reachStopId?: string): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     if (!id || !placement) {
@@ -247,11 +252,16 @@ export class UI {
       }
       this.infoBody.innerHTML = rowsHtml(rows);
       this.infoDesc.textContent = info.description;
-    } else if (galaxyIndex !== null)
-      this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined);
-    else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex);
-    else if (starId) this.renderStarInfo(starId);
-    else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position));
+    } else {
+      const earth = this.host.universe.current.byId.get('earth');
+      const distance = reachStopId && REACH_CATALOG_EARTH_DISTANCES[reachStopId]
+        || (body && earth ? reachSolarEarthDistance(body.position.distanceTo(earth.position)) : undefined);
+      if (galaxyIndex !== null)
+        this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined, distance);
+      else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex, distance);
+      else if (starId) this.renderStarInfo(starId, distance);
+      else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position), distance);
+    }
   }
 
   /* ---------------- Time ---------------- */
@@ -657,12 +667,12 @@ export class UI {
     }
   }
 
-  private renderGalaxyInfo(i: number, image?: ReachEncounterImage): void {
+  private renderGalaxyInfo(i: number, image?: ReachEncounterImage, earthDistance?: string): void {
     if (image?.details) {
       this.infoName.textContent = image.details.name;
       this.infoType.textContent = image.details.kind;
       this.infoParent.textContent = 'Observational field';
-      this.infoBody.innerHTML = rowsHtml(image.details.rows.map(([name, value]) => [name, value]));
+      this.infoBody.innerHTML = rowsHtml([...reachDistanceRows(earthDistance), ...image.details.rows.map(([name, value]): [string, string] => [name, value])]);
       this.infoDesc.textContent = image.caption;
       return;
     }
@@ -679,7 +689,7 @@ export class UI {
     const R = g.radius[i];
     const absMag = g.absMag[i];
     const lum = Math.pow(10, (4.83 - absMag) / 2.5);
-    const rows: Array<[string, string] | 'sep'> = [];
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
     rows.push(['Kameraya uzaklık', fmtDistance(camDist)]);
     rows.push(['Görünür kadir (kameradan)', fixed(this.host.galaxySprites.apparentMag(i), 1)]);
     rows.push(['Açısal yarıçap (kameradan)', fmtDeg(this.host.galaxySprites.apparent(i).angRad * RAD, 2)]);
@@ -696,7 +706,7 @@ export class UI {
     this.infoDesc.textContent = image?.caption ?? g.model(i).p.description ?? '';
   }
 
-  private renderLandmarkInfo(i: number): void {
+  private renderLandmarkInfo(i: number, earthDistance?: string): void {
     const u = this.host.universe;
     const l = u.landmarks[i];
     const d = l.def;
@@ -705,7 +715,7 @@ export class UI {
     this.infoParent.textContent = `${u.galaxies.name(l.galaxy)} · ${_('gerçek nesne')}`;
     const rel = u.landmarkRelative(i, this.host.camera.position);
     const camDist = rel.length();
-    const rows: Array<[string, string] | 'sep'> = [];
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
     rows.push(['Kameraya uzaklık', fmtDistance(camDist)]);
     rows.push(['Açısal yarıçap (kameradan)', fmtDeg(this.host.landmarkSprites.angularRadius(i) * RAD, 2)]);
     const appMag = d.absMag + 5 * Math.log10(Math.max(camDist / PARSEC_KM, 1e-7)) - 5;
@@ -730,7 +740,7 @@ export class UI {
       : _('Görsel: prosedürel model; fotoğraf değildir.')}`;
   }
 
-  private renderStarInfo(id: StarId): void {
+  private renderStarInfo(id: StarId, earthDistance?: string): void {
     const u = this.host.universe;
     const s = u.starInfo(id);
     const ci = catalogIndexOf(id);
@@ -745,7 +755,7 @@ export class UI {
 
     const rel = u.starRelative(id, this.host.camera.position);
     const camDist = rel.length();
-    const rows: Array<[string, string] | 'sep'> = [];
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
     rows.push(['Kameraya uzaklık', fmtDistance(camDist)]);
     const appMag = this.host.starApparentMag(id) ?? (s.absMag + 5 * Math.log10(Math.max(camDist / PARSEC_KM, 1e-7)) - 5);
     rows.push(['Görünür kadir (kameradan)', fixed(appMag, 2)]);
@@ -780,7 +790,7 @@ export class UI {
     if (card.note) this.infoDesc.textContent += ` ${_(card.note)}`;
   }
 
-  private renderInfo(b: CelestialBody, camDist: number): void {
+  private renderInfo(b: CelestialBody, camDist: number, earthDistance?: string): void {
     const u = this.host.universe;
     const star = u.star;
     const starTemp = u.current.starTemperature;
@@ -791,7 +801,7 @@ export class UI {
       ? _('{name} ile çift sistem', { name: partner.name })
       : b.parent ? _('{name} sisteminde', { name: b.parent.name }) : _('Sistem merkezi');
 
-    const rows: Array<[string, string] | 'sep'> = [];
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
     if (b.data.type === 'spacecraft') {
       this.renderSpacecraftInfo(b, camDist, rows);
       return;
@@ -1001,7 +1011,7 @@ export class UI {
     rows.push([_("{name}'a uzaklık", { name: star.name }), au(b.distanceToStar)]);
     if (earth && b !== earth) {
       const dEarth = b.position.distanceTo(earth.position);
-      rows.push(['Dünya\'ya uzaklık', au(dEarth)]);
+      if (rows[0]?.[0] !== 'Distance from Earth') rows.push(['Dünya\'ya uzaklık', au(dEarth)]);
       rows.push(['Işık yolculuğu (Dünya\'dan)', fmtDuration(dEarth / 299_792.458)]);
     }
     if (o?.kind === 'linear') {

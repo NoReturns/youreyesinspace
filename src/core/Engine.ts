@@ -166,6 +166,22 @@ export class Engine {
     this.cylindrical?.setVerticalFov(deg);
   }
 
+  prepareEncounterProgram(probe: Scene): Promise<void> | null {
+    const renderer = this.renderer;
+    if (this.projectionMode !== 'rectilinear' || renderer.getContext().isContextLost()
+      || !renderer.extensions.has('KHR_parallel_shader_compile')) return null;
+
+    // RenderPass draws the scene into the composer's read buffer. The target
+    // changes Three's output-color and tone-mapping program parameters.
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(this.useComposer ? this.composer!.readBuffer : null);
+      return renderer.compileAsync(probe, this.camera, this.scene).then(() => {});
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+  }
+
   render(): void {
     if (this.projectionMode === 'cylindrical') {
       if (this.cylindricalFailure) throw this.cylindricalFailure;
