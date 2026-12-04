@@ -491,20 +491,25 @@ export function reachDestinationTestRoute(fromIndex: number, toIndex: number): R
     stops: [from, REACH_DESTINATION_JUMP_STOPS[toIndex]] };
 }
 
+/** Stage tokens that play one encounter between Earth and the Moon. V17 stops are listed here once authored. */
+export const REACH_SCOPED_PREVIEW_STOPS: ReadonlyMap<string, readonly Stop[]> = new Map<string, readonly Stop[]>([
+  ['v16-stage1', REACH_V16_STOPS], ['v16-stage2', REACH_V16_STAGE2_STOPS],
+  ['v16-stage3', REACH_V16_STAGE3_STOPS], ['v16-stage4', REACH_V16_STAGE4_STOPS],
+  ['v17-stage1', []], ['v17-stage2', []], ['v17-stage3', []], ['v17-stage4', []],
+]);
+
 /** Ordered developer queue; the first stop is only the camera's departure source. */
 export function reachDestinationQueueRoute(fromIndex: number, queue: readonly string[]): ReachRoute {
   const from = REACH_DESTINATION_JUMP_STOPS[fromIndex];
   if (!from || destinationRef(from).kind === 'landmark')
     throw new Error(`Queue source ${fromIndex} is unavailable as a departure body`);
   if (queue.length === 0) throw new Error('Destination queue is empty');
-  const stage = /^(v16-stage[1-4]):/.exec(queue[0])?.[1];
-  if (stage) {
-    const scoped = stage === 'v16-stage1' ? REACH_V16_STOPS
-      : stage === 'v16-stage2' ? REACH_V16_STAGE2_STOPS
-      : stage === 'v16-stage3' ? REACH_V16_STAGE3_STOPS : REACH_V16_STAGE4_STOPS;
+  const stage = queue[0].split(':', 1)[0];
+  const scoped = REACH_SCOPED_PREVIEW_STOPS.get(stage);
+  if (scoped) {
     const target = scoped.find(stop => stage + ':' + stop.id === queue[0]);
     if (!target || queue.length !== 2 || queue[1] !== '2' || from.id !== 'earth')
-      throw new Error('Expected a scoped V16 Earth / encounter / Moon preview');
+      throw new Error(`Expected a scoped ${stage.slice(0, 3).toUpperCase()} Earth / encounter / Moon preview`);
     return { id: 'preview:' + stage + ':' + target.id, version: 1, repeat: true, roundTrip: true,
       stops: [from, target, REACH_DESTINATION_JUMP_STOPS[2]] };
   }
@@ -767,7 +772,7 @@ export class ReachVoyageDirector {
     const turnaround = this.route.id.startsWith('preview:')
       && REACH_V14_TURNAROUND_REVIEWS.has(this.route.id.slice('preview:'.length));
     if ((this.route.id !== 'preview:pluto-to-sgra' && this.route.id !== 'preview:destination-jump'
-      && this.route.id !== 'preview:destination-queue' && !/^preview:v16-stage[1-4]:/.test(this.route.id) && !turnaround)
+      && this.route.id !== 'preview:destination-queue' && !/^preview:v1[67]-stage[1-4]:/.test(this.route.id) && !turnaround)
       || this.stop !== 0 || this.stage !== 'observe')
       throw new Error('Developer departure is unavailable for this route');
     this.observeLeft = 0;

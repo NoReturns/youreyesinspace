@@ -208,6 +208,10 @@ const unit = (v: unknown): v is Vec3 => vec3(v)
   && Math.abs(v.reduce((sum: number, n: number) => sum + n * n, 0) - 1) < 1e-3;
 const duration = (v: unknown): v is number => finite(v) && v > 0 && v <= 1000;
 const progress = (v: unknown, length: number): v is number => finite(v) && v >= 0 && v <= length;
+const MAX_LEG_KM = 1e25;
+/** A round trip has fewer than two legs per stop, so this bound grows with every counted trip. */
+const maxCompletedKm = (roundTrips: number, stopCount: number): number =>
+  (roundTrips + 1) * 2 * stopCount * MAX_LEG_KM;
 
 export function parseReachJourney(raw: string | null, routeInput: readonly ReachRouteStop[] | ReachRoute,
   hasBody: (id: string) => boolean): ReachJourneyState | null {
@@ -382,12 +386,13 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   if (state.odometer !== undefined) {
     const odometer = state.odometer;
     if (!record(odometer) || !finite(odometer.completedKm) || odometer.completedKm < 0
-      || odometer.completedKm > 1e25 || !Number.isSafeInteger(odometer.roundTrips)
+      || !Number.isSafeInteger(odometer.roundTrips)
       || (odometer.roundTrips as number) < 0 || (odometer.roundTrips as number) > 1_000_000
+      || odometer.completedKm > maxCompletedKm(odometer.roundTrips as number, route.length)
       || (odometer.leg !== null && (!record(odometer.leg)
         || typeof odometer.leg.fromId !== 'string' || !hasBody(odometer.leg.fromId)
         || typeof odometer.leg.toId !== 'string' || !hasBody(odometer.leg.toId)
-        || !finite(odometer.leg.distanceKm) || odometer.leg.distanceKm < 0 || odometer.leg.distanceKm > 1e25
+        || !finite(odometer.leg.distanceKm) || odometer.leg.distanceKm < 0 || odometer.leg.distanceKm > MAX_LEG_KM
         || !finite(odometer.leg.departureJd) || odometer.leg.departureJd < 2_000_000
         || odometer.leg.departureJd > 3_000_000))) return null;
     if (phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId

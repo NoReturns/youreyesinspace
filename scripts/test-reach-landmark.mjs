@@ -52,7 +52,7 @@ assert.deepEqual(route.stops.map((stop) => stop.id), ['earth', 'l-30dor']);
 assert.equal(route.repeat, true);
 assert.deepEqual(destinationRef(route.stops[1]), { kind: 'landmark', landmarkId: 'l-30dor' });
 assert.equal(destinationSystem(route.stops[1]), 'c0');
-assert.equal(REACH_ITINERARY_VERSION, 10);
+assert.equal(REACH_ITINERARY_VERSION, 16);
 assert.ok(REACH_PRODUCTION_ROUTE.stops.some((stop) => stop.id === 'l-30dor'));
 assert.equal(reachPreviewRoute('unknown-landmark'), null);
 const input = { flush: () => ({ dx: 0, dy: 0, wheel: 0, pinch: 0, panX: 0, panY: 0 }),

@@ -19,6 +19,12 @@ journeys under their original keys. The primary display leads the voyage and
 secondary displays follow the adjoining panorama slices. The Windows host owns
 installation, Settings, Reset Trip, and isolated Destination Jump playback.
 
+The journey's saved distance is accepted up to a bound that grows with each
+counted round trip. `node scripts/test-reach-journey.mjs` covers that bound and
+malformed checkpoints. `node scripts/test-reach-production-cycle.mjs` replays the
+whole production voyage against the counts and checksums recorded in
+`scripts/reach-production-release.json`, which takes about seven minutes.
+
 For the v1.2.0 Windows release, build this branch with `REACH_PACKAGE=1` and
 a fixed `BUILD_ID`, then follow the host repository's
 [source build guide](https://github.com/NoReturns/TheReachScreensaver/blob/main/BUILD_FROM_SOURCE.md)

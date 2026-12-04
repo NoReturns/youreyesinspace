@@ -327,6 +327,34 @@ assert.equal(parseReachJourney(JSON.stringify({ ...inFlight, odometer: {
 } }), route, hasBody), null, 'mismatched leg cannot be restored');
 console.log('PASS mid-flight progress, pause, restart, exactly-once arrival, and leg validation');
 
+// A total is bounded by its counted trips and the route, rather than by one fixed distance.
+{
+  const withOdometer = (state, changes) => JSON.stringify({ ...state, odometer: { ...state.odometer, ...changes } });
+  const accepts = (state, changes) => parseReachJourney(withOdometer(state, changes), route, hasBody) !== null;
+  const departing = until(makeRun(), (s) => s.destinationId === 'earth' && s.phase.kind === 'departure');
+  for (const state of [arrived, departing, inFlight]) {
+    for (const completedKm of [0, 9.999e24, 1e25, 1.001e25]) assert.ok(accepts(state, { completedKm }), `${completedKm}`);
+    for (const roundTrips of [0, 1, 6, 1_000_000]) {
+      const limit = (roundTrips + 1) * 2 * route.length * 1e25;
+      assert.ok(accepts(state, { roundTrips, completedKm: limit }));
+      assert.equal(accepts(state, { roundTrips, completedKm: limit * (1 + 1e-12) }), false);
+    }
+    for (const completedKm of [-1, null, '1e24', 1e300])
+      assert.equal(accepts(state, { completedKm }), false, `total ${completedKm}`);
+    for (const roundTrips of [-1, 0.5, null, '1', 1_000_001])
+      assert.equal(accepts(state, { roundTrips }), false, `trips ${roundTrips}`);
+  }
+  for (const [distanceKm, valid] of [[1e25, true], [1.001e25, false], [-1, false], [null, false]])
+    assert.equal(accepts(inFlight, { leg: { ...inFlight.odometer.leg, distanceKm } }), valid, `leg ${distanceKm}`);
+  const overflow = JSON.stringify(inFlight).replace(/"completedKm":[^,]+/, '"completedKm":1e999');
+  let stored = overflow;
+  const store = { read: () => stored, write: (value) => { stored = value; } };
+  const selected = { id: 'solar-system-41', version: 8, stops: route, repeat: true };
+  assert.deepEqual(inspectReachJourneyStore(store, selected, hasBody), { state: null, canWrite: false });
+  assert.equal(stored, overflow, 'a rejected checkpoint stays byte-identical');
+}
+console.log('PASS route-derived odometer bound, former limit, and malformed totals');
+
 assert.equal(COUNTDOWN_POSITIONS.length, 6);
 for (let index = 0; index < route.length; index++) {
   assert.equal(resolveCountdownPosition('auto', index), COUNTDOWN_POSITIONS[index % 6]);

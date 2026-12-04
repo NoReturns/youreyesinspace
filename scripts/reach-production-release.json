@@ -1,0 +1,12 @@
+{
+  "version": 16,
+  "journeyKey": "the-reach:journey:v16",
+  "destinations": 230,
+  "directedLegs": 458,
+  "turnaround": "l-v14-herculesa",
+  "turnaroundToken": 176,
+  "routeSha256": "aa48b1251629dba4859617c84934854ccf42037cf2b5ba69c92bf947728be5a5",
+  "jumpTokenSha256": "f8dbb4b82982d7a707558a040ce08f7146a455c1fb15f90357f6a4a6866396ba",
+  "reconstructions": 2333,
+  "spatialReconstructions": 1636
+}
