@@ -10,12 +10,14 @@ presented as endorsing this fork.
 The `reach-v1-release` branch supplies the offline web bundle for
 [The Reach Screensaver](https://github.com/NoReturns/TheReachScreensaver). The
 Windows host is maintained in a separate repository. The current Reach source has a passive
-207-stop V15 itinerary from Earth through the Solar System, stars and nearby
-galaxies to Hercules A, then back along the route (412 travel legs per round trip). It saves checkpoints
-and a cumulative odometer under a separate V15 key. V15 starts fresh at Earth and earlier history
-remains under its original keys. Fifty-one authored spatial encounters are available in ordinary playback. On multiple displays, the primary view leads the
-voyage and secondary views follow adjoining panorama slices. The host owns
-Windows installation, Settings, Reset Trip, and the isolated preview.
+230-stop V16 itinerary from Earth through the Solar System, stars and nearby
+and distant galaxies to Hercules A, then back along 458 directed travel legs.
+Hercules A remains jump token 176. V16 adds 23 destinations, preserves all 207
+V15 jump tokens and has a modeled midpoint round trip of 3 days, 1 hour,
+34 minutes, 20 seconds. It uses a separate V16 checkpoint and retains earlier
+journeys under their original keys. The primary display leads the voyage and
+secondary displays follow the adjoining panorama slices. The Windows host owns
+installation, Settings, Reset Trip, and isolated Destination Jump playback.
 
 For the v1.2.0 Windows release, build this branch with `REACH_PACKAGE=1` and
 a fixed `BUILD_ID`, then follow the host repository's

@@ -302,6 +302,36 @@ body.reach-mode #info {
   max-height: none; overflow-y: visible;
   pointer-events: none; overflow-wrap: anywhere;
 }
+#reach-earth-locator {
+  position: fixed;
+  z-index: 2;
+  padding-left: 20px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #ff5c5c;
+  font: 500 23px system-ui, sans-serif;
+  text-shadow: 0 1px 4px #050a12, 0 0 5px #050a12;
+}
+#reach-earth-locator::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: #e5edf5;
+  box-shadow: 0 0 4px #050a12;
+}
+#reach-earth-locator::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: 11px;
+  border-top: 1px solid #aebdca;
+}
 body.reach-mode #info[data-side='left'] { left: var(--reach-card-edge, 32px); right: auto; transform-origin: left center; }
 body.reach-mode #info[data-side='right'] { right: var(--reach-card-edge, 32px); left: auto; transform-origin: right center; }
 body.reach-mode #info[data-vertical='top'] { top: var(--reach-card-vertical-inset, 48px); bottom: auto; transform: scale(var(--reach-card-scale, 1)); }

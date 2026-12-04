@@ -41,8 +41,15 @@ import { ORC1_ENCOUNTER, ORC1_INFO, reachOrc1Pose } from './ReachV15Orc1';
 import { isReachV15BatchEncounter, REACH_V15_BATCH_INFO, reachV15BatchPose, type ReachV15BatchEncounter } from './ReachV15Stage1Batch';
 import { isReachV15Stage2Encounter, REACH_V15_STAGE2_INFO, reachV15Stage2Pose, type ReachV15Stage2Encounter } from './ReachV15Stage2';
 
-export type ReachDeveloperEncounter = typeof ORC1_ENCOUNTER | ReachV15BatchEncounter | ReachV15Stage2Encounter | ReachV15Stage4Encounter | ReachV15Stage3Encounter | ReachV14Stage4Encounter | ReachV14Stage3Encounter | ReachV14Stage2Encounter | ReachV14Stage1Encounter | ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
-  | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
+import { REACH_WHIRLPOOL_INFO, reachWhirlpoolPose } from './ReachLegacyMaintenance';
+import { isReachV16Encounter, REACH_V16_INFO, reachV16Pose, type ReachV16Encounter } from './ReachV16Stage1';
+
+import { isReachV16Stage4Encounter, REACH_V16_STAGE4_INFO, reachV16Stage4Pose, type ReachV16Stage4Encounter } from './ReachV16Stage4';
+import { isReachV16Stage3Encounter, REACH_V16_STAGE3_INFO, reachV16Stage3Pose, type ReachV16Stage3Encounter } from './ReachV16Stage3';
+import { isReachV16Stage2Encounter, REACH_V16_STAGE2_INFO, reachV16Stage2Pose, reachMilkyWayAxes, type ReachV16Stage2Encounter } from './ReachV16Stage2';
+
+export type ReachDeveloperEncounter = ReachV16Stage4Encounter | ReachV16Stage3Encounter | ReachV16Stage2Encounter | ReachV16Encounter | typeof ORC1_ENCOUNTER | ReachV15BatchEncounter | ReachV15Stage2Encounter | ReachV15Stage4Encounter | ReachV15Stage3Encounter | ReachV14Stage4Encounter | ReachV14Stage3Encounter | ReachV14Stage2Encounter | ReachV14Stage1Encounter | ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
+  | 'whirlpool-companion' | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
 
 export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
   {
@@ -81,6 +88,11 @@ export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
   ...REACH_V14_STAGE3_INFO,
   ...REACH_V14_STAGE4_INFO,
   [ORC1_ENCOUNTER]: ORC1_INFO,
+  ...REACH_V16_INFO,
+  ...REACH_V16_STAGE2_INFO,
+  ...REACH_V16_STAGE3_INFO,
+  ...REACH_V16_STAGE4_INFO,
+  'whirlpool-companion': REACH_WHIRLPOOL_INFO,
   ...REACH_V15_BATCH_INFO,
   ...REACH_V15_STAGE2_INFO,
   ...REACH_V15_STAGE3_INFO,
@@ -118,6 +130,15 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
     return reachV14Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (encounter === ORC1_ENCOUNTER)
     return reachOrc1Pose(center, radius, verticalFovRad, progress, inbound);
+  if (encounter === 'whirlpool-companion') return reachWhirlpoolPose(center,radius,verticalFovRad,progress,inbound);
+  if (isReachV16Stage4Encounter(encounter))
+    return reachV16Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV16Stage3Encounter(encounter))
+    return reachV16Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV16Stage2Encounter(encounter))
+    return reachV16Stage2Pose(encounter, center, radius, verticalFovRad, progress, inbound);
+  if (isReachV16Encounter(encounter))
+    return reachV16Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV15BatchEncounter(encounter))
     return reachV15BatchPose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV15Stage2Encounter(encounter))
@@ -173,7 +194,13 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
 }
 
 export function reachDeveloperAxes(encounter: ReachDeveloperEncounter, center: Vector3, pole?: Vector3) {
-  if (isReachV15Encounter(encounter) || isReachV14Stage1Encounter(encounter) || isReachV14Stage2Encounter(encounter)
+  if (encounter === 'milky-way-exterior') return reachMilkyWayAxes();
+  if (encounter === 'zigzag') {
+    const { direction, up } = reachImageAxes(center, true);
+    return { direction, up, right: new Vector3().crossVectors(up, direction).normalize() };
+  }
+  if (encounter === 'whirlpool-companion') return reachV12Axes(center);
+  if (isReachV16Stage4Encounter(encounter) || isReachV16Stage3Encounter(encounter) || isReachV16Stage2Encounter(encounter) || isReachV16Encounter(encounter) || isReachV15Encounter(encounter) || isReachV14Stage1Encounter(encounter) || isReachV14Stage2Encounter(encounter)
     || isReachV14Stage3Encounter(encounter) || isReachV14Stage4Encounter(encounter))
     return reachV12Axes(center);
   if (isReachV13Stage4Encounter(encounter)) return reachV13Stage4Axes(encounter, center);

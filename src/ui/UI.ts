@@ -1,3 +1,4 @@
+import { REACH_MAINTENANCE_CARDS } from '../reach/ReachLegacyMaintenance';
 import { REACH_CATALOG_EARTH_DISTANCES, reachSolarEarthDistance } from '../reach/ReachEarthDistance';
 import type { CelestialBody } from '../core/CelestialBody';
 import { REACH_ENCOUNTER_IMAGES, type ReachEncounterImage, type ReachEncounterImageId } from '../reach/ReachEncounterImages';
@@ -157,6 +158,7 @@ export class UI {
   readonly tourPanel: TourPanel;
   private lastInfoUpdate = 0;
   private reachInfoId: string | null = null;
+  private earthLocator: HTMLDivElement | null = null;
   private reachInfoHeight = 0;
   private reachInfoAvailableHeight = 0;
   private toastTimer = 0;
@@ -205,9 +207,27 @@ export class UI {
   updateReachInfo(body: CelestialBody | null, starId: StarId | null,
     placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
-    encounterProgress = 0, reachStopId?: string): void {
+    encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
+    earthLocator?: { x: number; y: number; z: number }): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
+    const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
+      ? opacity * Math.max(0, Math.min(1, (0.96 - Math.max(Math.abs(earthLocator.x), Math.abs(earthLocator.y))) / 0.10))
+      : 0;
+    if (earthOpacity > 0 && earthLocator) {
+      if (!this.earthLocator) {
+        this.earthLocator = document.createElement('div');
+        this.earthLocator.id = 'reach-earth-locator';
+        this.earthLocator.textContent = 'Earth';
+        document.body.appendChild(this.earthLocator);
+      }
+      this.earthLocator.hidden = false;
+      this.earthLocator.style.left = `${(earthLocator.x + 1) * 50}%`;
+      this.earthLocator.style.top = `${(1 - earthLocator.y) * 50}%`;
+      this.earthLocator.style.opacity = String(earthOpacity);
+    } else if (this.earthLocator) {
+      this.earthLocator.hidden = true;
+    }
     if (!id || !placement) {
       this.info.hidden = true;
       this.reachInfoId = null;
@@ -261,6 +281,8 @@ export class UI {
       else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex, distance);
       else if (starId) this.renderStarInfo(starId, distance);
       else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position), distance);
+      const maintenanceDescription = legacyMaintenance && reachStopId ? REACH_MAINTENANCE_CARDS[reachStopId] : undefined;
+      if (maintenanceDescription) this.infoDesc.textContent = maintenanceDescription;
     }
   }
 

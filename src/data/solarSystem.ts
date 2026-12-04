@@ -378,9 +378,12 @@ export const SOLAR_SYSTEM: BodyData[] = [
   },
   {
     id: 'haumea', name: 'Haumea', type: 'dwarf', parent: 'sun',
-    radius: 780, flattening: 0.45, mass: 4.006e21, albedo: 0.66, rotationPeriod: 3.9155, tilt: 15,
+    radius: 780, flattening: 0.45, mass: 4.006e21, albedo: 0.66, rotationPeriod: 3.9155,
+    // Ortiz et al. (2017): preferred J2000 pole and a 70 km equatorial ring centred at 2,287 km.
+    pole: { ra: 285.1, dec: -10.6 },
     orbit: helio(43.116, 0.19642, 28.2137, 122.167, 239.041, 218.205, 103_468),
     appearance: { kind: 'terrestrial', seed: 104, landLow: [0.70, 0.70, 0.72], landMid: [0.85, 0.85, 0.87], landHigh: [0.98, 0.98, 1.0], craters: 0.1, roughness: 0.5, variation: 0.3 },
+    rings: { inner: 2252, outer: 2322, color: [0.50, 0.47, 0.43], opacity: 0.38, seed: 104 },
     description: 'Yalnızca 3.9 saatte dönen, bu yüzden elipsoid şeklinde uzamış cüce gezegen. Kendi halka sistemine sahip bilinen ilk trans-Neptün cismi.',
   },
   {

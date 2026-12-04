@@ -122,3 +122,12 @@ checksums are recorded in [the bundled image inventory](public/reach-encounters/
 
 [ESA/Hubble reuse terms](https://esahubble.org/copyright/) and
 [ESA/Webb reuse terms](https://esawebb.org/copyright/).
+
+## Reach V16 continuum reconstructions
+
+The atlas textures for Einstein Zigzag's foreground galaxy, the host of
+AT 2019qiz, and the Sombrero Galaxy are original procedural continuum images.
+The observations informed the shapes and placement. The textures contain no
+copied observational imagery. [Einstein Zigzag spectroscopy](https://doi.org/10.1051/0004-6361/202452970),
+[AT 2019qiz photometry](https://doi.org/10.1093/mnras/staa2824),
+[Sombrero optical morphology](https://science.nasa.gov/asset/hubble/the-majestic-sombrero-galaxy-m104/).

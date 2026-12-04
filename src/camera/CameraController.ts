@@ -391,7 +391,7 @@ export class CameraController {
         if (ap.kind === 'goto' && tgt) {
           this.mode = 'orbit';
           this.setReference(tgt);
-          this.lookAt(tgt.position);
+          if (!ap.pointAim) this.lookAt(tgt.position);
         } else if (ap.kind === 'gotoPoint' && ap.anchor && ap.point) {
           // settle into orbit around the point so drag / wheel keep working
           this.anchor = { position: ap.point.clone(), radius: ap.anchor.radius, name: ap.anchor.name };

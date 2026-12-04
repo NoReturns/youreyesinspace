@@ -26,6 +26,7 @@ export interface ReachStop extends ReachTimingDestination {
   blackHolePresentation?: { observationDistanceRadii: number; inclinationDeg: number };
   /** Catalogue-relative orientation for authored galaxy encounters. */
   galaxyPresentation?: 'edge-on' | 'face-on';
+  legacyMaintenance?: true;
   encounterImage?: ReachEncounterImageId;
   /** Authored spatial treatment shared by production stops and isolated review routes. */
   developerEncounter?: ReachDeveloperEncounter;

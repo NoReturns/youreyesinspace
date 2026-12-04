@@ -124,18 +124,35 @@ assert.match(ui, /const photo = LANDMARK_IMAGES\[d\.id\]/);
 
 const { REACH_PRODUCTION_ROUTE, REACH_DEVELOPER_INFO, REACH_CATALOG_EARTH_DISTANCES, destinationRef,
   isReachEarthDistance, reachSolarEarthDistance } = module.exports;
+// V16 cards qualify reconstructed, adopted and host distances explicitly.
+const qualifiedV16 = new Set([
+  'About 350 light-years (adopted)',
+  'About 2,300 light-years (adopted)',
+  'About 2,400 light-years (parallax estimate)',
+  'About 4,800 light-years (associated pulsar estimate)',
+  'About 7,800 light-years (adopted study distance)',
+  'About 10,400 light-years (model-dependent expansion estimate)',
+  'About 26,700 light-years to the Galactic centre',
+  'About 162,000 light-years (Large Magellanic Cloud)',
+  'About 180,000 light-years (near-end distance proxy)',
+  'About 55 million light-years (adopted Virgo distance)',
+  'About 131 million light-years (kinematic study distance)',
+  'About 4.1 billion light-years to the lens (light-travel distance)',
+  'Foreground lens about 2.3 billion light-years (light-travel distance)',
+  'About 200 million light-years (adopted)',
+]);
 const distances = REACH_PRODUCTION_ROUTE.stops.map(stop => {
   const ref = destinationRef(stop);
   const solarKm = stop.id === 'earth' ? 0 : 384_400;
   const distance = REACH_DEVELOPER_INFO[stop.developerEncounter]?.distance ?? REACH_CATALOG_EARTH_DISTANCES[stop.id]
     ?? (ref.kind === 'body' && ref.systemId === 'c0' ? reachSolarEarthDistance(solarKm) : '');
-  assert.ok(isReachEarthDistance(distance), `${stop.id}: invalid Earth distance "${distance}"`);
+  assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), `${stop.id}: invalid Earth distance "${distance}"`);
   return distance;
 });
-assert.equal(distances.length, 207);
+assert.equal(distances.length, 230);
 assert.equal(distances[0], '0 km');
 for (const { distance } of Object.values(REACH_DEVELOPER_INFO))
-  assert.ok(isReachEarthDistance(distance), distance);
+  assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), distance);
 for (const invalid of ['', 'Redshift 1.14', 'In the Fireworks Galaxy', 'Light traveled about 3.5 billion years',
   'About 14 million light-years, assuming proximity to M94', '35', 'About 3 km and redshift 1.14', '10 million ly?'])
   assert.equal(isReachEarthDistance(invalid), false, invalid);
@@ -144,4 +161,4 @@ assert.equal(reachSolarEarthDistance(149_597_870.7), 'About 1 AU (simulated posi
 assert.throws(() => reachSolarEarthDistance(Infinity));
 assert.throws(() => reachSolarEarthDistance(-1));
 
-console.log('PASS 207 Earth distance entries, malformed value rejection, card layout, provenance and explorer controls');
+console.log('PASS 230 Earth distance entries, malformed value rejection, card layout, provenance and explorer controls');

@@ -1,12 +1,13 @@
 import {
-  AdditiveBlending, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry,
+  AdditiveBlending, Matrix4, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry,
   Scene, SRGBColorSpace, Texture, Vector3,
 } from 'three';
 import { PARSEC_KM, SKY_RADIUS_KM } from '../core/constants';
 import type { GalaxyModel } from '../galaxy/GalaxyModel';
+import { reachSombreroVantage } from './ReachLegacyMaintenance';
 import { REACH_ENCOUNTER_IMAGES, reachImageOrientation, type ReachEncounterImageId } from './ReachEncounterImages';
 
-interface ImageTarget { imageId: ReachEncounterImageId; model: GalaxyModel; departing: boolean }
+interface ImageTarget { imageId: ReachEncounterImageId; model: Pick<GalaxyModel, 'center' | 'radius'> & Partial<Pick<GalaxyModel, 'basis'>>; departing: boolean }
 
 /** One texture per view. Placement and distance-based opacity are derived from the shared camera pose. */
 export class ReachEncounterImageView {
@@ -47,15 +48,23 @@ export class ReachEncounterImageView {
     this.relative.copy(model.center).sub(camPc).multiplyScalar(PARSEC_KM);
     const distance = this.relative.length();
     const longEdge = image.longEdgeRadii * model.radius * PARSEC_KM;
-    const distanceMix = 1 - MathUtils.smoothstep(distance / longEdge, 3.05, 6.25);
-    if (departing && distanceMix < 0.001) {
+    const sombrero = imageId === 'sombrero-optical';
+    const previewContinuum = imageId === 'zigzag-lens' || imageId === 'qiz-host' || sombrero;
+    const visibleRadius = imageId === 'qiz-host' ? 16 : 15;
+    const distanceMix = previewContinuum
+      ? 1 - MathUtils.smoothstep(distance / (model.radius * PARSEC_KM), visibleRadius, visibleRadius + 3)
+      : 1 - MathUtils.smoothstep(distance / longEdge, 3.05, 6.25);
+    if ((departing || previewContinuum) && distanceMix < 0.001) {
       this.clear();
       return 0;
     }
     if (imageId !== this.imageId) {
       this.clear();
       this.imageId = imageId;
-      reachImageOrientation(model.center, this.mesh.quaternion);
+      if (sombrero && model.basis) {
+        const { direction,up } = reachSombreroVantage({ center:model.center, radius:model.radius, basis:model.basis },Math.PI/4);
+        this.mesh.quaternion.setFromRotationMatrix(new Matrix4().lookAt(direction,new Vector3(),up));
+      } else reachImageOrientation(model.center, this.mesh.quaternion, imageId === 'zigzag-lens');
       this.normal.set(0, 0, 1).applyQuaternion(this.mesh.quaternion);
       void this.load(image.file);
     }
@@ -63,7 +72,7 @@ export class ReachEncounterImageView {
 
     const facing = -this.relative.dot(this.normal) / Math.max(1, distance);
     const mix = distanceMix * MathUtils.smoothstep(facing, 0.55, 0.93)
-      * MathUtils.smoothstep(performance.now() - this.readyAt, 0, 350);
+      * (previewContinuum ? 1 : MathUtils.smoothstep(performance.now() - this.readyAt, 0, 350));
     this.mesh.material.opacity = mix;
     this.mesh.visible = mix > 0.001;
     if (this.mesh.visible) {

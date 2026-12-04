@@ -1,6 +1,7 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Points, Scene, ShaderMaterial, Vector3, Vector4,
 } from 'three';
+import type { Engine } from '../core/Engine';
 import { SKY_RADIUS_KM } from '../core/constants';
 import { Rng } from '../gen/SystemGenerator';
 import { GalaxyModel, POPULATION_COLOR } from '../galaxy/GalaxyModel';
@@ -21,8 +22,11 @@ export class GalaxyCloud {
   readonly blobRadius: number;
   private readonly mat: ShaderMaterial;
   readonly center = new Vector3();
+  private preparing = false;
+  private disposed = false;
 
-  constructor(readonly galaxyIndex: number, readonly model: GalaxyModel, scene: Scene, count: number, maxPointPx: number) {
+  constructor(readonly galaxyIndex: number, readonly model: GalaxyModel, scene: Scene, count: number, maxPointPx: number,
+    private readonly opticalDust?: 'needle' | 'sombrero') {
     const rng = new Rng(model.p.seed ^ 0x9e3779b9);
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
@@ -30,12 +34,25 @@ export class GalaxyCloud {
     const v = new Vector3();
     for (let i = 0; i < count; i++) {
       const pop = model.sample(rng, v);
+      let opticalWeight = 1;
+      if (opticalDust === 'sombrero') {
+        const radius = Math.hypot(v.x,v.z,pop === 'bulge' ? v.y/.7 : 0) / model.radius;
+        const edge = pop === 'bulge' ? .6 : 1.3;
+        // The base sampler caps the outer tail onto a single radius. Spread
+        // those points in a low-brightness tail to avoid a sharp halo rim.
+        if (radius >= edge - 1e-6) {
+          const tail = Math.abs(Math.sin(i * 12.9898));
+          v.multiplyScalar(.65 + .58 * tail);
+          opticalWeight = .22 * (1 - .73 * tail);
+        }
+        if (pop === 'bulge') v.multiplyScalar(1 + .95 * Math.min(radius, .61));
+      }
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
       const c = POPULATION_COLOR[pop];
       const j = rng.range(0.9, 1.1);
       col[i * 3] = c[0] * j; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2] / j;
       w[i] = pop === 'bulge' ? 1.3 : pop === 'hii' ? 1.5 : pop === 'arm' ? 1.15 : 1.0;
-      w[i] *= rng.range(0.6, 1.4);
+      w[i] *= rng.range(0.6, 1.4) * opticalWeight;
     }
     this.blobRadius = model.radius / 140;
     // per-blob alpha: total light ∝ L/N, spread over the blob area
@@ -47,7 +64,8 @@ export class GalaxyCloud {
     this.mat = new ShaderMaterial({
       vertexShader: Shaders.galaxyCloudVert,
       fragmentShader: Shaders.pointsFrag,
-      defines: { STAR_POINTS: 1, ADAPTIVE_CLOUD_POINTS: 1 },
+      defines: { STAR_POINTS: 1, ADAPTIVE_CLOUD_POINTS: 1,
+        ...(opticalDust ? { REACH_OPTICAL_DUST: opticalDust === 'sombrero' ? 2 : 1 } : {}) },
       uniforms: {
         uBasis: { value: model.basis },
         uCenterRel: { value: new Vector3() },
@@ -59,6 +77,7 @@ export class GalaxyCloud {
         uFade: { value: 1 },
         uMaxPx: { value: maxPointPx },
         uExtinction: { value: 0 },
+        ...(opticalDust ? { uOpticalCamera: { value: new Vector3() }, uOpticalRadius: { value: model.radius } } : {}),
         uSoftness: { value: 1.0 },
         uTint: { value: new Vector4(...PROCEDURAL_TINT, 0) },
       },
@@ -71,6 +90,20 @@ export class GalaxyCloud {
     this.points.renderOrder = -12;
     scene.add(this.points);
     this.center.copy(model.center);
+  }
+
+  prepare(engine: Engine): void {
+    const probe = new Scene();
+    probe.add(new Points(this.points.geometry,this.mat));
+    const job = engine.prepareEncounterProgram(probe);
+    if (!job) return;
+    this.preparing = true;
+    this.points.visible = false;
+    const ready = () => {
+      probe.clear();
+      if (!this.disposed) this.preparing = false;
+    };
+    void job.then(ready,ready);
   }
 
   /** @param camPc camera (scene pc) */
@@ -93,7 +126,8 @@ export class GalaxyCloud {
       ext = inPlane / (this.model.radius * 0.33);
     }
     u.uExtinction.value = ext;
-    this.points.visible = visible && fade > 0.001;
+    if (this.opticalDust) this.model.toLocal(camPc,u.uOpticalCamera.value).divideScalar(this.model.radius);
+    this.points.visible = visible && !this.preparing && fade > 0.001;
   }
 
   /** Tint the cloud green when it belongs to a procedural (non-catalogue) galaxy */
@@ -106,6 +140,7 @@ export class GalaxyCloud {
   }
 
   dispose(scene: Scene): void {
+    this.disposed = true;
     scene.remove(this.points);
     this.points.geometry.dispose();
     this.mat.dispose();
