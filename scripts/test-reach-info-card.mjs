@@ -121,6 +121,8 @@ assert.match(ui, /if \(k === 'Görünür kadir'\) rows\.push\(\['Katalog görün
 const landmarks = readFileSync('src/data/landmarks.ts', 'utf8');
 assert.match(landmarks, /id: 'l-30dor'[\s\S]*?facts: \{ 'Uzaklık': '49,6 kpc \(LMC\)'/);
 assert.match(ui, /const photo = LANDMARK_IMAGES\[d\.id\]/);
+assert.match(ui, /isReachV17Body\(stage1\)[\s\S]{0,200}reachSolarEarthDistance\(body\.position\.distanceTo\(home\.position\)\)/);
+assert.match(ui, /isReachV17Body\(stage1\)[\s\S]{0,200}reachSolarEarthDistance\(body\.position\.distanceTo\(home\.position\)\)/);
 
 const { REACH_PRODUCTION_ROUTE, REACH_DEVELOPER_INFO, REACH_CATALOG_EARTH_DISTANCES, destinationRef,
   isReachEarthDistance, reachSolarEarthDistance } = module.exports;
@@ -140,19 +142,30 @@ const qualifiedV16 = new Set([
   'About 4.1 billion light-years to the lens (light-travel distance)',
   'Foreground lens about 2.3 billion light-years (light-travel distance)',
   'About 200 million light-years (adopted)',
+  // V17 cards keep their accepted qualifiers.
+  'About 400 light-years (adopted; published values reach 500)',
+  'About 3,400 light-years (adopted)',
+  'About 5,000 light-years (orbital; other values reach 6,000)',
+  'About 26,700 light-years (adopted Galactic Centre distance)',
+  'About 1,270 light-years (other values reach 1,330)',
+  'About 3,000 light-years (uncertain by a third or more)',
+  'About 800 light-years at its nearest',
 ]);
+// Arrokoth and 67P cards measure the simulated geocentric separation at runtime (UI.ts).
+const solarCards = new Set(['arrokoth', 'comet-67p']);
 const distances = REACH_PRODUCTION_ROUTE.stops.map(stop => {
   const ref = destinationRef(stop);
   const solarKm = stop.id === 'earth' ? 0 : 384_400;
-  const distance = REACH_DEVELOPER_INFO[stop.developerEncounter]?.distance ?? REACH_CATALOG_EARTH_DISTANCES[stop.id]
+  const distance = solarCards.has(stop.id) ? reachSolarEarthDistance(6e9)
+    : REACH_DEVELOPER_INFO[stop.developerEncounter]?.distance ?? REACH_CATALOG_EARTH_DISTANCES[stop.id]
     ?? (ref.kind === 'body' && ref.systemId === 'c0' ? reachSolarEarthDistance(solarKm) : '');
   assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), `${stop.id}: invalid Earth distance "${distance}"`);
   return distance;
 });
-assert.equal(distances.length, 230);
+assert.equal(distances.length, 250);
 assert.equal(distances[0], '0 km');
-for (const { distance } of Object.values(REACH_DEVELOPER_INFO))
-  assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), distance);
+for (const [key, { distance }] of Object.entries(REACH_DEVELOPER_INFO))
+  if (!['arrokoth', 'comet67p'].includes(key)) assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), distance);
 for (const invalid of ['', 'Redshift 1.14', 'In the Fireworks Galaxy', 'Light traveled about 3.5 billion years',
   'About 14 million light-years, assuming proximity to M94', '35', 'About 3 km and redshift 1.14', '10 million ly?'])
   assert.equal(isReachEarthDistance(invalid), false, invalid);
@@ -161,4 +174,4 @@ assert.equal(reachSolarEarthDistance(149_597_870.7), 'About 1 AU (simulated posi
 assert.throws(() => reachSolarEarthDistance(Infinity));
 assert.throws(() => reachSolarEarthDistance(-1));
 
-console.log('PASS 230 Earth distance entries, malformed value rejection, card layout, provenance and explorer controls');
+console.log('PASS 250 Earth distance entries, malformed value rejection, card layout, provenance and explorer controls');

@@ -1,6 +1,6 @@
 import type { BodyData, JplElements, SimpleElements } from './types';
 import type { GeneratedBelt } from '../gen/SystemGenerator';
-import { J2000_JD } from '../core/constants';
+import { AU_KM, J2000_JD } from '../core/constants';
 import { SPACECRAFT } from './spacecraft';
 
 /* ------------------------------------------------------------------ */
@@ -31,6 +31,11 @@ function moonOrbit(
 
 function helio(a: number, e: number, i: number, node: number, argPeri: number, M0: number, period: number, epoch = J2000_JD): SimpleElements {
   return { kind: 'simple', a: a * 149597870.7, e, i, node, argPeri, M0, epoch, period, frame: 'ecliptic' };
+}
+
+/** Osculating elements from JPL Horizons for 2026 December 4. */
+function horizons2026(a: number, e: number, i: number, node: number, argPeri: number, M0: number, period: number): SimpleElements {
+  return { kind: 'simple', a: a * AU_KM, e, i, node, argPeri, M0, epoch: 2461378.5, period, frame: 'ecliptic' };
 }
 
 const GRAY: [number, number, number] = [0.42, 0.41, 0.40];
@@ -405,6 +410,21 @@ export const SOLAR_SYSTEM: BodyData[] = [
 
   /* ---------------- Spacecraft ---------------- */
   ...SPACECRAFT,
+
+  /* ---------------- V17 irregular bodies ---------------- */
+  // Listed last, where the accepted V17 previews placed them. Each names an authored shape; without one it draws as a spheroid.
+  {
+    id: 'arrokoth', name: 'Arrokoth', type: 'asteroid', parent: 'sun', shape: 'arrokoth', radius: 9.948, mass: 2.06e15,
+    albedo: .21, rotationPeriod: 15.4453, pole: { ra: 319.37, dec: -25.588 },
+    orbit: horizons2026(44.0558675, .03515868, 2.45142077, 159.0201393, 188.1367562, 312.2484366, 106808.0689),
+    appearance: { kind: 'terrestrial', seed: 486, landLow: [.16, .09, .07], landMid: [.28, .17, .12], landHigh: [.42, .28, .21], craters: .2, roughness: 1, variation: .3 },
+  },
+  {
+    id: 'comet-67p', name: '67P/Churyumov-Gerasimenko', type: 'comet', parent: 'sun', shape: 'comet67p', radius: 1.65, mass: 9.982e12,
+    albedo: .06, rotationPeriod: 12.4041, pole: { ra: 69.54, dec: 64.11 },
+    orbit: horizons2026(3.458972205, .6494495673, 3.865911835, 36.28398829, 22.24097516, 284.5333365, 2349.735808),
+    appearance: { kind: 'terrestrial', seed: 67, landLow: [.06, .055, .05], landMid: [.12, .11, .10], landHigh: [.2, .19, .18], craters: .2, roughness: 2, variation: .3 },
+  },
 ];
 
 export const PLANET_HOTKEYS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'sun'];

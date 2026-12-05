@@ -31,7 +31,7 @@ export const REACH_TIMING: Record<ReachTimingMode, ReachTimingConfig> = {
 
 // Outer planets, dwarf planets, asteroids, the comet, and the return to the Sun.
 const DISTANT_STOPS = new Set([
-  'vesta', 'ceres', 'uranus', 'neptune', 'pluto', 'haumea', 'makemake', 'eris', 'halley', 'sun',
+  'vesta', 'ceres', 'uranus', 'neptune', 'pluto', 'haumea', 'makemake', 'eris', 'halley', 'sun', 'arrokoth', 'comet-67p',
 ]);
 const NEAR_EARTH_PROBES = new Set(['iss', 'hubble', 'jwst']);
 

@@ -49,6 +49,8 @@ import { isReachV14Stage2Encounter, REACH_V14_STAGE2_LANDMARKS } from './reach/R
 import { isReachV14Stage3Encounter, REACH_V14_STAGE3_LANDMARKS, REACH_V14_TURNAROUND_REVIEWS } from './reach/ReachV14Stage3';
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS, reachV14TransientZoom } from './reach/ReachV14Stage4';
 import { isReachV15Encounter, REACH_V15_LANDMARKS } from './reach/ReachV15Preview';
+import { isReachV17Encounter, REACH_V17_LANDMARKS, reachV17Quiet } from './reach/ReachV17';
+import { isReachV17Body, REACH_V17_BODIES, turnReachV17Body } from './reach/ReachV17Stage3';
 import { isReachV16Encounter, REACH_V16_LANDMARKS } from './reach/ReachV16Stage1';
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_LANDMARKS } from './reach/ReachV16Stage4';
 import { isReachV16Stage3Encounter, REACH_V16_STAGE3_LANDMARKS } from './reach/ReachV16Stage3';
@@ -163,12 +165,14 @@ const REACH_SPATIAL_LANDMARKS = REACH_SPATIAL_ENCOUNTERS
     ...REACH_V12_STAGE4_LANDMARKS, ...REACH_V13_STAGE1_LANDMARKS, ...REACH_V13_STAGE2_LANDMARKS,
     ...REACH_V13_STAGE3_LANDMARKS, ...REACH_V13_STAGE4_LANDMARKS, ...REACH_V14_STAGE1_LANDMARKS,
     ...REACH_V14_STAGE2_LANDMARKS, ...REACH_V14_STAGE3_LANDMARKS, ...REACH_V14_STAGE4_LANDMARKS,
-    ...REACH_V15_LANDMARKS, ...REACH_V16_LANDMARKS, ...REACH_V16_STAGE2_LANDMARKS, ...REACH_V16_STAGE3_LANDMARKS, ...REACH_V16_STAGE4_LANDMARKS]
+    ...REACH_V15_LANDMARKS, ...REACH_V16_LANDMARKS, ...REACH_V16_STAGE2_LANDMARKS, ...REACH_V16_STAGE3_LANDMARKS, ...REACH_V16_STAGE4_LANDMARKS, ...REACH_V17_LANDMARKS]
     .filter(landmark => REACH_ROUTE.stops.some(stop => stop.id === landmark.id)) : [];
+// Arrokoth and 67P are permanent catalogue records. They turn only on routes that visit them.
+const REACH_ROUTE_BODIES = REACH_V17_BODIES.filter(body => REACH_ROUTE.stops.some(stop => stop.id === body.id));
 const REACH_NGC1850 = REACH_ROUTE.stops.some(stop => stop.id === 'l-ngc1850');
 const REACH_TIMING_MODE = REACH_PREVIEW_ROUTE ? 'preview'
   : import.meta.env.DEV && new URLSearchParams(window.location.search).get('timing') === 'test'
-    ? 'test' : 'production';
+    ? 'test' : 'production';const _bodyToSun = new Vector3();
 class App implements UIHost {
   readonly universe: Universe;
   readonly time = new TimeSystem();
@@ -369,7 +373,7 @@ class App implements UIHost {
     this.belts = new Belts(scene);
     this.orbits = new OrbitLines(scene);
     this.bodies = new BodyRenderer(scene, this.engine.renderer.capabilities.getMaxAnisotropy(),
-      REACH_MODE ? readReachVisualAssets() : undefined);
+      REACH_MODE ? readReachVisualAssets() : undefined, this.engine);
     this.points = new BodyPoints(scene);
     this.overlay = new Overlay(overlayCanvas);
     this.reachScale = scalePreviewEnabled(import.meta.env.DEV, REACH_MODE, REACH_PREVIEW_ID,
@@ -1678,10 +1682,17 @@ class App implements UIHost {
     if (this.pulse?.active) this.pulse.update(dt, camPos, pxPerRad);
     this.updateFill(dt);
     const g = this.ghost;
+    const bodyTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
+    for (const { id } of REACH_ROUTE_BODIES) {
+      const body = this.universe.get(id);
+      if (body) turnReachV17Body(id, bodyTargetId, shared?.encounterProgress ?? this.reach?.encounterProgress ?? 0,
+        _bodyToSun.copy(body.position).sub(star.position), body.rotation);
+    }
     const bodiesStarted = this.arrivalTrace ? performance.now() : 0;
     this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height, fovRad, star.position, star.radius, this.sunColor, this.time.t / 3600, {
       atmospheres: s.atmospheres, clouds: ov.clouds ?? s.clouds, rings: s.rings, shadows: s.shadows, imagery: s.imagery,
       tileCameras: eng.tileCameras,
+      upcoming: bodyTargetId,
       fill: this.fillOut.size ? this.fillOut : null,
       ghost: g ? { id: g.body.id, alpha: g.alpha * g.alpha * (3 - 2 * g.alpha) } : null,
     });
@@ -1801,7 +1812,7 @@ class App implements UIHost {
 
     const developerTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
     const developerTarget = this.developerEncounterView && REACH_ROUTE.stops.find(
-      stop => stop.id === developerTargetId
+      stop => stop.id === developerTargetId && !isReachV17Body(stop.developerEncounter)
         || stop.developerEncounter === 'eta-homunculus' && developerTargetId === 'l-etacar');
     this.developerEncounterView?.prepareUpcoming(developerTarget?.id ?? null,
       developerTarget?.developerEncounter ?? null, visualPhase === 'NEXT');
@@ -1822,6 +1833,12 @@ class App implements UIHost {
           const remaining = shared?.secondsLeft ?? this.reach!.countdown.secondsLeft;
           const elapsed = REACH_TEST_CRUISE_SECONDS - remaining;
           reveal = reachEncounterEase((elapsed - .55) / 1.1);
+        }
+        // The Sun and the neighbouring stops lie inside the Radcliffe Wave, so distance alone cannot fade it.
+        if (developerTarget.developerEncounter === 'radcliffe') {
+          const remaining = shared?.secondsLeft ?? this.reach!.countdown.secondsLeft;
+          if (visualPhase === 'NEXT') reveal = reachEncounterEase((8 - remaining) / 4);
+          if (visualPhase === 'CRUISE') reveal = reachEncounterEase(remaining / 2.5);
         }
         this.developerEncounterView!.update(developerTarget.developerEncounter, landmark.positionPc, landmark.def.radiusPc,
           this.camPc, pxPerRad, eng.pixelRatio, progress, reveal);
@@ -1880,6 +1897,11 @@ class App implements UIHost {
       if (treatment === 'ar-scorpii' && cloud.galaxyIndex === 0) opacity *= 1 - 0.80 * effectOpacity;
       if (treatment === 'ck-vul' && cloud.galaxyIndex === 0) opacity *= 1 - 0.65 * effectOpacity;
       if (treatment === 'double-pulsar' && cloud.galaxyIndex === 0) opacity *= 1 - 0.88 * effectOpacity;
+      if (treatment && isReachV17Encounter(treatment) && cloud.galaxyIndex === 0)
+        opacity *= 1 - effectOpacity * reachV17Quiet(treatment,
+          (shared ? shared.encounterProgress : this.reach?.encounterProgress) ?? 0);
+      // The resolved Large Magellanic Cloud lies right behind the star.
+      if (treatment === 'wasp121' && cloud.galaxyIndex === 3) opacity *= 1 - effectOpacity;
       if (treatment === 'wlm-sparse' && cloud.galaxyIndex === 9) opacity *= 1 - effectOpacity;
       if (treatment === 'm60-ucd1' && cloud.galaxyIndex === 27) opacity *= 1 - effectOpacity;
       if (treatment === 'barnard-dust' && cloud.galaxyIndex === 7) opacity *= 1 - effectOpacity;
@@ -1887,6 +1909,7 @@ class App implements UIHost {
       cloud.update(this.camPc, pxPerRad, eng.pixelRatio, s.milkyWay, opacity);
     }
     const hidePhoto = effectOpacity < 0.15 ? undefined
+      : treatment === 'barnard68' ? 'l-m8' // It would look like glowing gas inside the cloud.
       : treatment === 'sn1987a-shock' ? 'l-sn1987a' : treatment === 'ngc602-nursery' ? 'l-ngc602'
         : treatment === 'eta-homunculus' ? 'l-carina' : treatment === 'sn1885-absorption' ? 'l-sandr' : undefined;
     this.landmarkSprites.update(this.camPc, pxPerRad, this.universe.current.starId,
@@ -2001,7 +2024,7 @@ class App implements UIHost {
       const spatial = this.developerEncounterView ? observation?.stop.developerEncounter : undefined;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
         // A landmark radius expands as the camera closes in. These authored views reserve a fixed card area.
-        if (observation?.stop.legacyMaintenance || spatial && (isReachV16Stage4Encounter(spatial) || isReachV16Stage3Encounter(spatial) || isReachV16Stage2Encounter(spatial) || isReachV16Encounter(spatial) || isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
+        if (observation?.stop.legacyMaintenance || spatial && (isReachV17Encounter(spatial) || isReachV16Stage4Encounter(spatial) || isReachV16Stage3Encounter(spatial) || isReachV16Stage2Encounter(spatial) || isReachV16Encounter(spatial) || isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
           || isReachV13Stage3Encounter(spatial) || isReachV13Stage4Encounter(spatial)
           || isReachV14Stage1Encounter(spatial) || isReachV14Stage2Encounter(spatial)
           || isReachV14Stage3Encounter(spatial) || isReachV14Stage4Encounter(spatial)))

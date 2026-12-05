@@ -15,6 +15,8 @@ import { reachImagery, type ReachVisualAssets } from '../reach/ReachVisualAssets
 import { Shaders } from './shaders';
 import { stellarConvection, setStellarConvectionPhase } from './StellarConvection';
 import { TileGlobe } from './TileGlobe';
+import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
+import { IRREGULAR_SKINS } from './irregular/skins';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
 
 export interface RenderSettings {
@@ -28,6 +30,8 @@ export interface RenderSettings {
   tileCameras?: readonly Camera[];
   /** tour work light: lift the night side of these bodies (0 = off, 1 = lit as at noon) */
   fill?: ReadonlyMap<string, number> | null;
+  /** Body being flown to. Its authored geometry is built on the way. */
+  upcoming?: string | null;
   /** tour comparison body fading in / out (brightness 0..1) */
   ghost?: { id: string; alpha: number } | null;
 }
@@ -158,12 +162,14 @@ export class BodyView {
   /** streamed imagery layer, replaces the procedural surface once loaded */
   tiles: TileGlobe | null = null;
   imageryActive = false;
+  /** Authored geometry, present only near the body or on the way to it. */
+  irregular: IrregularBody | null = null;
   private cylindricalTexture: Texture | null = null;
 
   private lit: Uniforms[] = [];
 
   constructor(body: CelestialBody, sphereGeo: SphereGeometry, starRadius: number, maxAnisotropy = 1,
-    reachVisuals?: ReachVisualAssets) {
+    reachVisuals?: ReachVisualAssets, private readonly irregularHost?: IrregularHost) {
     this.body = body;
     const d = body.data;
     const a = d.appearance;
@@ -433,7 +439,32 @@ export class BodyView {
     this.group.add(this.beams);
   }
 
+  /** Build authored geometry on the way in, hand over from the spheroid, and release it on the way out. */
+  private updateIrregular(upcoming: string | null | undefined, sunRel: Vector3): void {
+    const shape = this.body.data.shape;
+    if (!shape || !this.irregularHost) return;
+    if (!this.irregular && (upcoming === this.body.id || this.apparentRadiusPx > 1.2))
+      this.irregular = new IrregularBody(shape, IRREGULAR_SKINS[shape], this.lit[0], this.irregularHost);
+    else if (this.irregular && upcoming !== this.body.id && this.apparentRadiusPx < .6) {
+      this.irregular.dispose();
+      this.irregular = null;
+    }
+    const own = this.irregular;
+    // A restart can land beside the body before its shape exists. Building it here would stop the picture for seconds,
+    // so show the sky until the worker delivers. The spheroid stands in only while it is too small to have a shape.
+    const near = this.apparentRadiusPx > 4;
+    if (own && !own.visible && near && own.overdue) own.finish();
+    if (own?.mesh && own.visible && !own.mesh.parent) {
+      this.group.add(own.mesh);
+      if (near) own.emerge();
+    }
+    if (own) this.lit[0].uAlpha.value *= own.light01;
+    this.surface!.visible = !own?.mesh?.parent && !(own && near);
+    if (own?.mesh && this.meshVisible) own.castShadows(_v2.copy(sunRel).sub(this.relPos), this.body.rotation);
+  }
+
   dispose(scene: Scene): void {
+    this.irregular?.dispose();
     scene.remove(this.group);
     if (this.atmosphere) scene.remove(this.atmosphere);
     if (this.corona) { scene.remove(this.corona); this.corona.geometry.dispose(); }
@@ -565,6 +596,7 @@ export class BodyView {
         lit.uRing.value.set(0, 0, 0, 0);
       }
     }
+    this.updateIrregular(settings.upcoming, _v);
     if (this.surfaceMat) {
       this.surfaceMat.uniforms.uTime.value = time;
       const phase = this.surfaceMat.uniforms.uConvectionPhase;
@@ -686,7 +718,7 @@ export class BodyRenderer {
   imageryCredit: string | null = null;
 
   constructor(private readonly scene: Scene, private readonly maxAnisotropy = 1,
-    private readonly reachVisuals?: ReachVisualAssets) {
+    private readonly reachVisuals?: ReachVisualAssets, private readonly irregularHost?: IrregularHost) {
     this.sunLight.target.position.set(0, 0, 0);
     scene.add(this.sunLight, this.sunLight.target, this.fillLight);
   }
@@ -698,7 +730,7 @@ export class BodyRenderer {
     this.byId.clear();
     const star = system.star;
     for (const b of system.bodies) {
-      const v = new BodyView(b, this.sphereGeo, star.radius, this.maxAnisotropy, this.reachVisuals);
+      const v = new BodyView(b, this.sphereGeo, star.radius, this.maxAnisotropy, this.reachVisuals, this.irregularHost);
       v.addTo(this.scene);
       this.views.push(v);
       this.byId.set(b.id, v);
@@ -709,7 +741,7 @@ export class BodyRenderer {
   /** Add a view for a body created at runtime (mission vehicles). */
   addBody(b: CelestialBody, system: StarSystem): BodyView {
     this.removeBody(b.id);
-    const v = new BodyView(b, this.sphereGeo, system.star.radius, this.maxAnisotropy, this.reachVisuals);
+    const v = new BodyView(b, this.sphereGeo, system.star.radius, this.maxAnisotropy, this.reachVisuals, this.irregularHost);
     v.addTo(this.scene);
     v.computeOccluders();
     this.views.push(v);

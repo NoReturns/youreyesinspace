@@ -131,3 +131,14 @@ The observations informed the shapes and placement. The textures contain no
 copied observational imagery. [Einstein Zigzag spectroscopy](https://doi.org/10.1051/0004-6361/202452970),
 [AT 2019qiz photometry](https://doi.org/10.1093/mnras/staa2824),
 [Sombrero optical morphology](https://science.nasa.gov/asset/hubble/the-majestic-sombrero-galaxy-m104/).
+
+## Reach V17 encounters
+
+The 20 V17 encounters, including the Arrokoth and Comet 67P nuclei, are
+original procedural geometry and shaders. They contain no copied observational
+imagery, textures, shape models or code. Published measurements set sizes,
+orientations, orbits and placement. The Radcliffe Wave uses CC0 cloud positions
+from [doi:10.7910/DVN/07L7YZ](https://doi.org/10.7910/DVN/07L7YZ) and
+[doi:10.7910/DVN/K16GQX](https://doi.org/10.7910/DVN/K16GQX). Arrokoth's shape
+follows [Porter et al. 2026](https://arxiv.org/abs/2605.30069); orbital elements
+for both bodies come from JPL Horizons.

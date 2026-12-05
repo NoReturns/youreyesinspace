@@ -19,7 +19,7 @@ const release = JSON.parse(readFileSync('scripts/reach-production-release.json',
 // Each module's exported landmark lists are collected below, so a new stage needs one line here.
 const landmarkModules = ['ReachStage1', 'ReachStage2', 'ReachStage3',
   ...[12, 13, 14].flatMap(version => [1, 2, 3, 4].map(stage => `ReachV${version}Stage${stage}`)),
-  'ReachV15Preview', ...[1, 2, 3, 4].map(stage => `ReachV16Stage${stage}`)];
+  'ReachV15Preview', ...[16, 17].flatMap(version => [1, 2, 3, 4].map(stage => `ReachV${version}Stage${stage}`))];
 const entry = `
   export * as director from './src/reach/ReachVoyageDirector.ts';
   export * as journey from './src/reach/JourneyState.ts';
@@ -55,7 +55,7 @@ new Function('require', 'module', 'exports', output.output[0].code)(
   module, module.exports);
 const { director: directorModule, journey, fireworks: { FIREWORKS_EVENTS, FIREWORKS_PULSE_SECONDS, fireworksCue },
   createAlphaCentauriPreviewSystem, CameraController, TimeSystem, Universe, StarCatalog, ReachTiming } = module.exports;
-const { ReachVoyageDirector, REACH_PRODUCTION_ROUTE: route, REACH_V15_ROUTE, REACH_V14_ROUTE, REACH_V13_ROUTE,
+const { ReachVoyageDirector, REACH_PRODUCTION_ROUTE: route, REACH_V16_ROUTE, REACH_V15_ROUTE, REACH_V14_ROUTE, REACH_V13_ROUTE,
   REACH_DESTINATION_JUMP_STOPS, reachDestinationTestRoute, reachSpatialObservationSeconds } = directorModule;
 const { parseReachJourney, inspectReachJourneyStore, saveReachJourney, LocalStorageReachJourneyStore,
   REACH_JOURNEY_KEY } = journey;
@@ -253,7 +253,7 @@ for (let roundTrips = 1; roundTrips <= enduranceTrips; roundTrips++) {
 console.log('PASS', highTotals.length, 'checkpoints above', formerLimitKm, 'km and', enduranceTrips, 'accumulated trips');
 
 // Earlier journeys stay in their own slots and cannot restore as this release.
-const keys = new Map([[13, REACH_V13_ROUTE], [14, REACH_V14_ROUTE], [15, REACH_V15_ROUTE]].map(([version, selected]) =>
+const keys = new Map([[13, REACH_V13_ROUTE], [14, REACH_V14_ROUTE], [15, REACH_V15_ROUTE], [16, REACH_V16_ROUTE]].map(([version, selected]) =>
   [`the-reach:journey:v${version}`, JSON.stringify(make(null, selected).director.capture())]));
 const retained = new Map(keys);
 for (const raw of retained.values()) assert.equal(parseReachJourney(raw, route, () => true), null);

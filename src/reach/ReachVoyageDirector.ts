@@ -49,6 +49,11 @@ import { isReachV14Stage4Encounter, REACH_V14_STAGE4_INSERTIONS, REACH_V14_STAGE
   reachV14Stage4ObserveSeconds } from './ReachV14Stage4';
 import { REACH_V14_EXTRAGALACTIC_ORDER } from './ReachV14Route';
 import { isReachV15Encounter, REACH_V15_STOPS } from './ReachV15Preview';
+import { isReachV17Encounter, reachV17Hold } from './ReachV17';
+import { REACH_V17_STAGE1_STOPS } from './ReachV17Stage1';
+import { REACH_V17_STAGE2_STOPS } from './ReachV17Stage2';
+import { isReachV17Body, REACH_V17_STAGE3_STOPS } from './ReachV17Stage3';
+import { REACH_V17_STAGE4_STOPS } from './ReachV17Stage4';
 import { isReachV16Encounter, REACH_V16_STOPS, reachV16Hold } from './ReachV16Stage1';
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_STOPS, reachV16Stage4Hold } from './ReachV16Stage4';
 import { isReachV16Stage3Encounter, REACH_V16_STAGE3_STOPS, reachV16Stage3Hold } from './ReachV16Stage3';
@@ -429,14 +434,58 @@ function legacyMaintenanceStop(stop: Stop): Stop {
   };
 }
 
-export const REACH_PRODUCTION_ROUTE: ReachRoute = {
-  ...REACH_V15_ROUTE, version: REACH_ITINERARY_VERSION,
+/** The installed V16 voyage, kept so V17 insertions are anchored to its exact order. */
+export const REACH_V16_ROUTE: ReachRoute = {
+  ...REACH_V15_ROUTE, version: 16,
   stops: REACH_V15_ROUTE.stops.flatMap(stop => [
     legacyMaintenanceStop(stop), ...(v16Insertions.get(stop.id) ?? []).map(v16Stop),
   ]),
 };
 
+const v17Stops = new Map([
+  ...REACH_V17_STAGE1_STOPS, ...REACH_V17_STAGE2_STOPS, ...REACH_V17_STAGE3_STOPS, ...REACH_V17_STAGE4_STOPS,
+].map(stop => [stop.id, stop]));
+
+// Each V17 stop follows one V16 identity, in outbound order. Some anchors are V16 additions themselves.
+const v17Insertions = new Map<string, string>([
+  ['callisto', 'comet-67p'],
+  ['newhorizons', 'arrokoth'],
+  ['star:c80155', 'l-v17-luhman16'],
+  ['star:c19796', 'l-v17-hr8799'],
+  ['l-v16-red-rectangle', 'l-v17-gworionis'],
+  ['star:c25822', 'l-v17-barnard68'],
+  ['star:c73646', 'l-v17-pds70'],
+  ['l-v16-double-pulsar', 'l-v17-wasp121'],
+  ['l-m42', 'l-v17-hh211'],
+  ['star:c92866', 'l-v17-radcliffe'],
+  ['l-v16-spaghetti', 'l-v17-epsaur'],
+  ['cygx1', 'l-v17-wr140'],
+  ['l-v16-ck-vul', 'l-v17-pa30'],
+  ['l-carina', 'l-v17-llpegasi'],
+  ['l-casa', 'l-v17-ss433'],
+  ['sgra', 'l-v17-radioarc'],
+  ['l-sgr-stream', 'l-v17-africa'],
+  ['l-v14-ngc1275', 'l-v17-threec75'],
+  ['l-v16-dragon-arc', 'l-v17-slug'],
+  ['galaxy:g57', 'l-v17-j1531'],
+]);
+
+function v17Stop(id: string): Stop {
+  const stop = v17Stops.get(id);
+  if (!stop) throw new Error(`Unknown V17 destination ${id}`);
+  return stop;
+}
+
+export const REACH_PRODUCTION_ROUTE: ReachRoute = {
+  ...REACH_V16_ROUTE, version: REACH_ITINERARY_VERSION,
+  stops: REACH_V16_ROUTE.stops.flatMap(stop => {
+    const following = v17Insertions.get(stop.id);
+    return following ? [stop, v17Stop(following)] : [stop];
+  }),
+};
+
 export function reachSpatialObservationSeconds(encounter: ReachDeveloperEncounter): number {
+  if (isReachV17Encounter(encounter)) return reachV17Hold(encounter);
   if (isReachV16Stage4Encounter(encounter)) return reachV16Stage4Hold(encounter);
   if (isReachV16Stage3Encounter(encounter)) return reachV16Stage3Hold(encounter);
   if (isReachV16Stage2Encounter(encounter)) return reachV16Stage2Hold(encounter);
@@ -473,6 +522,8 @@ export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
   ...REACH_V15_STOPS,
   // Tokens 207-229 are allocated once in the V16 outbound order.
   ...Array.from(v16Insertions.values()).flat().map(v16Stop),
+  // Tokens 230-249 are allocated once in the V17 outbound order.
+  ...REACH_PRODUCTION_ROUTE.stops.filter(stop => v17Stops.has(stop.id)),
 ].map(legacyMaintenanceStop);
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -491,11 +542,11 @@ export function reachDestinationTestRoute(fromIndex: number, toIndex: number): R
     stops: [from, REACH_DESTINATION_JUMP_STOPS[toIndex]] };
 }
 
-/** Stage tokens that play one encounter between Earth and the Moon. V17 stops are listed here once authored. */
+/** Stage tokens that play one encounter between Earth and the Moon. */
 export const REACH_SCOPED_PREVIEW_STOPS: ReadonlyMap<string, readonly Stop[]> = new Map<string, readonly Stop[]>([
   ['v16-stage1', REACH_V16_STOPS], ['v16-stage2', REACH_V16_STAGE2_STOPS],
   ['v16-stage3', REACH_V16_STAGE3_STOPS], ['v16-stage4', REACH_V16_STAGE4_STOPS],
-  ['v17-stage1', []], ['v17-stage2', []], ['v17-stage3', []], ['v17-stage4', []],
+  ['v17-stage1', REACH_V17_STAGE1_STOPS], ['v17-stage2', REACH_V17_STAGE2_STOPS], ['v17-stage3', REACH_V17_STAGE3_STOPS], ['v17-stage4', REACH_V17_STAGE4_STOPS],
 ]);
 
 /** Ordered developer queue; the first stop is only the camera's departure source. */
@@ -1017,7 +1068,7 @@ export class ReachVoyageDirector {
         ? this.pointVantage(current,new Vector3())?.aim
         : current.legacyMaintenance && current.blackHolePresentation && flight.up
           ? reachLmcCruiseAim(flight.endDistance,new Vector3().fromArray(flight.up))
-          : point && this.usesAuthoredPointAim(current) ? this.developerPose(current, 0).aim : undefined,
+          : (point || isReachV17Body(current.developerEncounter)) && this.usesAuthoredPointAim(current) ? this.developerPose(current, 0).aim : undefined,
       gentleStart: flight.gentleStart,
       cinematicCruise: flight.cinematicCruise ?? false,
       rollDelta: flight.rollDelta,
@@ -1378,7 +1429,7 @@ export class ReachVoyageDirector {
     // The stored angle is the arrival orientation. The flight owns the transition from
     // its captured start quaternion, so a restart can reconstruct any point in it.
     if (pointVantage?.up) this.camera.autopilot!.up1 = pointVantage.up;
-    if (point && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
+    if ((point || isReachV17Body(stop.developerEncounter)) && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
     if (pair) this.camera.autopilot!.pointAim = pair.aim;
     if (sagittarius || pointVantage?.up || pair) this.rollQuarterTurns = 0;
     else if (!stop.binaryOverview) {
@@ -1507,7 +1558,7 @@ export class ReachVoyageDirector {
   private usesAuthoredPointAim(stop: Stop): boolean {
     return stop.developerEncounter === 'whirlpool-companion' || stop.id.startsWith('l-v13-')
       || (stop.developerEncounter !== undefined
-        && (isReachV16Stage4Encounter(stop.developerEncounter) || isReachV16Stage3Encounter(stop.developerEncounter) || isReachV16Stage2Encounter(stop.developerEncounter) || isReachV16Encounter(stop.developerEncounter) || isReachV15Encounter(stop.developerEncounter) || isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
+        && (isReachV17Encounter(stop.developerEncounter) || isReachV16Stage4Encounter(stop.developerEncounter) || isReachV16Stage3Encounter(stop.developerEncounter) || isReachV16Stage2Encounter(stop.developerEncounter) || isReachV16Encounter(stop.developerEncounter) || isReachV15Encounter(stop.developerEncounter) || isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
           || isReachV14Stage3Encounter(stop.developerEncounter) || isReachV14Stage4Encounter(stop.developerEncounter)));
   }
 

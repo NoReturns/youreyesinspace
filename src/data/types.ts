@@ -1,3 +1,5 @@
+import type { IrregularShapeId } from '../render/irregular/shapes';
+
 export type BodyType = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'comet' | 'barycenter' | 'spacecraft' | 'blackhole' | 'pulsar';
 
 /**
@@ -196,6 +198,8 @@ export interface Rings {
 }
 
 export interface BodyData {
+  /** Authored solid geometry. Without it the body is drawn as a spheroid. */
+  shape?: IrregularShapeId;
   id: string;
   name: string;
   type: BodyType;

@@ -1,3 +1,5 @@
+import { isReachV17Body } from '../reach/ReachV17Stage3';
+import { isReachV17Encounter, REACH_V17_INFO, reachV17Label } from '../reach/ReachV17';
 import { REACH_MAINTENANCE_CARDS } from '../reach/ReachLegacyMaintenance';
 import { REACH_CATALOG_EARTH_DISTANCES, reachSolarEarthDistance } from '../reach/ReachEarthDistance';
 import type { CelestialBody } from '../core/CelestialBody';
@@ -254,10 +256,20 @@ export class UI {
       this.infoType.textContent = info.kind;
       this.infoName.textContent = info.name;
       this.infoParent.textContent = 'Illustrative encounter';
-      const rows: [string, string][] = [['Distance from Earth', info.distance]];
+      const home = isReachV17Body(stage1) ? this.host.universe.current.byId.get('earth') : undefined;
+      const rows: [string, string][] = [['Distance from Earth', home && body
+        ? reachSolarEarthDistance(body.position.distanceTo(home.position)) : info.distance]];
       if (stage1 === 'fireworks-history') {
         this.infoParent.textContent = 'Compressed historical time';
         rows.push(['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
+      }
+      if (isReachV17Encounter(stage1)) {
+        const { observed, reconstructed, artistic } = REACH_V17_INFO[stage1];
+        const view = reachV17Label(stage1, encounterProgress);
+        this.infoParent.textContent = 'Illustrative encounter';
+        if (view) rows.push(view);
+        if ('scale' in REACH_V17_INFO[stage1]) rows.push(['Scale', String(REACH_V17_INFO[stage1].scale)]);
+        rows.push(['Observed', observed], ['Reconstructed', reconstructed], ['Artistic', artistic]);
       }
       if (stage1 === 'sn1993j-radio')
         rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);

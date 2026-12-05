@@ -35,6 +35,9 @@ import { reachV15Stage4Samples } from './ReachV15Stage4Samples';
 import { isReachV16Encounter, reachV16Visibility } from './ReachV16Stage1';
 import { reachV16Stage1Samples } from './ReachV16Stage1Samples';
 import { reachWhirlpoolCompanion } from './ReachLegacyMaintenance';
+import { isReachV17Encounter, reachV17Visibility } from './ReachV17';
+import { makeReachV17Layers, makeReachV17LayerMeshes, reachV17Samples, updateReachV17Layers } from './ReachV17Layers';
+import { isReachV17Stage1Encounter, reachV17BandMix } from './ReachV17Stage1';
 import { isReachV16Stage4Encounter, reachV16Stage4Visibility } from './ReachV16Stage4';
 import { reachV16Stage4Samples } from './ReachV16Stage4Samples';
 import { isReachV16Stage3Encounter, reachV16Stage3Visibility } from './ReachV16Stage3';
@@ -272,6 +275,7 @@ const buildSamples: Record<ReachDeveloperEncounter, (add: Append, rng: Rng, mode
   ...reachV16Stage2Samples,
   ...reachV16Stage3Samples,
   ...reachV16Stage4Samples,
+  ...reachV17Samples,
   'whirlpool-companion': reachWhirlpoolCompanion,
   ...reachStage3Samples,
   'm82-wind': wind, 'sn1987a-shock': shock, 'markarian-chain': chain, 'v838-echo': lightEcho,
@@ -315,6 +319,7 @@ const effectByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {
   'n6946bh1-fade': 52,
   'ngc3314-overlap': 53, 'cloud9-hi': 54, 'dragon-arc': 55,
   '3c236': 56, 'ar-scorpii': 57,
+  barnard68: 61, radioarc: 62,
   'at2019qiz': 58, '3c279': 59, 'double-pulsar': 60,
   'at2018cow-decay': 49, 'at2022cmc-beamed': 50, 'holmberg2x1-knots': 51,
   'ugc3697-warp': 46, 'ngc5291-debris': 47, 'ngc1052df2-clusters': 48,
@@ -359,6 +364,9 @@ uniform float opacity;
 uniform int effect;
 varying vec3 vColor;
 varying float vAlpha;
+#ifdef STAR_POINTS
+varying float vStarSize;
+#endif
 #ifdef REACH_CLOSE_TRANSIENT_OPTICS
 varying float vCloseOptics;
 #endif
@@ -686,6 +694,9 @@ void main() {
     // Stretch the brief conjunction envelope for readability. A alone dips.
     if (channel < 0.5) gain = mix(0.12, 1.0, smoothstep(0.009, 0.036, abs(progress - 0.58)));
   }
+  // Barnard 68 uses transientCue.x for its infrared share. Channel 1 is invisible in visible light.
+  if (effect == 61) gain = transientCue.x * (channel > 0.5 ? 2.6 : 0.7) + (channel > 0.5 ? 0.0 : 1.0);
+  if (effect == 62) gain = 1.0 - transientCue.x;
   vec3 rel = basis * point + center;
   if (effect == 16 && channel >= 0.0)
     gain = channel == transientCue.x ? transientCue.y : 0.0;
@@ -733,6 +744,12 @@ void main() {
   }
   if (effect == 3) gain *= smoothstep(0.035, 0.13, distance);
   vAlpha = sampleParams.y * opacity * gain * min(1.0, rawPx * rawPx / 2.72);
+#ifdef STAR_POINTS
+  // The catalogue star kernel conserves light below three pixels.
+  vStarSize = min(rawPx, 30.0);
+  gl_PointSize = max(vStarSize, 3.0);
+  vAlpha = sampleParams.y * opacity * gain;
+#endif
   #include <logdepthbuf_vertex>
 }
 `;
@@ -742,6 +759,10 @@ type EncounterProgram = {
   getUniforms(): unknown;
   getAttributes(): unknown;
 };
+
+function frameUniforms({ uniforms: { basis, center, pxPerRad, skyRadius, opacity } }: ShaderMaterial) {
+  return { basis, center, pxPerRad, skyRadius, opacity };
+}
 
 function makePointGeometry(positions: Float32Array<ArrayBuffer>, colors: Float32Array<ArrayBuffer>,
   params: Float32Array<ArrayBuffer>): BufferGeometry {
@@ -757,13 +778,15 @@ export class ReachDeveloperEncounterView {
   private points: Points<BufferGeometry, ShaderMaterial> | null = null;
   private donor: Mesh<SphereGeometry, ShaderMaterial> | null = null;
   private contactSurface: Mesh<SphereGeometry, ShaderMaterial> | null = null;
+  private layers: Mesh[] = [];
+  private layerMaterials: ShaderMaterial[] = [];
   private readonly relative = new Vector3();
   private readonly movingBasis = new Matrix4();
   opacity = 0;
 
   private attempted: string | null = null;
   private prepared: { encounter: ReachDeveloperEncounter; material: ShaderMaterial;
-    timer: number } | null = null;
+    layers: ShaderMaterial[]; timer: number } | null = null;
 
   constructor(private readonly scene: Scene, private readonly engine: Engine) {
     const canvas = engine.renderer.domElement;
@@ -787,7 +810,9 @@ export class ReachDeveloperEncounterView {
     const geometry = makePointGeometry(empty, empty, empty);
     const probe = new Scene();
     probe.add(new Points(geometry, material));
-    const attempt = { encounter, material, timer: 0 };
+    const layers = isReachV17Encounter(encounter) ? makeReachV17Layers(encounter, frameUniforms(material)) : [];
+    for (const layer of layers) probe.add(new Mesh(geometry, layer));
+    const attempt = { encounter, material, layers, timer: 0 };
     this.prepared = attempt;
     attempt.timer = window.setTimeout(() => {
       if (this.prepared === attempt) this.cancelPreparation();
@@ -797,11 +822,13 @@ export class ReachDeveloperEncounterView {
       if (!compiled) { this.cancelPreparation(); return; }
       void compiled.then(() => {
         if (this.prepared !== attempt || renderer.getContext().isContextLost()) return;
-        const program = (renderer.properties.get(material) as { currentProgram?: EncounterProgram }).currentProgram;
-        if (!program?.isReady()) { this.cancelPreparation(); return; }
-        // Three defers shader diagnostics and reflection until first use.
-        program.getUniforms();
-        program.getAttributes();
+        for (const entry of [material, ...layers]) {
+          const program = (renderer.properties.get(entry) as { currentProgram?: EncounterProgram }).currentProgram;
+          if (!program?.isReady()) { this.cancelPreparation(); return; }
+          // Three defers shader diagnostics and reflection until first use.
+          program.getUniforms();
+          program.getAttributes();
+        }
         window.clearTimeout(attempt.timer);
       }).catch(() => {
         if (this.prepared === attempt) this.cancelPreparation();
@@ -819,6 +846,7 @@ export class ReachDeveloperEncounterView {
     this.prepared = null;
     window.clearTimeout(attempt.timer);
     attempt.material.dispose();
+    for (const layer of attempt.layers) layer.dispose();
   }
 
   get residentPoints(): number { return this.points?.geometry.getAttribute('position').count ?? 0; }
@@ -827,7 +855,8 @@ export class ReachDeveloperEncounterView {
     cameraPc: Vector3, pxPerRad: number, pixelRatio: number, progress: number, phaseOpacity = 1,
     pole?: Vector3, galaxy?: GalaxyModel): void {
     this.relative.copy(centerPc).sub(cameraPc).divideScalar(radiusPc);
-    const visibleRadius = isReachV16Stage4Encounter(encounter) ? reachV16Stage4Visibility(encounter)
+    const visibleRadius = isReachV17Encounter(encounter) ? reachV17Visibility(encounter)
+      : isReachV16Stage4Encounter(encounter) ? reachV16Stage4Visibility(encounter)
       : isReachV16Stage3Encounter(encounter) ? reachV16Stage3Visibility(encounter)
       : isReachV16Stage2Encounter(encounter) ? reachV16Stage2Visibility(encounter)
       : isReachV16Encounter(encounter) ? reachV16Visibility(encounter)
@@ -849,6 +878,11 @@ export class ReachDeveloperEncounterView {
     if (encounter === 'fireworks-history') {
       const cue = fireworksCue(progress);
       uniforms.transientCue.value.set(cue?.index ?? -1, cue?.gain ?? 0);
+    }
+    if (isReachV17Stage1Encounter(encounter)) uniforms.transientCue.value.set(reachV17BandMix(encounter, progress), 0);
+    if (isReachV17Encounter(encounter)) {
+      updateReachV17Layers(encounter, this.layerMaterials, progress,
+        this.relative.dot(centerPc) / (distance * centerPc.length()));
     }
     if (encounter === 'sn1993j-radio') {
       const index = reachSn1993jEpoch(progress);
@@ -882,6 +916,13 @@ export class ReachDeveloperEncounterView {
     this.scene.remove(this.points);
     this.points.geometry.dispose();
     this.points.material.dispose();
+    for (const layer of this.layers) {
+      this.scene.remove(layer);
+      layer.geometry.dispose();
+    }
+    for (const layer of this.layerMaterials) layer.dispose();
+    this.layers = [];
+    this.layerMaterials = [];
     if (this.donor) {
       this.scene.remove(this.donor);
       this.donor.geometry.dispose();
@@ -921,6 +962,11 @@ export class ReachDeveloperEncounterView {
     this.points.frustumCulled = false;
     this.points.renderOrder = -10;
     this.scene.add(this.points);
+    if (isReachV17Encounter(encounter)) {
+      this.layerMaterials = selected?.layers ?? makeReachV17Layers(encounter, frameUniforms(material));
+      this.layers = makeReachV17LayerMeshes(encounter, this.layerMaterials);
+      this.scene.add(...this.layers);
+    }
     if (encounter === 'smcx1-warp') {
       this.donor = makeDonorPhotosphere(material);
     } else if (encounter === 'm33-eclipse') {
@@ -941,7 +987,8 @@ export class ReachDeveloperEncounterView {
     return new ShaderMaterial({
       vertexShader: vertex, fragmentShader: Shaders.pointsFrag,
       defines: encounter === 'at2022tsd-flares' || encounter === 'gw170817-kilonova'
-        ? { REACH_CLOSE_TRANSIENT_OPTICS: 1 } : {},
+        ? { REACH_CLOSE_TRANSIENT_OPTICS: 1 }
+        : encounter === 'barnard68' ? { STAR_POINTS: 1, QUADRATIC_STAR_POINTS: 1 } : {},
       uniforms: {
         basis: { value: new Matrix3() }, center: { value: new Vector3() },
         foreground: { value: new Vector3() }, transientCue: { value: new Vector2(-1, 0) },
