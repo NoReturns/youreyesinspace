@@ -24,6 +24,7 @@ const bundle = await rolldown({
           export { destinationRef } from './src/reach/ReachDestinations.ts';
           export { reachPilotDistanceRows, REACH_PILOT_CATALOGUE } from './src/reach/ReachPilotAstronomy.ts';
           export { GalaxyIndex } from './src/galaxy/galaxies.ts';
+          export { REACH_STELLAR_CATALOGUE, reachStellarDistanceRows, reachStellarStatus } from './src/reach/ReachStellarCatalogue.ts';
           export { REACH_DEEP_CATALOGUE, reachDeepDistanceRows } from './src/reach/ReachDeepCatalogue.ts';
           export { REACH_ENCOUNTER_IMAGES } from './src/reach/ReachEncounterImages.ts';
           export { UI } from './src/ui/UI.ts';`;
@@ -318,3 +319,30 @@ for (const [id, { record, anchor }] of REACH_DEEP_CATALOGUE) {
 }
 assert.deepEqual([...REACH_DEEP_CATALOGUE], snapshot);
 console.log('PASS all Stage 4B cards across 300 refreshes per metric and accepted control metadata');
+
+const { REACH_STELLAR_CATALOGUE, reachStellarDistanceRows, reachStellarStatus } = module.exports;
+for (const [id, { record }] of REACH_STELLAR_CATALOGUE) {
+  const rows = reachStellarDistanceRows(id);
+  if (REACH_DEEP_CATALOGUE.has(id)) {
+    assert.deepEqual(rows, reachDeepDistanceRows(id), id);
+    continue;
+  }
+  assert.equal(record.kind, 'single');
+  assert.ok(Object.isFrozen(rows) && rows.every(Object.isFrozen), id);
+  assert.equal(rows[0][0], 'Navigation distance');
+  assert.equal(rows[0][1].startsWith('Provisional:'), reachStellarStatus(id) === 'provisional');
+  assert.equal(rows.at(-1)[1], record.target.subject);
+  const interval = rows.find(([label]) => label === 'Measurement interval');
+  if (interval) {
+    const [, lower, upper] = interval[1].match(/^([\d.,]+) to ([\d.,]+) k?pc$/) ?? [];
+    assert.ok(lower && upper && lower !== upper, id);
+  }
+}
+const rAqr = reachStellarDistanceRows('l-v16-r-aquarii');
+const rAqrLegacy = render(null, 0, undefined, 'l-v16-r-aquarii', undefined, 'r-aquarii');
+for (let index = 0; index < 300; index++) {
+  assert.deepEqual(render(null, 0, undefined, 'l-v16-r-aquarii', rAqr, 'r-aquarii'), rAqr);
+  assert.deepEqual(render(null, 0, undefined, 'l-v16-r-aquarii', undefined, 'r-aquarii'), rAqrLegacy);
+}
+assert.match(reachStellarDistanceRows('l-v17-epsaur')[0][1], /unresolved/);
+console.log('PASS Stage 4C catalogue precedence, card immutability, and 300 paired R Aquarii refreshes');

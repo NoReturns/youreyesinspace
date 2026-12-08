@@ -9,7 +9,9 @@ import { parseArgs } from 'node:util';
 import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
-const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
+const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, 'stellar-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
+const consolidated = options.stage4b || options.stage4c;
+assert.ok(!options['stellar-fixtures'] || options.stage4c, 'Stellar fixtures require the version 5 route');
 const out = options.out && resolve(options.out);
 const priorCatalogue = options['prior-catalogue'] && JSON.parse(readFileSync(resolve(options['prior-catalogue']), 'utf8'));
 const priorShadow = options['prior-shadow'] && JSON.parse(readFileSync(resolve(options['prior-shadow']), 'utf8'));
@@ -27,6 +29,8 @@ const entry = `
   export * as pilot from './src/reach/ReachPilotRoute.ts';
   export * as science from './src/reach/ReachPilotAstronomy.ts';
   export * as deep from './src/reach/ReachDeepCatalogue.ts';
+  export * as stellar from './src/reach/ReachStellarCatalogue.ts';
+  export * as stellarData from './src/reach/ReachStellarWaypoints.ts';
   export * as astronomy from './src/reach/ReachAstronomicalDistance.ts';
   export * as metric from './src/reach/ReachNavigation.ts';
   export * as accumulator from './src/reach/ReachDistanceAccumulator.ts';
@@ -103,7 +107,7 @@ function make(saved, selected = route) {
     world.switchTo(saved.frame.starId, time.jd, time.t);
   }
   world.update(time.jd, time.t);
-  if (selected === 'calibrated') selected = module.exports.pilot.reachAstronomicalPilotRoute(world, options.stage4b ? '4B' : '4A');
+  if (selected === 'calibrated') selected = module.exports.pilot.reachAstronomicalPilotRoute(world, options.stage4c ? '4C' : consolidated ? '4B' : '4A');
   const camera = new CameraController(world);
   const director = new ReachVoyageDirector(world, camera, time, new BoundedTiming('production', () => 0.5),
     saved, undefined, selected, fov);
@@ -127,7 +131,8 @@ function same(a, b, tag) {
   assert.deepEqual(a.director.capture().odometer, b.director.capture().odometer, tag);
   assert.ok(Math.abs((a.director.encounterProgress ?? -1) - (b.director.encounterProgress ?? -1)) < 1e-12, tag);
 }
-const hasTarget = run => id => ids.includes(id) || !!run.world.get(id) || !!run.world.system('c0').get(id);
+const hasTarget = (run, frame = run.world.current.starId) => id => ids.includes(id) ||
+  !!run.world.get(id) || !!run.world.system(frame).get(id) || !!run.world.system('c0').get(id);
 
 const expectedLegs = ids.slice(1).map((id, index) => [ids[index], id]);
 expectedLegs.push(...expectedLegs.slice().reverse().map(([a, b]) => [b, a]));
@@ -135,9 +140,14 @@ assert.equal(expectedLegs.length, release.directedLegs);
 
 
 const { pilot, science, deep, metric, accumulator } = module.exports;
-const scope = options.stage4b ? deep.REACH_DEEP_CATALOGUE : science.REACH_PILOT_CATALOGUE;
-const stage4BIds = [...scope.keys()].filter(id => !science.REACH_PILOT_CATALOGUE.has(id));
-const cardRows = options.stage4b ? deep.reachDeepDistanceRows : science.reachPilotDistanceRows;
+const { stellar, stellarData } = module.exports;
+const scope = options.stage4c ? stellar.REACH_STELLAR_CATALOGUE
+  : consolidated ? deep.REACH_DEEP_CATALOGUE : science.REACH_PILOT_CATALOGUE;
+const stage4BIds = consolidated ? [...deep.REACH_DEEP_CATALOGUE.keys()].filter(id => !science.REACH_PILOT_CATALOGUE.has(id)) : [];
+const stellarIds = options.stage4c ? [...scope.keys()].filter(id => !deep.REACH_DEEP_CATALOGUE.has(id)) : [];
+const classify = options.stage4c ? stellar.reachStellarStatus : deep.reachDeepStatus;
+const cardRows = options.stage4c ? stellar.reachStellarDistanceRows
+  : consolidated ? deep.reachDeepDistanceRows : science.reachPilotDistanceRows;
 const v17 = make(null);
 const next = make(null, 'calibrated');
 const routeInput = next.director.route;
@@ -183,9 +193,9 @@ for(const leg of archived.legs){
   parts=accumulator.addReachDistance(parts,distance);
 }
 const lensIds = REACH_LENS_ASTRONOMY.map(record => record.destinationId);
-const caseIds = new Set(scope.keys());
+const caseIds = new Set(options['stellar-fixtures'] ? [...science.REACH_PILOT_CATALOGUE.keys(), ...stellarIds] : scope.keys());
 const approaches = new Set();
-for (const id of [...lensIds, ...stage4BIds]) {
+for (const id of [...lensIds, ...stage4BIds.filter(id => caseIds.has(id)), ...stellarIds]) {
   const i = ids.indexOf(id);
   if (i > 0) approaches.add('outbound|' + ids[i - 1] + '|departure|0.84');
   if (i + 1 < ids.length) approaches.add('inbound|' + ids[i + 1] + '|departure|0.84');
@@ -194,7 +204,7 @@ const paired={}; const rejected={}; const precision={};
 for(const [key, saved] of Object.entries(observations.observations ?? observations)){
   const [direction,id,phase]=key.split('|');
   if ((!caseIds.has(id) && !approaches.has(key)) || !saved.camera) continue;
-  if (options.stage4b && !approaches.has(key) && !['0.35','0.48','0.5','0.84'].includes(key.split('|')[3])) continue;
+  if (consolidated && !approaches.has(key) && !['0.35','0.48','0.5','0.84'].includes(key.split('|')[3])) continue;
   const adjusted=structuredClone(saved);
   adjusted.itinerary={id:routeInput.id,version:routeInput.version};
   adjusted.cycleItineraryVersion=routeInput.version;
@@ -208,7 +218,7 @@ for(const [key, saved] of Object.entries(observations.observations ?? observatio
     leg.distanceKm=metric.recalibratedLegKm(routeInput.navigation.anchorFor(leg.fromId,leg.departureJd),
       routeInput.navigation.anchorFor(leg.toId,leg.departureJd));
   }
-  const parsed=parseReachJourney(JSON.stringify(adjusted),routeInput,hasTarget(next));
+  const parsed=parseReachJourney(JSON.stringify(adjusted),routeInput,hasTarget(next, adjusted.frame.starId));
   if(!parsed){rejected[key]=adjusted;continue;}
   const old=make(saved), calibrated=make(parsed,'calibrated');
   assert.deepEqual(old.camera.position.toArray(),calibrated.camera.position.toArray(),key);
@@ -225,21 +235,25 @@ for(const [key, saved] of Object.entries(observations.observations ?? observatio
     assert.deepEqual(old.camera.position.toArray(),calibrated.camera.position.toArray(),key);
     assert.deepEqual(old.camera.quaternion.toArray(),calibrated.camera.quaternion.toArray(),key);
   }
-  assert.equal(parseReachJourney(JSON.stringify({...adjusted,metric:'legacy'}),routeInput,hasTarget(next)),null);
-  assert.equal(parseReachJourney(JSON.stringify({...adjusted,itinerary:{...adjusted.itinerary,version:1}}),routeInput,hasTarget(next)),null);
-  if (options.stage4b) {
+  assert.equal(parseReachJourney(JSON.stringify({...adjusted,metric:'legacy'}),routeInput,hasTarget(next, adjusted.frame.starId)),null);
+  assert.equal(parseReachJourney(JSON.stringify({...adjusted,itinerary:{...adjusted.itinerary,version:1}}),routeInput,hasTarget(next, adjusted.frame.starId)),null);
+  if (consolidated) {
     assert.equal(parseReachJourney(JSON.stringify({ ...adjusted, itinerary: { ...adjusted.itinerary, version: 2 } }),
-      routeInput, hasTarget(next)), null, 'Stage 4A checkpoints cannot enter the consolidated pilot');
+      routeInput, hasTarget(next, adjusted.frame.starId)), null, 'Stage 4A checkpoints cannot enter the consolidated pilot');
     assert.equal(parseReachJourney(JSON.stringify({ ...adjusted, itinerary: { ...adjusted.itinerary, version: 3 },
-      cycleItineraryVersion: 3 }), routeInput, hasTarget(next)), null, 'Stage 4B checkpoints stay in version 3');
+      cycleItineraryVersion: 3 }), routeInput, hasTarget(next, adjusted.frame.starId)), null, 'Stage 4B checkpoints stay in version 3');
+    if (options.stage4c) {
+      const earlier = { ...adjusted, itinerary: { ...adjusted.itinerary, version: 4 }, cycleItineraryVersion: 4 };
+      assert.equal(parseReachJourney(JSON.stringify(earlier), routeInput, hasTarget(next, adjusted.frame.starId)), null);
+    }
   }
   if (adjusted.odometer.leg?.distanceKm > 0) {
     const drifted=structuredClone(adjusted);
     drifted.odometer.leg.distanceKm *= (1 + Number.EPSILON);
-    assert.equal(parseReachJourney(JSON.stringify(drifted),routeInput,hasTarget(next)).odometer.leg.distanceKm,
+    assert.equal(parseReachJourney(JSON.stringify(drifted),routeInput,hasTarget(next, adjusted.frame.starId)).odometer.leg.distanceKm,
       adjusted.odometer.leg.distanceKm, key);
     drifted.odometer.leg.distanceKm *= (1 + 16 * Number.EPSILON);
-    assert.equal(parseReachJourney(JSON.stringify(drifted),routeInput,hasTarget(next)), null, key);
+    assert.equal(parseReachJourney(JSON.stringify(drifted),routeInput,hasTarget(next, adjusted.frame.starId)), null, key);
   }
   const resumed = parseReachJourney(JSON.stringify(calibrated.director.capture()), routeInput, hasTarget(calibrated));
   assert.ok(resumed, key);
@@ -283,9 +297,9 @@ assert.equal(shadow.stage3Km, 2.860426774044717e24);
 assert.equal(science.REACH_PILOT_CATALOGUE.size, 10);
 shadow.calibratedDestinations = scope.size;
 shadow.legacyDestinations = route.stops.length - shadow.calibratedDestinations;
-if (options.stage4b) {
-  shadow.unresolvedDestinations = ids.filter(id => deep.reachDeepStatus(id) === 'unresolved').length;
-  shadow.provisionalDestinations = stage4BIds.filter(id => deep.reachDeepStatus(id) === 'provisional').length;
+if (consolidated) {
+  shadow.unresolvedDestinations = ids.filter(id => classify(id) === 'unresolved').length;
+  shadow.provisionalDestinations = ids.filter(id => classify(id) === 'provisional').length;
   shadow.verifiedUnchangedDestinations = catalogue.filter(({ record, legacy, point }) =>
     stage4BIds.includes(record.destinationId) && Math.hypot(...legacy.map((value, i) => value - point.originKm[i]))
       <= Math.hypot(...legacy) * 1e-12).length;
@@ -307,6 +321,27 @@ shadow.deltaV17Km = shadow.afterKm - shadow.beforeKm;
 shadow.deltaStage4AKm = shadow.afterKm - shadow.stage4AKm;
 shadow.routeSha256 = checksum;
 shadow.jumpSha256 = sha256(jumpIds);
+if (options.stage4c) {
+  assert.equal(routeInput.version, 5);
+  assert.equal(scope.size - deep.REACH_DEEP_CATALOGUE.size, stellarData.REACH_STELLAR_WAYPOINTS.length);
+  const priorRoute = pilot.reachAstronomicalPilotRoute(v17.world, '4B');
+  assert.notEqual(metric.reachDevelopmentJourneyKey(routeInput), metric.reachDevelopmentJourneyKey(priorRoute));
+  shadow.provisionalEdges = rows.filter(({from,to}) => [from,to].some(id => classify(id) === 'provisional')).length;
+  shadow.fullyCalibratedEdges = rows.filter(({from,to}) => [from,to].every(id => classify(id) === 'calibrated')).length;
+  for (const id of stellarIds) {
+    assert.ok(ids.includes(id), id);
+    assert.deepEqual(routeInput.navigation.anchorFor(id, epoch + 365), routeInput.navigation.anchorFor(id, epoch), id);
+    assert.match(cardRows(id)[0][1], /(?:pc|kpc).*light-years/);
+  }
+  for (const [id] of stellarData.REACH_UNRESOLVED_STELLAR_WAYPOINTS) {
+    assert.ok(ids.includes(id) && !scope.has(id), id);
+    assert.equal(classify(id), 'unresolved');
+    assert.deepEqual(routeInput.navigation.anchorFor(id,epoch), legacy(id,epoch));
+  }
+  const aquarii = scope.get('l-v16-r-aquarii');
+  assert.equal(aquarii.record.target.sightline.raDeg.toFixed(6), '355.956098');
+  assert.equal(aquarii.record.target.observation.distance.value, 218);
+}
 if (priorShadow) {
   assert.equal(shadow.epoch, priorShadow.epoch);
   assert.equal(shadow.routeSha256, priorShadow.routeSha256);
@@ -330,19 +365,19 @@ if (priorCatalogue) {
     assert.deepEqual(current.point, point, record.destinationId);
   }
 }
-if (options.stage4b) {
+if (consolidated) {
   assert.notEqual(metric.reachDevelopmentJourneyKey(routeInput), metric.reachDevelopmentJourneyKey(stage4A));
   assert.notEqual(metric.reachDevelopmentJourneyKey(routeInput),
     metric.reachDevelopmentJourneyKey({ ...routeInput, version: 3 }));
   assert.throws(() => deep.reachDeepLegacyAnchor(() => { throw new Error('legacy fallback'); })('l-v14-herculesa', epoch),
     /Missing Stage 4B calibrated/);
-  for (const id of stage4BIds) {
+  for (const id of [...stage4BIds.filter(id => caseIds.has(id)), ...stellarIds]) {
     for (const direction of ['outbound', 'inbound']) {
       const turnaround = id === release.turnaround;
-      for (const phase of ['cruise', 'observe', 'departure']) {
+      for (const phase of ['cruise', id === 'alpha-centauri-ab' ? 'binary' : 'observe', 'departure']) {
         if (turnaround && (direction === 'outbound') !== (phase === 'cruise')) continue;
         assert.ok(Object.keys(paired).some(key => key.startsWith([direction, id, phase].join('|')+'|')),
-          'Missing restore fixture: ' + [direction, id, phase].join('|'));
+          'Missing restore fixture: ' + [direction, id, phase].join('|') + '; rejected ' + Object.keys(rejected).slice(0, 10).join(', '));
       }
     }
   }
@@ -477,7 +512,7 @@ function referenceDistances(z) {
   return [comoving, light].map(value => value * h / 3 * 299792.458 / 70);
 }
 for (const row of rows) {
-  if (!(options.stage4b ? scope.has(row.from) || scope.has(row.to) : lensIds.includes(row.from) || lensIds.includes(row.to))) continue;
+  if (!(consolidated ? scope.has(row.from) || scope.has(row.to) : lensIds.includes(row.from) || lensIds.includes(row.to))) continue;
   const chord = Math.hypot(...row.afterToKm.map((position, i) => position - row.afterFromKm[i]));
   assert.ok(Math.abs(chord - row.afterKm) <= Math.max(row.afterKm * 2e-12, 4e-7), [row.from, row.to]);
 }

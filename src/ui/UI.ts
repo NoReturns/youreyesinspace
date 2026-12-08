@@ -803,7 +803,7 @@ export class UI {
     const appMag = this.host.starApparentMag(id) ?? (s.absMag + 5 * Math.log10(Math.max(camDist / PARSEC_KM, 1e-7)) - 5);
     rows.push(['Görünür kadir (kameradan)', fixed(appMag, 2)]);
     rows.push('sep');
-    rows.push(['Güneş\'e uzaklık', isProc ? fmtLightYears(s.distancePc * PARSEC_KM) : `${fixed((s.distancePc * PARSEC_KM / LIGHT_YEAR_KM), 2)} ly (${fixed(s.distancePc, 2)} pc)`]);
+    if (!Array.isArray(earthDistance)) rows.push(['Güneş\'e uzaklık', isProc ? fmtLightYears(s.distancePc * PARSEC_KM) : `${fixed((s.distancePc * PARSEC_KM / LIGHT_YEAR_KM), 2)} ly (${fixed(s.distancePc, 2)} pc)`]);
     rows.push(['Spektral sınıf', card.spectral]);
     if (!isProc) rows.push(['Görünür kadir (Dünya\'dan)', fixed(s.mag, 2)]);
     rows.push(['Mutlak kadir', fixed(s.absMag, 2)]);

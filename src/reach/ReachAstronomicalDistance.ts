@@ -41,6 +41,12 @@ type Component = Readonly<{
     epoch?: 'J2000';
     kind?: 'foreground-centre' | 'representative-centre' | 'observed-image' | 'lens-model';
     reference?: string;
+    properMotion?: Readonly<{
+      raCosDecMasYr: number;
+      decMasYr: number;
+      sourceJulianYear: number;
+      reference: string;
+    }>;
   }>;
   observation: ReachDistanceObservation;
 }>;
@@ -99,6 +105,21 @@ export function reachNavigationAnchor(record: ReachAstronomicalDistance) {
   const distance = resolveReachDistance(component.observation);
   const radiusKm = convertReachDistance(distance.navigation, 'km').value;
   const direction = raDecToScene(raDeg, decDeg);
+  const motion = component.sightline.properMotion;
+  if (motion) {
+    const { raCosDecMasYr, decMasYr, sourceJulianYear } = motion;
+    if (![raCosDecMasYr, decMasYr, sourceJulianYear].every(Number.isFinite))
+      throw new RangeError('Invalid fixed sightline proper motion');
+    // Resolve once at the accepted shadow-epoch JD. Playback never propagates this anchor.
+    const frozenYear = 2000 + (2461378 - 2451545) / 365.25;
+    const radiansPerMas = Math.PI / 648_000_000;
+    const scale = (frozenYear - sourceJulianYear) * radiansPerMas;
+    const east = raDecToScene((raDeg + 90) % 360, 0);
+    const north = decDeg <= 0 ? raDecToScene(raDeg, decDeg + 90)
+      : raDecToScene((raDeg + 180) % 360, 90 - decDeg);
+    direction.addScaledVector(east, raCosDecMasYr * scale)
+      .addScaledVector(north, decMasYr * scale).normalize();
+  }
   return {
     destinationId: record.destinationId,
     subject: component.subject,
