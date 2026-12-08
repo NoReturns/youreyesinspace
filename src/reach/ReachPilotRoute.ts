@@ -4,7 +4,8 @@ import type { Universe } from '../core/Universe';
 import { destinationRef, type ReachRoute } from './ReachDestinations';
 import { reachGalaxyIndex } from './ReachGalaxyEncounter';
 import { REACH_PRODUCTION_ROUTE } from './ReachVoyageDirector';
-import { reachPilotNavigation } from './ReachPilotAstronomy';
+import { REACH_PILOT_CATALOGUE, reachPilotNavigation } from './ReachPilotAstronomy';
+import { REACH_DEEP_CATALOGUE, reachDeepLegacyAnchor } from './ReachDeepCatalogue';
 import type { ReachKmVector, ReachNavigationPoint } from './ReachNavigation';
 
 const zero: ReachKmVector = [0, 0, 0];
@@ -54,11 +55,14 @@ export function reachUncalibratedV17Anchors(universe: Universe) {
   };
 }
 
-export function reachAstronomicalPilotRoute(universe: Universe): ReachRoute {
+/** The Stage 4A route remains available to its isolated regression fixtures. */
+export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' = '4A'): ReachRoute {
+  const legacy = reachUncalibratedV17Anchors(universe);
+  const catalogue = stage === '4B' ? REACH_DEEP_CATALOGUE : REACH_PILOT_CATALOGUE;
   return {
     ...REACH_PRODUCTION_ROUTE,
-    id: 'development:v17-astronomical-pilot', version: 2,
+    id: 'development:v17-astronomical-pilot', version: stage === '4B' ? 4 : 2,
     preserveV17Presentation: true,
-    navigation: reachPilotNavigation(reachUncalibratedV17Anchors(universe)),
+    navigation: reachPilotNavigation(stage === '4B' ? reachDeepLegacyAnchor(legacy) : legacy, catalogue),
   };
 }

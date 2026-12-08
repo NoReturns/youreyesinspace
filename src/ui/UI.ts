@@ -737,7 +737,7 @@ export class UI {
     rows.push(['Görünür kadir (kameradan)', fixed(this.host.galaxySprites.apparentMag(i), 1)]);
     rows.push(['Açısal yarıçap (kameradan)', fmtDeg(this.host.galaxySprites.apparent(i).angRad * RAD, 2)]);
     rows.push('sep');
-    rows.push(['Güneş\'e uzaklık', `${fmtLightYears(distSunKm)} (${fixed((g.distancePc(i) / 1e6), 3)} Mpc)`]);
+    if (!Array.isArray(earthDistance)) rows.push(['Güneş\'e uzaklık', `${fmtLightYears(distSunKm)} (${fixed((g.distancePc(i) / 1e6), 3)} Mpc)`]);
     rows.push(['Hubble tipi', _(GALAXY_TYPE_LABEL[type])]);
     rows.push(['Model çapı', `${fixed(((R * 2) / 1000), 1)} kpc (${fmtLightYears(R * 2 * PARSEC_KM)})`]);
     rows.push(['Mutlak kadir', fixed(absMag, 1)]);

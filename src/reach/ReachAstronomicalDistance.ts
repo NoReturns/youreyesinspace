@@ -20,11 +20,13 @@ type MeasuredDistance = Readonly<{
 
 type ObservedRedshift = Readonly<{
   kind: 'observed-redshift';
-  method: 'spectroscopic' | 'photometric';
+  method: 'spectroscopic' | 'photometric' | 'survey-fit';
   frame: 'heliocentric' | 'cmb' | 'as-published';
   association: 'direct' | 'proxy';
   redshift: number;
   uncertainty?: number;
+  /** Velocity scale for radial sensitivity, separate from formal spectroscopic error. */
+  peculiarVelocityKmS?: number;
   provenance: Provenance;
 }>;
 
@@ -35,6 +37,8 @@ type Component = Readonly<{
   sightline: Readonly<{
     raDeg: number;
     decDeg: number;
+    frame?: 'icrs';
+    epoch?: 'J2000';
     kind?: 'foreground-centre' | 'representative-centre' | 'observed-image' | 'lens-model';
     reference?: string;
   }>;
@@ -59,7 +63,8 @@ export type ReachAstronomicalDistance = Readonly<{ destinationId: string }> & (
   Readonly<{ kind: 'single'; target: Component }>
   | Readonly<{ kind: 'lensed'; lens: Component; source: Component; navigationPlane: 'lens' | 'source';
     additionalDeflectors?: readonly Component[]; placementNote?: string }>
-  | Readonly<{ kind: 'extended'; waypoint: Component; dimensions: readonly StructureSize[] }>
+  | Readonly<{ kind: 'extended'; waypoint: Component; dimensions: readonly StructureSize[];
+    placementNote?: string; associatedObjects?: readonly string[] }>
 );
 
 export function resolveReachDistance(observation: ReachDistanceObservation) {
@@ -67,6 +72,9 @@ export function resolveReachDistance(observation: ReachDistanceObservation) {
     if (observation.uncertainty !== undefined
       && (!Number.isFinite(observation.uncertainty) || observation.uncertainty < 0))
       throw new RangeError('Redshift uncertainty must be finite and nonnegative');
+    const velocity = observation.peculiarVelocityKmS;
+    if (velocity !== undefined && (!Number.isFinite(velocity) || velocity <= 0))
+      throw new RangeError('Peculiar-velocity sensitivity must be finite and positive');
     const quantities = reachCosmologicalDistances(observation.redshift);
     return { observation, navigation: quantities.comoving, quantities } as const;
   }

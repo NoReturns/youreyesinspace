@@ -23,6 +23,8 @@ const bundle = await rolldown({
           export { REACH_DEVELOPER_INFO } from './src/reach/ReachStage1.ts';
           export { destinationRef } from './src/reach/ReachDestinations.ts';
           export { reachPilotDistanceRows, REACH_PILOT_CATALOGUE } from './src/reach/ReachPilotAstronomy.ts';
+          export { GalaxyIndex } from './src/galaxy/galaxies.ts';
+          export { REACH_DEEP_CATALOGUE, reachDeepDistanceRows } from './src/reach/ReachDeepCatalogue.ts';
           export { REACH_ENCOUNTER_IMAGES } from './src/reach/ReachEncounterImages.ts';
           export { UI } from './src/ui/UI.ts';`;
       if (id.endsWith('?raw')) return `export default ${JSON.stringify(readFileSync(id.slice(0, -4), 'utf8'))};`;
@@ -266,3 +268,53 @@ for (const [id, encounter] of lensCardCases) {
 assert.deepEqual([...REACH_PILOT_CATALOGUE], scienceBefore);
 console.log('PASS five migrated lens cards across 300 refreshes per metric');
 console.log('PASS Cygnus and Horseshoe rendering across 300 refreshes per metric, shared catalogue integrity and V17 rows');
+
+const { REACH_DEEP_CATALOGUE, reachDeepDistanceRows } = module.exports;
+const { GalaxyIndex } = module.exports;
+const galaxyIndex = new GalaxyIndex();
+panel.host.universe.galaxies = galaxyIndex;
+panel.host.universe.galaxyRelative = () => new THREE.Vector3(1e10, 0, 0);
+panel.host.galaxySprites = { apparentMag: () => 0, apparent: () => ({ angRad: 0.01 }) };
+const snapshot = structuredClone([...REACH_DEEP_CATALOGUE]);
+for (const [id, { record, anchor }] of REACH_DEEP_CATALOGUE) {
+  if (REACH_PILOT_CATALOGUE.has(id)) {
+    assert.deepEqual(reachDeepDistanceRows(id), reachPilotDistanceRows(id), id);
+    continue;
+  }
+  const stop = REACH_PRODUCTION_ROUTE.stops.find(stop => stop.id === id);
+  assert.ok(stop, id);
+  const ref = destinationRef(stop);
+  const galaxy = ref.kind === 'galaxy' ? Number(ref.galaxyId.replace(/^g/, '')) : 0;
+  const subject = ref.kind === 'body' ? { ...cygnus, id, name: anchor.subject } : null;
+  const actual = rows => render(subject, galaxy, stop.encounterImage, id, rows, stop.developerEncounter);
+  const authoritative = reachDeepDistanceRows(id);
+  const before = structuredClone(authoritative);
+  const legacy = actual(undefined);
+  const legacyDesc = panel.infoDesc.textContent;
+  const expected = actual(authoritative);
+  assert.deepEqual(expected.slice(0, before.length), before, id);
+  assert.equal(new Set(expected.map(([label]) => label)).size, expected.length, id);
+  assert.ok(!expected.some(([label]) => label === 'Distance from Earth' || label.includes("Güneş")), id);
+  if (record.kind === 'extended') assert.ok(expected.some(([label]) => label === 'Representative waypoint'), id);
+  if (anchor.distance.observation.association === 'proxy')
+    assert.ok(expected.some(([label]) => label === 'Distance proxy'), id);
+  const expectedDesc = panel.infoDesc.textContent;
+  for (let index = 0; index < 300; index++) {
+    assert.deepEqual(actual(authoritative), expected, id);
+    assert.equal(panel.infoDesc.textContent, expectedDesc, id);
+    assert.deepEqual(actual(undefined), legacy, id);
+    assert.equal(panel.infoDesc.textContent, legacyDesc, id);
+  }
+  assert.deepEqual(authoritative, before, id);
+  assert.ok(Object.isFrozen(authoritative) && authoritative.every(Object.isFrozen), id);
+  if (id === 'l-v12-ngc4532') assert.ok(expected.some(([label, value]) =>
+    label === 'Projected ALFALFA H I extension' && value === '500 kpc'));
+  if (id === 'galaxy:g56') {
+    const foreground = legacy.find(([label]) => label === 'Foreground NGC 7320');
+    assert.ok(foreground);
+    assert.deepEqual(expected.filter(([label]) => label === foreground[0]), [foreground]);
+    assert.ok(!expected.some(([label]) => label === 'Interacting group'));
+  }
+}
+assert.deepEqual([...REACH_DEEP_CATALOGUE], snapshot);
+console.log('PASS all Stage 4B cards across 300 refreshes per metric and accepted control metadata');

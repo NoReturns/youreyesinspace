@@ -94,17 +94,24 @@ export const REACH_PILOT_ASTRONOMY: readonly ReachAstronomicalDistance[] = [
 
 const zero: ReachKmVector = [0, 0, 0];
 
-export const REACH_PILOT_CATALOGUE = new Map(REACH_PILOT_ASTRONOMY.map(record => {
-  const anchor = reachNavigationAnchor(record);
-  const { x, y, z } = anchor.position;
-  // At the precision of the pilot measurements, use a shared Solar System origin.
-  // The ignored Solar System baseline is of order 1 AU. Local orbit and camera offsets
-  // never enter this waypoint. The binary's local origin is its barycentre.
-  const point: ReachNavigationPoint = { originKm: [x, y, z], offsetKm: zero };
-  return [record.destinationId, {
-    record, anchor, point,
-  }] as const;
-}));
+export function reachScientificCatalogue(records: readonly ReachAstronomicalDistance[]) {
+  const entries = records.map(record => {
+    const anchor = reachNavigationAnchor(record);
+    const { x, y, z } = anchor.position;
+    // At the precision of the pilot measurements, use a shared Solar System origin.
+    // The ignored Solar System baseline is of order 1 AU. Local orbit and camera offsets
+    // never enter this waypoint. The binary's local origin is its barycentre.
+    const point: ReachNavigationPoint = { originKm: [x, y, z], offsetKm: zero };
+    return [record.destinationId, {
+      record, anchor, point,
+    }] as const;
+  });
+  const catalogue = new Map(entries);
+  if (catalogue.size !== entries.length) throw new Error('Duplicate astronomical destination record');
+  return catalogue;
+}
+
+export const REACH_PILOT_CATALOGUE = reachScientificCatalogue(REACH_PILOT_ASTRONOMY);
 
 // Validate the pilot contract before any route can use its explicitly uncalibrated endpoints.
 const requiredPilotIds = ['cygx1', 'l-v17-slug', 'l-v15-at2022cmc', 'galaxy:' + HORSESHOE_GALAXY_ID, 'l-v14-j0313',
@@ -114,11 +121,12 @@ if (REACH_PILOT_CATALOGUE.size !== requiredPilotIds.length
   throw new Error('The astronomical pilot catalogue does not cover the approved destinations');
 }
 
-export function reachPilotNavigation(resolveUncalibrated: (id: string, jd: number) => ReachNavigationPoint) {
+export function reachPilotNavigation(resolveUncalibrated: (id: string, jd: number) => ReachNavigationPoint,
+  catalogue = REACH_PILOT_CATALOGUE) {
   return {
     metric: REACH_RECALIBRATED_METRIC,
     anchorFor(id: string, jd: number) {
-      const calibrated = REACH_PILOT_CATALOGUE.get(id);
+      const calibrated = catalogue.get(id);
       return calibrated ? calibrated.point : resolveUncalibrated(id, jd);
     },
   } as const;
