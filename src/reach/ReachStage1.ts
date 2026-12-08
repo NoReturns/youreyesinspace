@@ -74,7 +74,7 @@ export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
 ];
 
 export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
-  kind: string; name: string; distance: string; description: string;
+  kind: string; name: string; distance: string; description: string; calibratedDescription?: string;
 }> = {
   ...REACH_STAGE2_INFO,
   ...REACH_STAGE3_INFO,

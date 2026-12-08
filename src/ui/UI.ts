@@ -128,8 +128,12 @@ const SETTING_DEFS: SettingDef[] = [
 ];
 
 /** Info-grid rows → HTML; labels and plain-text values are run through the dictionary */
-function reachDistanceRows(distance?: string): [string, string][] {
-  return distance === undefined ? [] : [['Distance from Earth', distance]];
+type ReachScientificDistanceRows = readonly (readonly [string, string])[];
+type ReachCardDistance = string | ReachScientificDistanceRows;
+
+function reachDistanceRows(distance?: ReachCardDistance): [string, string][] {
+  if (typeof distance === 'string') return [['Distance from Earth', distance]];
+  return distance?.map(([label, value]) => [label, value]) ?? [];
 }
 
 function rowsHtml(rows: Array<[string, string] | 'sep'>): string {
@@ -210,7 +214,7 @@ export class UI {
     placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
     encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
-    earthLocator?: { x: number; y: number; z: number }): void {
+    earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
@@ -257,8 +261,8 @@ export class UI {
       this.infoName.textContent = info.name;
       this.infoParent.textContent = 'Illustrative encounter';
       const home = isReachV17Body(stage1) ? this.host.universe.current.byId.get('earth') : undefined;
-      const rows: [string, string][] = [['Distance from Earth', home && body
-        ? reachSolarEarthDistance(body.position.distanceTo(home.position)) : info.distance]];
+      const rows = reachDistanceRows(scientificDistances ?? (home && body
+        ? reachSolarEarthDistance(body.position.distanceTo(home.position)) : info.distance));
       if (stage1 === 'fireworks-history') {
         this.infoParent.textContent = 'Compressed historical time';
         rows.push(['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
@@ -283,11 +287,12 @@ export class UI {
         this.infoParent.textContent = view;
       }
       this.infoBody.innerHTML = rowsHtml(rows);
-      this.infoDesc.textContent = info.description;
+      this.infoDesc.textContent = scientificDistances && info.calibratedDescription
+        ? info.calibratedDescription : info.description;
     } else {
       const earth = this.host.universe.current.byId.get('earth');
-      const distance = reachStopId && REACH_CATALOG_EARTH_DISTANCES[reachStopId]
-        || (body && earth ? reachSolarEarthDistance(body.position.distanceTo(earth.position)) : undefined);
+      const distance = scientificDistances ?? (reachStopId && REACH_CATALOG_EARTH_DISTANCES[reachStopId]
+        || (body && earth ? reachSolarEarthDistance(body.position.distanceTo(earth.position)) : undefined));
       if (galaxyIndex !== null)
         this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined, distance);
       else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex, distance);
@@ -701,12 +706,16 @@ export class UI {
     }
   }
 
-  private renderGalaxyInfo(i: number, image?: ReachEncounterImage, earthDistance?: string): void {
+  private renderGalaxyInfo(i: number, image?: ReachEncounterImage, earthDistance?: ReachCardDistance): void {
     if (image?.details) {
       this.infoName.textContent = image.details.name;
       this.infoType.textContent = image.details.kind;
       this.infoParent.textContent = 'Observational field';
-      this.infoBody.innerHTML = rowsHtml([...reachDistanceRows(earthDistance), ...image.details.rows.map(([name, value]): [string, string] => [name, value])]);
+      const rows = reachDistanceRows(earthDistance);
+      if (!Array.isArray(earthDistance)) {
+        for (const [name, value] of image.details.rows) rows.push([name, value]);
+      }
+      this.infoBody.innerHTML = rowsHtml(rows);
       this.infoDesc.textContent = image.caption;
       return;
     }
@@ -740,7 +749,7 @@ export class UI {
     this.infoDesc.textContent = image?.caption ?? g.model(i).p.description ?? '';
   }
 
-  private renderLandmarkInfo(i: number, earthDistance?: string): void {
+  private renderLandmarkInfo(i: number, earthDistance?: ReachCardDistance): void {
     const u = this.host.universe;
     const l = u.landmarks[i];
     const d = l.def;
@@ -774,7 +783,7 @@ export class UI {
       : _('Görsel: prosedürel model; fotoğraf değildir.')}`;
   }
 
-  private renderStarInfo(id: StarId, earthDistance?: string): void {
+  private renderStarInfo(id: StarId, earthDistance?: ReachCardDistance): void {
     const u = this.host.universe;
     const s = u.starInfo(id);
     const ci = catalogIndexOf(id);
@@ -824,7 +833,7 @@ export class UI {
     if (card.note) this.infoDesc.textContent += ` ${_(card.note)}`;
   }
 
-  private renderInfo(b: CelestialBody, camDist: number, earthDistance?: string): void {
+  private renderInfo(b: CelestialBody, camDist: number, earthDistance?: ReachCardDistance): void {
     const u = this.host.universe;
     const star = u.star;
     const starTemp = u.current.starTemperature;
@@ -845,7 +854,7 @@ export class UI {
       return;
     }
     if (b.data.type === 'blackhole') {
-      this.renderBlackHoleInfo(b, camDist, rows);
+      this.renderBlackHoleInfo(b, camDist, rows, Array.isArray(earthDistance));
       return;
     }
     if (b.data.type === 'pulsar') {
@@ -926,7 +935,8 @@ export class UI {
     this.infoDesc.textContent = _('Çift sistemin ortak kütle merkezi: iki bileşen de bu görünmez noktanın etrafında, kütleleriyle ters orantılı yarıçaplarda ve her zaman karşılıklı konumlarda dolanır. Ağır bileşen küçük, hafif bileşen büyük bir yörünge çizer.');
   }
 
-  private renderBlackHoleInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>): void {
+  private renderBlackHoleInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>,
+    hasScientificDistance: boolean): void {
     const rs = b.radius;
     const mSun = b.data.mass / SUN_MASS_KG;
     const partner = binaryPartner(b) ?? b.parent;
@@ -959,7 +969,9 @@ export class UI {
       rows.push(['Yörüngedeki yıldızlar', b.children.map((c) => c.name).join(', ')]);
       rows.push('sep');
     }
-    if (b.data.facts) for (const [k, v] of Object.entries(b.data.facts)) if (k !== 'Kütle') rows.push([k, v]);
+    for (const [label, value] of Object.entries(b.data.facts ?? {})) {
+      if (label !== 'Kütle' && !(hasScientificDistance && label === 'Uzaklık')) rows.push([label, value]);
+    }
     rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = `${_(b.data.description ?? '')} ${_('Görüntü: Schwarzschild metriğinde ışık yollarının (null jeodezikler) ekran uzayında gerçek zamanlı izlenmesi; diskte Doppler ışıması ve kütleçekimsel kırmızıya kayma uygulanır.')}`;

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { AU_KM, LIGHT_YEAR_KM } from '../core/constants';
+import type { ReachDistanceParts } from './ReachDistanceAccumulator';
 import type { ReachVoyageDirector } from './ReachVoyageDirector';
 import { COUNTDOWN_POSITIONS, resolveCountdownPosition, type CountdownPosition } from './ReachCountdownOverlay';
 
@@ -12,6 +13,8 @@ export interface ReachDistanceLeg {
 
 export interface ReachOdometerState {
   completedKm: number;
+  /** Authoritative for recalibrated mileage. The scalar remains a rounded projection. */
+  completedDistanceParts?: ReachDistanceParts;
   roundTrips: number;
   leg: ReachDistanceLeg | null;
 }

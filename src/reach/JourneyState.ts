@@ -1,4 +1,9 @@
-import type { ReachOdometerState } from './ReachOdometer';
+import { addReachDistance, compareReachDistance, isReachDistanceParts, reachDistanceKm,
+  REACH_ZERO_DISTANCE } from './ReachDistanceAccumulator';
+import { isReachBoundedVector, reachDevelopmentJourneyKey, recalibratedLegKm, REACH_MAX_ANCHOR_KM, REACH_MAX_CRUISE_CAMERA_KM,
+  REACH_MAX_CRUISE_OFFSET_KM, REACH_MAX_LOCAL_KM, REACH_MAX_MODELED_LEG_KM, REACH_MAX_PRESENTATION_KM,
+  REACH_MAX_ROUND_TRIPS, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
+import type { ReachDistanceLeg, ReachOdometerState } from './ReachOdometer';
 import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
 import { destinationRef, destinationSystem, type ReachRoute, type ReachStop } from './ReachDestinations';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from './ReachAlphaCentauri';
@@ -158,6 +163,8 @@ export interface ReachFlightState {
 
 export interface ReachJourneyState {
   schema: 1;
+  /** Absent for the V17 and earlier coordinate metric. */
+  metric?: typeof REACH_RECALIBRATED_METRIC;
   itinerary: { id: string; version: number };
   destinationId: string;
   routeIndex: number;
@@ -193,6 +200,9 @@ export interface ReachRouteStop extends ReachStop {}
 
 export class LocalStorageReachJourneyStore implements ReachJourneyStore {
   constructor(private readonly key = REACH_JOURNEY_KEY) {}
+  static forDevelopmentRoute(route: ReachRoute): LocalStorageReachJourneyStore {
+    return new LocalStorageReachJourneyStore(reachDevelopmentJourneyKey(route));
+  }
   read(): string | null { return window.localStorage.getItem(this.key); }
   write(json: string): void { window.localStorage.setItem(this.key, json); }
 }
@@ -223,6 +233,15 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const routeVersion = Array.isArray(routeInput) ? REACH_ITINERARY_VERSION : (routeInput as ReachRoute).version;
   let state: unknown;
   try { state = JSON.parse(raw); } catch { return null; }
+  const metricRoute = !Array.isArray(routeInput) && (routeInput as ReachRoute).navigation !== undefined;
+  if (metricRoute) {
+    try { reachDevelopmentJourneyKey(routeInput as ReachRoute); } catch { return null; }
+  }
+  if (!record(state) || (metricRoute ? state.metric !== REACH_RECALIBRATED_METRIC
+    : Object.hasOwn(state, 'metric'))) return null;
+  if (metricRoute && (state.cycleItineraryVersion !== routeVersion || Object.hasOwn(state, 'transitionFromVersion')
+    || (state.direction !== 'outbound' && state.direction !== 'inbound'))) return null;
+
   const sourceVersion = record(state) && record(state.itinerary) ? state.itinerary.version : null;
   const productionRoute = routeId === REACH_ITINERARY_ID && routeVersion >= 4;
   // V10 and the extended isolated encounters travel beyond the V9 coordinate bound.
@@ -240,8 +259,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || isReachV13Stage3Encounter(stop.developerEncounter) || isReachV13Stage4Encounter(stop.developerEncounter)
       || isReachV14Stage1Encounter(stop.developerEncounter) || isReachV14Stage2Encounter(stop.developerEncounter)
       || isReachV14Stage3Encounter(stop.developerEncounter) || isReachV14Stage4Encounter(stop.developerEncounter)));
-  const deepQuasarRoute = route.some(stop => stop.id === 'l-v14-j0313');
-  const deepTransientRoute = route.some(stop => stop.id === 'l-v15-at2022cmc'
+  const deepQuasarRoute = !metricRoute && route.some(stop => stop.id === 'l-v14-j0313');
+  const deepTransientRoute = !metricRoute && route.some(stop => stop.id === 'l-v15-at2022cmc'
     || stop.id === 'l-v15-infinity' || stop.id === 'l-v15-rbh1' || stop.id === 'l-v17-slug');
   const coordinateLimit = deepQuasarRoute || deepTransientRoute ? 2e23
     : productionRoute && routeVersion >= 10 || extendedPreview ? 1e23 : 1e21;
@@ -267,7 +286,9 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || state.simulation.jd < 2_000_000 || state.simulation.jd > 3_000_000
     || !finite(state.simulation.rate) || state.simulation.rate <= 0 || state.simulation.rate > 1_000_000
     || !record(state.frame) || typeof state.frame.starId !== 'string'
-    || !record(state.camera) || !interstellarVec3(state.camera.position, coordinateLimit) || !quat(state.camera.orientation)
+    || !record(state.camera) || !(metricRoute
+      ? isReachBoundedVector(state.camera.position, REACH_MAX_CRUISE_CAMERA_KM)
+      : interstellarVec3(state.camera.position, coordinateLimit)) || !quat(state.camera.orientation)
     || typeof state.camera.referenceId !== 'string' || !hasBody(state.camera.referenceId)
     || typeof state.camera.targetId !== 'string' || !hasBody(state.camera.targetId)
     || !finite(state.camera.autoOrbit) || Math.abs(state.camera.autoOrbit) > 1
@@ -279,6 +300,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || !progress(state.phase.elapsed, state.phase.duration)) return null;
 
   const phase = state.phase;
+  const cruiseOffset = (value: unknown): value is Vec3 => metricRoute
+    ? isReachBoundedVector(value, REACH_MAX_CRUISE_OFFSET_KM) : interstellarVec3(value, coordinateLimit);
   const active = phase.kind === 'departure' || phase.kind === 'cruise';
   const savedTransition = state.transitionFromVersion;
   if (savedTransition !== undefined && (!Number.isSafeInteger(savedTransition)
@@ -325,16 +348,21 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const pointOffsetLimit = destination.id === 'l-v14-quipu' ? 3e22
     : destination.id === 'l-v14-bootes' || destination.id === 'l-v14-sloan' ? 4e22
     : destination.id === 'l-v14-bullet' || destination.id === 'l-v16-3c236' ? 3e21 : 1e21;
+  const presentationLimit = pointDestination ? REACH_MAX_PRESENTATION_KM : REACH_MAX_LOCAL_KM;
+  const phaseOffsetLimit = metricRoute ? presentationLimit : pointDestination ? pointOffsetLimit : 1e15;
+  if (metricRoute && phase.kind !== 'cruise'
+    && !isReachBoundedVector(state.camera.position,
+      pointDestination ? REACH_MAX_ANCHOR_KM + 2 * presentationLimit : 2 * presentationLimit)) return null;
   const expectedFrame = destinationSystem(destination);
   if (currentRef.kind === 'galaxy' && (!/^g(0|[1-9]\d*)$/.test(currentRef.galaxyId)
     || destination.id !== expectedBodyId)) return null;
-  if (currentRef.kind === 'landmark' && (![...LANDMARKS, ...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS,
+  if (currentRef.kind === 'landmark' && ((!metricRoute && ![...LANDMARKS, ...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS,
     ...REACH_STAGE3_LANDMARKS, ...REACH_V12_STAGE1_LANDMARKS, ...REACH_V12_STAGE2_LANDMARKS, ...REACH_V12_STAGE3_LANDMARKS,
     ...REACH_V12_STAGE4_LANDMARKS, ...REACH_V13_STAGE1_LANDMARKS, ...REACH_V13_STAGE2_LANDMARKS,
     ...REACH_V13_STAGE3_LANDMARKS, ...REACH_V13_STAGE4_LANDMARKS, ...REACH_V14_STAGE1_LANDMARKS,
     ...REACH_V14_STAGE2_LANDMARKS, ...REACH_V14_STAGE3_LANDMARKS, ...REACH_V14_STAGE4_LANDMARKS,
     ...REACH_V15_LANDMARKS, ...REACH_V16_LANDMARKS, ...REACH_V16_STAGE2_LANDMARKS, ...REACH_V16_STAGE3_LANDMARKS, ...REACH_V16_STAGE4_LANDMARKS, ...REACH_V17_LANDMARKS]
-    .some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry))
+    .some((entry) => entry.id === expectedBodyId && !isSystemLandmark(entry)))
     || destination.id !== expectedBodyId)) return null;
   if (state.frame.starId !== expectedFrame
     || state.camera.referenceId !== (pointDestination ? 'sun' : expectedBodyId)) return null;
@@ -355,21 +383,24 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
           ? predecessor(transitionIds, state.destinationId) : successor(transitionIds, state.destinationId)
         : direction === 'inbound' ? predecessor(cycleIds, state.destinationId)
           : successor(cycleIds, state.destinationId))
-      || !(pointDestination ? interstellarVec3(phase.offset, pointOffsetLimit) && phase.offset.some((n) => n !== 0)
+      || !(metricRoute ? isReachBoundedVector(phase.offset, phaseOffsetLimit) && phase.offset.some(n => n !== 0)
+        : pointDestination ? interstellarVec3(phase.offset, pointOffsetLimit) && phase.offset.some(n => n !== 0)
         : nonzeroVec(phase.offset)) || !quat(phase.orientation) || !unit(phase.up)
       || !finite(phase.orbitRate) || Math.abs(phase.orbitRate) > 1
       || !finite(phase.radialSpeed) || !finite(phase.endRadius) || phase.endRadius <= 0
-      || phase.endRadius >= (pointDestination ? pointOffsetLimit : 1e15)
+      || (metricRoute ? phase.endRadius > phaseOffsetLimit
+        || !duration(phase.duration) || phase.radialSpeed < 0 || phase.radialSpeed * phase.duration > phaseOffsetLimit
+        : phase.endRadius >= phaseOffsetLimit)
       || state.camera.flight !== null) return null;
   } else if (phase.kind === 'cruise') {
     const flight = state.camera.flight;
     if (!record(flight) || flight.targetId !== expectedBodyId
       || !duration(flight.duration) || !progress(flight.elapsed, flight.duration)
       || flight.duration !== phase.duration || flight.elapsed !== phase.elapsed
-      || !interstellarVec3(flight.startOffset, coordinateLimit) || flight.startOffset.every((n) => n === 0)
+      || !cruiseOffset(flight.startOffset) || flight.startOffset.every(n => n === 0)
       || !unit(flight.endDirection)
       || !finite(flight.endDistance) || flight.endDistance <= 0
-      || flight.endDistance >= (pointDestination ? pointOffsetLimit : 1e15)
+      || (metricRoute ? flight.endDistance > phaseOffsetLimit : flight.endDistance >= phaseOffsetLimit)
       || !quat(flight.startOrientation) || (flight.up !== null && !unit(flight.up))
       || typeof flight.gentleStart !== 'boolean'
       || (flight.cinematicCruise !== undefined && typeof flight.cinematicCruise !== 'boolean')
@@ -377,7 +408,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         || ![-Math.PI, -Math.PI / 2, 0, Math.PI / 2, Math.PI].some(
           (angle) => Math.abs(angle - (flight.rollDelta as number)) < 1e-9)))) return null;
   } else if (phase.kind === 'binary') {
-    if (state.destinationId !== 'alpha-centauri-ab'
+    if ((metricRoute && !(routeInput as ReachRoute).preserveV17Presentation)
+      || state.destinationId !== 'alpha-centauri-ab'
       || !binaryTargets.includes(state.camera.targetId as string)
       || state.camera.flight !== null
       || typeof phase.shot !== 'string' || alphaShotSeconds(phase.shot) !== phase.duration
@@ -385,18 +417,33 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || !unit(phase.side) || !unit(phase.up)) return null;
   } else return null;
 
+  let resolvedLeg: ReachDistanceLeg | undefined;
+  if (metricRoute && state.odometer === undefined) return null;
   if (state.odometer !== undefined) {
     const odometer = state.odometer;
     if (!record(odometer) || !finite(odometer.completedKm) || odometer.completedKm < 0
       || !Number.isSafeInteger(odometer.roundTrips)
-      || (odometer.roundTrips as number) < 0 || (odometer.roundTrips as number) > 1_000_000
-      || odometer.completedKm > maxCompletedKm(odometer.roundTrips as number, route.length)
+      || (odometer.roundTrips as number) < 0 || (odometer.roundTrips as number) > REACH_MAX_ROUND_TRIPS
+      || (!metricRoute && odometer.completedKm > maxCompletedKm(odometer.roundTrips as number, route.length))
       || (odometer.leg !== null && (!record(odometer.leg)
         || typeof odometer.leg.fromId !== 'string' || !hasBody(odometer.leg.fromId)
         || typeof odometer.leg.toId !== 'string' || !hasBody(odometer.leg.toId)
-        || !finite(odometer.leg.distanceKm) || odometer.leg.distanceKm < 0 || odometer.leg.distanceKm > MAX_LEG_KM
+        || !finite(odometer.leg.distanceKm) || odometer.leg.distanceKm < 0 || odometer.leg.distanceKm > (metricRoute ? REACH_MAX_MODELED_LEG_KM * (1 + 8 * Number.EPSILON) : MAX_LEG_KM)
         || !finite(odometer.leg.departureJd) || odometer.leg.departureJd < 2_000_000
         || odometer.leg.departureJd > 3_000_000))) return null;
+    if (metricRoute) {
+      const completed = odometer.completedDistanceParts;
+      if (!isReachDistanceParts(completed) || reachDistanceKm(completed) !== odometer.completedKm) return null;
+      const cycleLegs = 2 * (route.length - 1);
+      const index = state.routeIndex as number;
+      const currentLegs = (direction === 'outbound' ? index : cycleLegs - index) - Number(phase.kind === 'cruise');
+      if (currentLegs < 0 || (direction === 'inbound' && index === 0 && phase.kind !== 'cruise')
+        || (direction === 'outbound' && index === route.length - 1 && phase.kind !== 'cruise')) return null;
+      const max = addReachDistance(REACH_ZERO_DISTANCE,
+        (cycleLegs * (odometer.roundTrips as number) + currentLegs) * REACH_MAX_MODELED_LEG_KM
+        * (1 + 8 * Number.EPSILON));
+      if (compareReachDistance(completed, max) > 0) return null;
+    } else if (Object.hasOwn(odometer, 'completedDistanceParts')) return null;
     if (phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId
       || odometer.leg.toId !== phase.nextId
       : phase.kind === 'cruise' ? !record(odometer.leg)
@@ -407,11 +454,23 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
             : predecessor(cycleIds, state.destinationId))
         || odometer.leg.toId !== state.destinationId
         : odometer.leg !== null) return null;
+    if (metricRoute && active) {
+      const { fromId, toId, departureJd, distanceKm } = odometer.leg as unknown as ReachDistanceLeg;
+      const navigation = (routeInput as ReachRoute).navigation!;
+      try {
+        const expectedKm = recalibratedLegKm(navigation.anchorFor(fromId, departureJd),
+          navigation.anchorFor(toId, departureJd));
+        // Node and WebView2 can round the same norm differently at a few ULPs.
+        if (Math.abs(expectedKm - distanceKm) > expectedKm * (4 * Number.EPSILON)) return null;
+        resolvedLeg = { fromId, toId, departureJd, distanceKm: expectedKm };
+      } catch { return null; }
+    }
   }
 
   const parsed = state as unknown as ReachJourneyState;
   return { ...parsed, itinerary: { id: routeId, version: routeVersion },
     routeIndex: route.findIndex((stop) => stop.id === parsed.destinationId),
+    ...(resolvedLeg && parsed.odometer ? { odometer: { ...parsed.odometer, leg: resolvedLeg } } : {}),
     direction, cycleItineraryVersion: productionRoute ? cycleVersion as number : routeVersion,
     ...(transitionVersion !== null ? { transitionFromVersion: transitionVersion } : {}) };
 }

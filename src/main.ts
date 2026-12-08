@@ -80,6 +80,11 @@ import { readReachVisualAssets } from './reach/ReachVisualAssets';
 import { TourPlayer, type SurfacePin, type TourOverrides } from './core/TourPlayer';
 import type { MissionPlan } from './astro/mission';
 
+import { REACH_DESTINATION_JUMP_STOPS } from './reach/ReachVoyageDirector';
+import { reachAstronomicalPilotRoute } from './reach/ReachPilotRoute';
+import { reachDevelopmentJourneyKey } from './reach/ReachNavigation';
+import { REACH_PILOT_CATALOGUE, reachPilotDistanceRows } from './reach/ReachPilotAstronomy';
+
 const IDENTITY = new Matrix3();
 /** Flight time of a tour cue's hop (overview and back): quick, so the demo fits in one sentence */
 const TOUR_HOP_S = 1.6;
@@ -87,7 +92,19 @@ const TOUR_HOP_S = 1.6;
 const BACKDROP_ORBIT = 0.03;
 const reachParams = new URLSearchParams(window.location.search);
 const REACH_MODE = reachParams.get('reach') === '1';
+const REACH_ASTRONOMICAL_PILOT = REACH_MODE
+  && import.meta.env.VITE_REACH_ASTRONOMICAL_PILOT === '1'
+  && window.location.hostname === 'reach-astronomy.example'
+  && reachParams.get('reachAstronomicalPilot') === '1';
+if (reachParams.has('reachAstronomicalPilot') && !REACH_ASTRONOMICAL_PILOT)
+  throw new Error('Astronomical pilot requires the isolated development host and bundle');
 const reachTestPreview = reachParams.get('reachPreview');
+const pilotToken = reachParams.get('reachAstronomicalToken');
+const pilotDestination = pilotToken !== null && /^\d+$/.test(pilotToken)
+  ? REACH_DESTINATION_JUMP_STOPS[Number(pilotToken)] : undefined;
+if (pilotToken !== null && (!REACH_ASTRONOMICAL_PILOT || !pilotDestination
+  || !REACH_PILOT_CATALOGUE.has(pilotDestination.id)))
+  throw new Error('Select a calibrated destination token');
 const reachTurnaroundTest = reachTestPreview !== null && REACH_V14_TURNAROUND_REVIEWS.has(reachTestPreview);
 // The staged Windows launcher uses the production bundle and a fresh profile.
 const stagedNumericJump = reachParams.get('reachStagedJump') === String(REACH_PRODUCTION_ROUTE.version)
@@ -211,13 +228,17 @@ class App implements UIHost {
   private lastPanoramaSequence = -1;
   private compositionShiftX = 0;
   private compositionInitialized = false;
-  private readonly reachStore: ReachJourneyStore | null = REACH_MODE && !REACH_FLICKER
+  private readonly reachStore: ReachJourneyStore | null;
+  private createReachStore(route: typeof REACH_ROUTE): ReachJourneyStore | null {
+    return REACH_MODE && !REACH_FLICKER
     && this.projectionMode === 'rectilinear'
     && (!REACH_PREVIEW_ROUTE || REACH_ROUND_TRIP_PREVIEW) && !REACH_SURFACE_PREVIEW && !REACH_INSPECT_ID
     && this.panorama?.isPrimaryDisplay !== false
     ? new LocalStorageReachJourneyStore(REACH_ROUND_TRIP_PREVIEW
       ? 'the-reach:journey:preview-woh-tarantula:v1'
+      : REACH_ASTRONOMICAL_PILOT ? reachDevelopmentJourneyKey(route)
       : REACH_PILOT ? REACH_PROXIMA_PILOT_KEY : undefined) : null;
+  }
   private lastReachSave = performance.now();
   private reachCheckpointWritable = true;
   private readonly arrivalTrace = REACH_TRACE
@@ -297,9 +318,11 @@ class App implements UIHost {
       REACH_MODE && REACH_ROUTE.stops.some(stop => stop.id === 'galaxy:' + CARTWHEEL_GALAXY_ID),
       REACH_MODE && REACH_ROUTE.stops.some(stop =>
         stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
-    let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW ? null : diagnosticJourney;
+    const route = REACH_ASTRONOMICAL_PILOT ? reachAstronomicalPilotRoute(this.universe) : REACH_ROUTE;
+    this.reachStore = this.createReachStore(route);
+    let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
-      const stored = inspectReachJourneyStore(this.reachStore, REACH_ROUTE, (id) => {
+      const stored = inspectReachJourneyStore(this.reachStore, route, (id) => {
         const stop = REACH_ROUTE.stops.find((candidate) => candidate.id === id);
         if (stop) {
           const ref = destinationRef(stop);
@@ -430,8 +453,13 @@ class App implements UIHost {
       this.reach = new ReachVoyageDirector(this.universe, this.camera, this.time,
         new ReachTiming(REACH_TIMING_MODE, Math.random,
           REACH_DESTINATION_TEST ? REACH_TEST_CRUISE_SECONDS : undefined),
-        savedJourney, () => this.checkpointReach(), REACH_ROUTE,
+        savedJourney, () => this.checkpointReach(), route,
         this.engine.camera.fov * Math.PI / 180);
+      if (pilotDestination && !savedJourney && this.reachCheckpointWritable
+        && this.panorama?.isPrimaryDisplay !== false) {
+        this.reach.startAstronomicalApproach(pilotDestination.id,
+          reachParams.get('reachAstronomicalDirection') === 'inbound' ? 'inbound' : 'outbound');
+      }
       if (REACH_DESTINATION_TEST) {
         if (!savedJourney) this.reach.startDeveloperDeparture();
         this.reachTestStatus = document.createElement('div');
@@ -2049,7 +2077,8 @@ class App implements UIHost {
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
         placement, opacity, landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,
         observation?.stop.encounterImage, spatial,
-        this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator);
+        this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
+        REACH_ASTRONOMICAL_PILOT && observation ? reachPilotDistanceRows(observation.stop.id) : undefined);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

@@ -18,6 +18,8 @@ import { REACH_MAINTENANCE_IDS_SET, reachLmcClosePose, reachLmcCruiseAim, reachS
 import { reachBlackHoleVantage } from './ReachBlackHoleEncounter';
 import { CARTWHEEL_GALAXY_ID, HORSESHOE_GALAXY_ID, QUINTET_GALAXY_ID, reachImageAxes, reachImageVantage } from './ReachEncounterImages';
 import { reachGalaxyIndex, reachGalaxyVantage } from './ReachGalaxyEncounter';
+import { addReachDistance, reachDistanceKm, REACH_ZERO_DISTANCE, type ReachDistanceParts } from './ReachDistanceAccumulator';
+import { reachDevelopmentJourneyKey, recalibratedLegKm, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
 import { geometricLegKm, type ReachDistanceLeg } from './ReachOdometer';
 import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
@@ -793,6 +795,7 @@ export class ReachVoyageDirector {
   private observeLeft = 0;
   private observeDuration = 0;
   private completedKm = 0;
+  private completedDistanceParts: ReachDistanceParts | undefined;
   private roundTripCount = 0;
   private rollQuarterTurns = 0;
   private direction: ReachDirection = 'outbound';
@@ -885,7 +888,10 @@ export class ReachVoyageDirector {
   get distanceTravelledKm(): number {
     const flight = this.stage === 'cruise' ? this.camera.autopilot : null;
     const progress = flight && flight.duration > 0 ? Math.min(1, Math.max(0, flight.t / flight.duration)) : 0;
-    return this.completedKm + (this.leg?.distanceKm ?? 0) * progress;
+    const travelledKm = (this.leg?.distanceKm ?? 0) * progress;
+    return this.completedDistanceParts && travelledKm > 0
+      ? reachDistanceKm(addReachDistance(this.completedDistanceParts, travelledKm))
+      : this.completedKm + travelledKm;
   }
 
   /** Cruise progress before adding the cumulative total, for a precise HUD speed sample. */
@@ -921,6 +927,16 @@ export class ReachVoyageDirector {
     private readonly route: ReachRoute = REACH_PRODUCTION_ROUTE,
     private readonly verticalFovRad = 50 * Math.PI / 180,
   ) {
+    if (route.navigation) {
+      reachDevelopmentJourneyKey(route);
+      this.completedDistanceParts = REACH_ZERO_DISTANCE;
+      if (saved && (saved.metric !== route.navigation.metric || saved.itinerary.id !== route.id
+        || saved.itinerary.version !== route.version || !saved.odometer?.completedDistanceParts)) {
+        throw new Error('Checkpoint belongs to a different journey metric or itinerary');
+      }
+    } else if (saved?.metric !== undefined || saved?.odometer?.completedDistanceParts !== undefined) {
+      throw new Error('Recalibrated checkpoint cannot restore as a legacy journey');
+    }
     this.stops = route.stops;
     this.cycleItineraryVersion = route.version;
     for (const [index, stop] of this.stops.entries()) {
@@ -943,7 +959,27 @@ export class ReachVoyageDirector {
       }
     }
     if (saved) { this.restore(saved); return; }
-    const initial = this.stops[0];
+    this.placeInitialObservation();
+  }
+
+  /** Start a development profile on the normal adjacent leg, using its original timing. */
+  startAstronomicalApproach(destinationId: string, direction: ReachDirection): void {
+    const target = this.stops.findIndex(stop => stop.id === destinationId);
+    const source = target + (direction === 'inbound' ? 1 : -1);
+    if (!this.route.navigation || !this.route.preserveV17Presentation || this.stop !== 0
+      || this.stage !== 'observe' || target < 0 || source < 0 || source >= this.stops.length)
+      throw new Error('Astronomical approach requires an unused development itinerary and an adjacent source');
+    this.direction = direction;
+    this.stop = source;
+    this.universe.switchTo(destinationSystem(this.stops[source]), this.time.jd, this.time.t);
+    this.universe.update(this.time.jd, this.time.t);
+    this.placeInitialObservation();
+    this.beginDeparture(0, 0);
+  }
+
+  private placeInitialObservation(): void {
+    const { camera, universe } = this;
+    const initial = this.stops[this.stop];
     const initialPoint = this.point(initial);
     if (initialPoint) {
       const vantage = this.pointVantage(initial, new Vector3(0, 0.3, 1));
@@ -959,7 +995,7 @@ export class ReachVoyageDirector {
       return;
     }
     const body = this.destination(initial);
-    if (route.id === 'preview:sgra') {
+    if (this.route.id === 'preview:sgra') {
       this.beginSagittariusObservation(body);
       return;
     }
@@ -970,7 +1006,7 @@ export class ReachVoyageDirector {
     camera.placeAt(body, view.multiplyScalar(body.radius * (initial.profile === 'star'
       ? initial.starPresentation?.observationDistanceRadii ?? 40 : 4)));
     camera.autoOrbit = OBSERVATION_ORBIT;
-    this.observeDuration = this.timing.observe(this.stops[0]);
+    this.observeDuration = this.timing.observe(initial);
     this.observeLeft = this.observeDuration;
   }
 
@@ -981,7 +1017,7 @@ export class ReachVoyageDirector {
       throw new Error('Reach camera has no reference or target');
     let phase: JourneyPhase;
     let flight: ReachFlightState | null = null;
-    if (this.alpha && this.route.id === REACH_ITINERARY_ID) {
+    if (this.alpha && (this.route.id === REACH_ITINERARY_ID || this.route.preserveV17Presentation)) {
       phase = this.alpha.capture();
     } else if (this.stage === 'observe') {
       phase = { kind: 'observe', elapsed: this.observeDuration - this.observeLeft, duration: this.observeDuration };
@@ -1008,6 +1044,7 @@ export class ReachVoyageDirector {
     }
     return {
       schema: 1, itinerary: { id: this.route.id, version: this.route.version },
+      ...(this.completedDistanceParts ? { metric: REACH_RECALIBRATED_METRIC } : {}),
       destinationId: current.id, routeIndex: this.stop, direction: this.direction,
       cycleItineraryVersion: this.cycleItineraryVersion, phase,
       ...(this.transitionFromVersion && (this.stage === 'departure' || this.stage === 'cruise')
@@ -1015,6 +1052,7 @@ export class ReachVoyageDirector {
       simulation: { jd: this.time.jd, rate: this.time.rate },
       frame: { starId: this.universe.current.starId },
       odometer: { completedKm: this.completedKm, roundTrips: this.roundTripCount,
+        ...(this.completedDistanceParts ? { completedDistanceParts: [...this.completedDistanceParts] as ReachDistanceParts } : {}),
         leg: this.leg ? { ...this.leg } : null },
       camera: { position: vec(c.position), orientation: quat(c.quaternion),
         referenceId: c.reference.id, targetId: c.target?.id ?? current.id, autoOrbit: c.autoOrbit, flight,
@@ -1025,6 +1063,7 @@ export class ReachVoyageDirector {
   private restore(saved: ReachJourneyState): void {
     this.stop = this.stops.findIndex((stop) => stop.id === saved.destinationId);
     this.completedKm = saved.odometer?.completedKm ?? 0;
+    this.completedDistanceParts = saved.odometer?.completedDistanceParts;
     this.roundTripCount = saved.odometer?.roundTrips ?? 0;
     this.rollQuarterTurns = saved.camera.rollQuarterTurns ?? 0;
     this.direction = saved.direction;
@@ -1102,7 +1141,8 @@ export class ReachVoyageDirector {
   }
 
   private isSagittariusEncounter(stop: ReachStop): boolean {
-    return stop.id === SAGITTARIUS_STOP.id && this.route.id === REACH_ITINERARY_ID;
+    return stop.id === SAGITTARIUS_STOP.id
+      && (this.route.id === REACH_ITINERARY_ID || this.route.preserveV17Presentation === true);
   }
 
   private beginSagittariusObservation(body: CelestialBody, elapsed = 0): void {
@@ -1152,7 +1192,12 @@ export class ReachVoyageDirector {
       if (this.camera.autopilot) return;
       if (this.point(this.stops[this.stop])) this.camera.setReference(this.universe.star);
       if (this.leg && this.leg.toId === this.stops[this.stop].id) {
-        this.completedKm += this.leg.distanceKm;
+        if (this.completedDistanceParts) {
+          this.completedDistanceParts = addReachDistance(this.completedDistanceParts, this.leg.distanceKm);
+          this.completedKm = reachDistanceKm(this.completedDistanceParts);
+        } else {
+          this.completedKm += this.leg.distanceKm;
+        }
         this.leg = null;
       }
       const preRoundTripArrival = this.transitionFromVersion !== null
@@ -1631,6 +1676,12 @@ export class ReachVoyageDirector {
   }
 
   private makeLeg(fromId: string, toId: string): ReachDistanceLeg {
+    const navigation = this.route.navigation;
+    if (navigation) {
+      const departureJd = this.time.jd;
+      return { fromId, toId, departureJd,
+        distanceKm: recalibratedLegKm(navigation.anchorFor(fromId, departureJd), navigation.anchorFor(toId, departureJd)) };
+    }
     const from = this.stops.find((stop) => stop.id === fromId)!;
     const to = this.stops.find((stop) => stop.id === toId)!;
     const sourceSystem = destinationSystem(from) === this.universe.current.starId

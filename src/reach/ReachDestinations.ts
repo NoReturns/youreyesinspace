@@ -1,5 +1,6 @@
 import type { ReachDeveloperEncounter } from './ReachStage1';
 import type { ReachEncounterImageId } from './ReachEncounterImages';
+import type { ReachNavigation } from './ReachNavigation';
 import type { ReachTimingDestination } from './ReachTiming';
 import { ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ALPHA_A_INDEX, ALPHA_B_INDEX } from './ReachAlphaCentauri';
 
@@ -41,6 +42,10 @@ export interface ReachRoute {
   repeat: boolean;
   /** Isolated development routes can use the outbound/return cycle. */
   roundTrip?: boolean;
+  /** Recalibrated science data is enabled only on isolated development routes. */
+  navigation?: ReachNavigation;
+  /** Retain production-only encounter presentation for the isolated V17 mirror. */
+  preserveV17Presentation?: true;
 }
 
 export const REACH_PROXIMA_PILOT: ReachRoute = {

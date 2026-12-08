@@ -1,0 +1,66 @@
+import { convertReachDistance } from './ReachDistanceUnits';
+import type { ReachRoute } from './ReachDestinations';
+
+export const REACH_RECALIBRATED_METRIC = 'reach-comoving-chord-v1';
+
+export type ReachKmVector = readonly [number, number, number];
+
+/** Double-precision centre and displacement in one explicitly agreed scientific frame. */
+export interface ReachNavigationPoint {
+  readonly originKm: ReachKmVector;
+  readonly offsetKm: ReachKmVector;
+}
+
+export interface ReachNavigation {
+  readonly metric: typeof REACH_RECALIBRATED_METRIC;
+  /** Every stop must resolve from independent science data at the supplied JD. */
+  anchorFor(stopId: string, jd: number): ReachNavigationPoint;
+}
+
+export const REACH_MAX_ANCHOR_KM = convertReachDistance({ value: 15, unit: 'Gpc' }, 'km').value;
+export const REACH_MAX_LOCAL_KM = convertReachDistance({ value: 1, unit: 'Mpc' }, 'km').value;
+export const REACH_MAX_PRESENTATION_KM = convertReachDistance({ value: 3, unit: 'Gpc' }, 'km').value;
+export const REACH_MAX_MODELED_LEG_KM = 2 * (REACH_MAX_ANCHOR_KM + REACH_MAX_LOCAL_KM);
+export const REACH_MAX_CRUISE_OFFSET_KM = REACH_MAX_MODELED_LEG_KM + REACH_MAX_PRESENTATION_KM;
+export const REACH_MAX_CRUISE_CAMERA_KM = REACH_MAX_CRUISE_OFFSET_KM + REACH_MAX_ANCHOR_KM + REACH_MAX_LOCAL_KM;
+export const REACH_MAX_ROUND_TRIPS = 1_000_000;
+
+export function isReachBoundedVector(value: unknown, maxKm: number): value is ReachKmVector {
+  return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
+    && Math.hypot(value[0], value[1], value[2]) <= maxKm * (1 + 4 * Number.EPSILON);
+}
+
+/** Stage 2 has no production selector or existing-history import. */
+export function reachDevelopmentJourneyKey(route: ReachRoute): string {
+  if (route.navigation?.metric !== REACH_RECALIBRATED_METRIC
+    || !/^development:[a-z0-9-]+$/.test(route.id)
+    || !Number.isSafeInteger(route.version) || route.version < 1
+    || !route.repeat || !route.roundTrip || route.stops.length < 2 || route.stops[0].id !== 'earth'
+    || new Set(route.stops.map(stop => stop.id)).size !== route.stops.length) {
+    throw new Error('Recalibrated mileage requires a unique, isolated Earth-start round trip');
+  }
+  return `the-reach:journey:${route.id}:v${route.version}:${route.navigation.metric}`;
+}
+
+// Recover the low part of each subtraction before combining origin and local deltas.
+function differenceError(a: number, b: number, difference: number): number {
+  const virtualB = a - difference;
+  return (a - (difference + virtualB)) + (virtualB - b);
+}
+
+function axisDisplacement(from: ReachNavigationPoint, to: ReachNavigationPoint, axis: 0 | 1 | 2): number {
+  const origin = to.originKm[axis] - from.originKm[axis];
+  const local = to.offsetKm[axis] - from.offsetKm[axis];
+  return (origin + local) + (differenceError(to.originKm[axis], from.originKm[axis], origin)
+    + differenceError(to.offsetKm[axis], from.offsetKm[axis], local));
+}
+
+export function recalibratedLegKm(from: ReachNavigationPoint, to: ReachNavigationPoint): number {
+  for (const point of [from, to]) {
+    if (!point || !isReachBoundedVector(point.originKm, REACH_MAX_ANCHOR_KM)
+      || !isReachBoundedVector(point.offsetKm, REACH_MAX_LOCAL_KM)) {
+      throw new RangeError('Navigation origin or local displacement is outside the supported frame');
+    }
+  }
+  return Math.hypot(axisDisplacement(from, to, 0), axisDisplacement(from, to, 1), axisDisplacement(from, to, 2));
+}

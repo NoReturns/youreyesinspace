@@ -6,6 +6,7 @@ import { rolldown } from 'rolldown';
 
 const bundle = await rolldown({
   input: '\0reach-info-card-test',
+  transform: { define: { 'import.meta.env.BASE_URL': '"/"' } },
   external: (id) => id === 'three' || id.includes('i18n'),
   plugins: [{
     name: 'reach-info-card-test',
@@ -20,7 +21,10 @@ const bundle = await rolldown({
           export { isReachEarthDistance, reachSolarEarthDistance, REACH_CATALOG_EARTH_DISTANCES } from './src/reach/ReachEarthDistance.ts';
           export { REACH_PRODUCTION_ROUTE } from './src/reach/ReachVoyageDirector.ts';
           export { REACH_DEVELOPER_INFO } from './src/reach/ReachStage1.ts';
-          export { destinationRef } from './src/reach/ReachDestinations.ts';`;
+          export { destinationRef } from './src/reach/ReachDestinations.ts';
+          export { reachPilotDistanceRows, REACH_PILOT_CATALOGUE } from './src/reach/ReachPilotAstronomy.ts';
+          export { REACH_ENCOUNTER_IMAGES } from './src/reach/ReachEncounterImages.ts';
+          export { UI } from './src/ui/UI.ts';`;
       if (id.endsWith('?raw')) return `export default ${JSON.stringify(readFileSync(id.slice(0, -4), 'utf8'))};`;
     },
   }],
@@ -175,3 +179,90 @@ assert.throws(() => reachSolarEarthDistance(Infinity));
 assert.throws(() => reachSolarEarthDistance(-1));
 
 console.log('PASS 250 Earth distance entries, malformed value rejection, card layout, provenance and explorer controls');
+
+const { UI, reachPilotDistanceRows, REACH_PILOT_CATALOGUE, REACH_ENCOUNTER_IMAGES } = module.exports;
+const panel = Object.assign(Object.create(UI.prototype), {
+  host: { universe: { current: { byId: new Map() } }, camera: { position: new THREE.Vector3() } },
+  info: { dataset: {}, style: { setProperty() {} } },
+  infoName: {}, infoType: {}, infoParent: {}, infoBody: {}, infoDesc: {},
+});
+const cygnus = {
+  id: 'cygx1', name: 'Cygnus X-1', children: [], radius: 62.6, position: new THREE.Vector3(2504, 0, 0),
+  data: { type: 'blackhole', mass: 4.216e31, appearance: { kind: 'none' },
+    facts: { 'Uzaklık': '2 220 pc (7 240 ışık yılı)', 'Yoldaş': 'HDE 226868' } },
+};
+const placement = reachInfoPlacement(0, 0, 30, 1280, 720, null);
+
+function render(body, galaxy, image, id, scienceRows, encounter) {
+  // Advance past the UI update throttle without waiting through a real observation.
+  panel.lastInfoUpdate = -Infinity;
+  panel.updateReachInfo(body, null, placement, 1, null, galaxy, image, encounter, 0, id, false, undefined, scienceRows);
+  return [...panel.infoBody.innerHTML.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map((match) => match.slice(1));
+}
+
+const scienceBefore = structuredClone([...REACH_PILOT_CATALOGUE]);
+for (const [body, galaxy, image, id] of [
+  [cygnus, null, undefined, 'cygx1'],
+  [null, 57, 'horseshoe', 'galaxy:g57'],
+]) {
+  const calibrated = reachPilotDistanceRows(id);
+  const sourceBefore = structuredClone(calibrated);
+  const legacy = render(body, galaxy, image, id, undefined);
+  const expected = render(body, galaxy, image, id, calibrated);
+  assert.deepEqual(expected.slice(0, sourceBefore.length), sourceBefore);
+  assert.equal(new Set(expected.map(([label]) => label)).size, expected.length, id);
+  for (let refresh = 0; refresh < 300; refresh++) {
+    assert.deepEqual(render(body, galaxy, image, id, calibrated), expected, id);
+    assert.deepEqual(render(body, galaxy, image, id, undefined), legacy, id);
+  }
+  assert.deepEqual(reachPilotDistanceRows(id), sourceBefore, id);
+  if (image) {
+    assert.deepEqual(legacy.slice(1), REACH_ENCOUNTER_IMAGES[image].details.rows);
+    assert.ok(!expected.some(([label]) => legacy.some(([old]) => old === label)));
+    assert.equal(panel.infoDesc.textContent, REACH_ENCOUNTER_IMAGES[image].caption);
+  } else {
+    assert.deepEqual(legacy[0], ['Distance from Earth', 'About 7,200 light-years']);
+    assert.deepEqual(expected[0], ['Navigation distance', 'About 7,241 light-years (2.22 kpc)']);
+    assert.ok(legacy.some(([label, value]) => label === 'Uzaklık' && value === '2 220 pc (7 240 ışık yılı)'));
+    assert.ok(!expected.some(([label]) => label === 'Uzaklık'));
+    assert.deepEqual(expected.slice(sourceBefore.length), legacy.slice(1).filter(([label]) => label !== 'Uzaklık'));
+  }
+}
+const lensCardCases = [
+  ['l-v14-refsdal', 'refsdal-delay'],
+  ['l-v14-einsteincross', 'einstein-cross'],
+  ['l-v14-sunburst', 'sunburst-arcs'],
+  ['l-v16-dragon-arc', 'dragon-arc'],
+  ['l-v16-zigzag', 'zigzag'],
+];
+for (const [id, encounter] of lensCardCases) {
+  const authoritative = reachPilotDistanceRows(id);
+  const before = structuredClone(authoritative);
+  const legacy = render(null, 0, undefined, id, undefined, encounter);
+  // Authored cards normally get a landmark identity. The inert galaxy index here only
+  // supplies a stable card identity before the authored branch.
+  assert.deepEqual(legacy[0], ['Distance from Earth', REACH_DEVELOPER_INFO[encounter].distance]);
+  assert.equal(panel.infoDesc.textContent, REACH_DEVELOPER_INFO[encounter].description);
+  const expected = render(null, 0, undefined, id, authoritative, encounter);
+  assert.deepEqual(expected, before);
+  assert.equal(new Set(expected.map(([label]) => label)).size, expected.length);
+  for (const label of ['Foreground lens (navigation)', 'Foreground light travel',
+    'Background source (comoving)', 'Background light travel'])
+    assert.equal(expected.filter(row => row[0] === label).length, 1, id);
+  if (encounter === 'zigzag') {
+    assert.ok(expected.some(row => row[0] === 'Intermediate lens light travel'));
+    assert.ok(expected.some(row => row[0] === 'Intermediate lens (comoving)'));
+  }
+  const description = REACH_DEVELOPER_INFO[encounter].calibratedDescription ?? REACH_DEVELOPER_INFO[encounter].description;
+  assert.equal(panel.infoDesc.textContent, description);
+  assert.ok(!description.includes('away by light travel.'));
+  assert.ok(expected.length <= 7);
+  for (let repeat = 0; repeat < 300; repeat++) {
+    assert.deepEqual(render(null, 0, undefined, id, authoritative, encounter), expected);
+    assert.deepEqual(render(null, 0, undefined, id, undefined, encounter), legacy);
+  }
+  assert.deepEqual(authoritative, before);
+}
+assert.deepEqual([...REACH_PILOT_CATALOGUE], scienceBefore);
+console.log('PASS five migrated lens cards across 300 refreshes per metric');
+console.log('PASS Cygnus and Horseshoe rendering across 300 refreshes per metric, shared catalogue integrity and V17 rows');
