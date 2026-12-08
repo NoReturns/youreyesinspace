@@ -7,9 +7,21 @@ import { REACH_PRODUCTION_ROUTE } from './ReachVoyageDirector';
 import { REACH_PILOT_CATALOGUE, reachPilotNavigation } from './ReachPilotAstronomy';
 import { REACH_DEEP_CATALOGUE, reachDeepLegacyAnchor } from './ReachDeepCatalogue';
 import { REACH_STELLAR_CATALOGUE } from './ReachStellarCatalogue';
+import { REACH_GALAXY_MEMBER_CATALOGUE } from './ReachGalaxyMemberCatalogue';
 import type { ReachKmVector, ReachNavigationPoint } from './ReachNavigation';
 
 const zero: ReachKmVector = [0, 0, 0];
+
+// Stage 4C compatibility vectors for unresolved fields that use the authored
+// host disc. Retain their exact old endpoints while the rendered fields remain
+// free to move. These are legacy geometry, pending extended-structure review.
+const hostFieldCompatibility = new Map<string, ReachKmVector>([
+  ['l-30dor', [50973508230054370, -1564909685374661000, 72677199350573870]],
+  ['l-ngc346', [543945104479132700, -1662626527398583600, 564526569363810750]],
+  ['l-ngc602', [476283132233628540, -1679403551990610200, 514462710453723100]],
+  ['l-ngc206', [18917914563060625000, 13839882181729143000, -9673194863882752000]],
+  ['l-ngc604', [20307482046217120000, 8580328962850066000, -13408326609759630000]],
+]);
 
 /** Explicit V17 compatibility model for stops outside the calibrated catalogue.
  * A separate orbit evaluator keeps checkpoint validation from changing the visible scene.
@@ -57,11 +69,15 @@ export function reachUncalibratedV17Anchors(universe: Universe) {
 }
 
 /** The Stage 4A route remains available to its isolated regression fixtures. */
-export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' = '4A'): ReachRoute {
-  const legacy = reachUncalibratedV17Anchors(universe);
-  const catalogue = stage === '4C' ? REACH_STELLAR_CATALOGUE
+export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' = '4A'): ReachRoute {
+  const v17 = reachUncalibratedV17Anchors(universe);
+  const legacy = stage === '4D' ? (id: string, jd: number): ReachNavigationPoint => {
+    const originKm = hostFieldCompatibility.get(id);
+    return originKm ? { originKm, offsetKm: zero } : v17(id, jd);
+  } : v17;
+  const catalogue = stage === '4D' ? REACH_GALAXY_MEMBER_CATALOGUE : stage === '4C' ? REACH_STELLAR_CATALOGUE
     : stage === '4B' ? REACH_DEEP_CATALOGUE : REACH_PILOT_CATALOGUE;
-  const version = stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
+  const version = stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
   return {
     ...REACH_PRODUCTION_ROUTE,
     id: 'development:v17-astronomical-pilot', version,
