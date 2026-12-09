@@ -214,7 +214,8 @@ export class UI {
     placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
     encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
-    earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows): void {
+    earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows,
+    solarRanges = false): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
@@ -297,7 +298,7 @@ export class UI {
         this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined, distance);
       else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex, distance);
       else if (starId) this.renderStarInfo(starId, distance);
-      else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position), distance);
+      else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position), distance, solarRanges);
       const maintenanceDescription = legacyMaintenance && reachStopId ? REACH_MAINTENANCE_CARDS[reachStopId] : undefined;
       if (maintenanceDescription) this.infoDesc.textContent = maintenanceDescription;
     }
@@ -833,7 +834,7 @@ export class UI {
     if (card.note) this.infoDesc.textContent += ` ${_(card.note)}`;
   }
 
-  private renderInfo(b: CelestialBody, camDist: number, earthDistance?: ReachCardDistance): void {
+  private renderInfo(b: CelestialBody, camDist: number, earthDistance?: ReachCardDistance, solarRanges = false): void {
     const u = this.host.universe;
     const star = u.star;
     const starTemp = u.current.starTemperature;
@@ -846,7 +847,7 @@ export class UI {
 
     const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
     if (b.data.type === 'spacecraft') {
-      this.renderSpacecraftInfo(b, camDist, rows);
+      this.renderSpacecraftInfo(b, camDist, rows, solarRanges);
       return;
     }
     if (b.data.type === 'barycenter') {
@@ -884,8 +885,10 @@ export class UI {
       rows.push(['Perihelion', isPrimaryType(b.parent.data.type) ? `${fixed(((r.a * (1 - r.e)) / AU_KM), 4)} AU` : fmtDistance(r.a * (1 - r.e))]);
       rows.push(['Aphelion', isPrimaryType(b.parent.data.type) ? `${fixed(((r.a * (1 + r.e)) / AU_KM), 4)} AU` : fmtDistance(r.a * (1 + r.e))]);
       rows.push(['Anlık yörünge hızı', `${fixed(b.orbitalSpeed, 3)} km/s`]);
-      rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
-      if (!isPrimaryType(b.parent.data.type)) rows.push([_("{name}'a uzaklık", { name: star.name }), `${fixed((b.distanceToStar / AU_KM), 4)} AU`]);
+      if (!solarRanges) {
+        rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
+        if (!isPrimaryType(b.parent.data.type)) rows.push([_("{name}'a uzaklık", { name: star.name }), `${fixed((b.distanceToStar / AU_KM), 4)} AU`]);
+      }
       rows.push(['Etki küresi (SOI)', fmtDistance(b.soiRadius)]);
       rows.push('sep');
     }
@@ -1018,14 +1021,16 @@ export class UI {
     this.infoDesc.textContent = `${_(b.data.description ?? '')} ${_('Görüntü: dönme ekseninden eğik manyetik eksen boyunca iki ışın konisi; koni her dönüşte bakış doğrultusunu süpürdüğünde parlaklık atar (deniz feneri etkisi). Işın geometrisi temsilîdir.')}`;
   }
 
-  private renderSpacecraftInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>): void {
+  private renderSpacecraftInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>,
+    solarRanges: boolean): void {
     const u = this.host.universe;
     const star = u.star;
     const earth = u.current.byId.get('earth');
     const o = b.data.orbit;
     const mission = o?.kind === 'trajectory' ? this.host.missions.byBody(b) : undefined;
     this.infoParent.textContent = o?.kind === 'surface' ? _('{name} yüzeyinde', { name: b.parent!.name })
-      : o?.kind === 'lagrange' ? _('{a}–{b} {point} noktası', { a: star.name, b: b.parent!.name, point: o.point })
+      : o?.kind === 'lagrange' ? solarRanges ? 'Sun-Earth L2 region'
+        : _('{a}–{b} {point} noktası', { a: star.name, b: b.parent!.name, point: o.point })
       : o?.kind === 'linear' ? _('Yıldızlararası / hiperbolik yörünge')
       : mission ? `${_('Görev')}: ${mission.plan.originName} → ${mission.plan.targetName}`
       : b.parent ? _('{name} yörüngesinde', { name: b.parent.name }) : '';
@@ -1054,8 +1059,8 @@ export class UI {
     const au = (km: number) => km > AU_KM * 0.05
       ? `${fixed((km / AU_KM), km > AU_KM ? 2 : 4)} AU`
       : `${fmtDistance(km)} (${fixed((km / AU_KM), 4)} AU)`;
-    rows.push([_("{name}'a uzaklık", { name: star.name }), au(b.distanceToStar)]);
-    if (earth && b !== earth) {
+    if (!solarRanges) rows.push([_("{name}'a uzaklık", { name: star.name }), au(b.distanceToStar)]);
+    if (!solarRanges && earth && b !== earth) {
       const dEarth = b.position.distanceTo(earth.position);
       if (rows[0]?.[0] !== 'Distance from Earth') rows.push(['Dünya\'ya uzaklık', au(dEarth)]);
       rows.push(['Işık yolculuğu (Dünya\'dan)', fmtDuration(dEarth / 299_792.458)]);
@@ -1068,11 +1073,11 @@ export class UI {
     } else if (b.parent && b.resolved) {
       const r = b.resolved;
       rows.push(['Yörünge periyodu', b.periodDisplay()]);
-      if (b.parent !== star) rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
+      if (!solarRanges && b.parent !== star) rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
       rows.push(['Periapsis / apoapsis', `${fmtDistance(r.a * (1 - r.e))} / ${fmtDistance(r.a * (1 + r.e))}`]);
       rows.push(['Eğiklik', fmtDeg(r.i * RAD)]);
       rows.push(['Anlık yörünge hızı', `${fixed(b.orbitalSpeed, 2)} km/s`]);
-    } else if (b.parent) {
+    } else if (!solarRanges && b.parent) {
       rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
     }
     rows.push('sep');
@@ -1084,6 +1089,8 @@ export class UI {
     }
     this.infoBody.innerHTML = rowsHtml(rows);
     const rep = b.data.appearance.kind === 'spacecraft' && b.data.appearance.representative;
-    this.infoDesc.textContent = `${_(b.data.description ?? '')} ${_('Konum, 2025 başı JPL Horizons verilerinden yaklaşık olarak türetilmiştir;')} ${_('3B model: NASA 3D Resources')}${rep ? ' ' + _('(temsilî)') : ''}.`;
+    const sceneSource = solarRanges ? 'The rendered trajectory is illustrative.'
+      : _('Konum, 2025 başı JPL Horizons verilerinden yaklaşık olarak türetilmiştir;');
+    this.infoDesc.textContent = `${_(b.data.description ?? '')} ${sceneSource} ${_('3B model: NASA 3D Resources')}${rep ? ' ' + _('(temsilî)') : ''}.`;
   }
 }

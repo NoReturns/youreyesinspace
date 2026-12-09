@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
-const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, stage4d: { type: 'boolean' }, stage4e: { type: 'boolean' }, 'stellar-fixtures': { type: 'boolean' }, 'member-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
+const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, stage4d: { type: 'boolean' }, stage4e: { type: 'boolean' }, 'stage4f-reference': { type: 'string' }, 'stellar-fixtures': { type: 'boolean' }, 'member-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
 const stellarStage = options.stage4c || options.stage4d || options.stage4e;
 const consolidated = options.stage4b || stellarStage;
 assert.ok(!options['stellar-fixtures'] || stellarStage, 'Stellar fixtures require Stage 4C or later');
@@ -41,6 +41,8 @@ const entry = `
   export { galaxyBasisFromSky } from './src/galaxy/frames.ts';
   export * as astronomy from './src/reach/ReachAstronomicalDistance.ts';
   export * as metric from './src/reach/ReachNavigation.ts';
+  export * as solar from './src/reach/ReachSolarEphemeris.ts';
+  export * as kepler from './src/math/kepler.ts';
   export * as accumulator from './src/reach/ReachDistanceAccumulator.ts';
   export * as director from './src/reach/ReachVoyageDirector.ts';
   export * as journey from './src/reach/JourneyState.ts';
@@ -108,7 +110,8 @@ class BoundedTiming extends ReachTiming { travel() { return 3; } }
 function make(saved, selected = route) {
   const time = new TimeSystem(new Date('2026-12-03T12:00:00Z'));
   const world = new Universe(catalog, createAlphaCentauriPreviewSystem(catalog), true, true,
-    definitions.filter(def => (selected === 'calibrated' ? route : selected).stops.some(stop => stop.id === def.id)));
+    definitions.filter(def => (selected === 'calibrated' || typeof selected === 'function' ? route : selected)
+      .stops.some(stop => stop.id === def.id)));
   if (saved) {
     time.jd = saved.simulation.jd;
     time.setRate(saved.simulation.rate);
@@ -116,6 +119,7 @@ function make(saved, selected = route) {
   }
   world.update(time.jd, time.t);
   if (selected === 'calibrated') selected = module.exports.pilot.reachAstronomicalPilotRoute(world, options.stage4e ? '4E' : options.stage4d ? '4D' : options.stage4c ? '4C' : consolidated ? '4B' : '4A');
+  if (typeof selected === 'function') selected = selected(world);
   const camera = new CameraController(world);
   const director = new ReachVoyageDirector(world, camera, time, new BoundedTiming('production', () => 0.5),
     saved, undefined, selected, fov);
@@ -146,6 +150,13 @@ const expectedLegs = ids.slice(1).map((id, index) => [ids[index], id]);
 expectedLegs.push(...expectedLegs.slice().reverse().map(([a, b]) => [b, a]));
 assert.equal(expectedLegs.length, release.directedLegs);
 
+if (options['stage4f-reference']) {
+  const { verifySolarEphemerides } = await import('./test-reach-solar-ephemeris.mjs');
+  verifySolarEphemerides({ ...module.exports, make, step, same, hasTarget, ids, expectedLegs, baseline, out,
+    reference: JSON.parse(readFileSync(resolve(options['stage4f-reference']), 'utf8')),
+    priorCatalogue, priorShadow });
+  process.exit(0);
+}
 
 const { pilot, science, deep, metric, accumulator } = module.exports;
 const { stellar, stellarData } = module.exports;

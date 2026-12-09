@@ -1,6 +1,6 @@
 import { addReachDistance, compareReachDistance, isReachDistanceParts, reachDistanceKm,
   REACH_ZERO_DISTANCE } from './ReachDistanceAccumulator';
-import { isReachBoundedVector, reachDevelopmentJourneyKey, recalibratedLegKm, REACH_MAX_ANCHOR_KM, REACH_MAX_CRUISE_CAMERA_KM,
+import { isReachBoundedVector, reachDevelopmentJourneyKey, reachNavigationLegKm, REACH_MAX_ANCHOR_KM, REACH_MAX_CRUISE_CAMERA_KM,
   REACH_MAX_CRUISE_OFFSET_KM, REACH_MAX_LOCAL_KM, REACH_MAX_MODELED_LEG_KM, REACH_MAX_PRESENTATION_KM,
   REACH_MAX_ROUND_TRIPS, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
 import type { ReachDistanceLeg, ReachOdometerState } from './ReachOdometer';
@@ -455,14 +455,17 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         || odometer.leg.toId !== state.destinationId
         : odometer.leg !== null) return null;
     if (metricRoute && active) {
-      const { fromId, toId, departureJd, distanceKm } = odometer.leg as unknown as ReachDistanceLeg;
+      const { fromId, toId, departureJd, distanceKm, astronomicalEpochJdTdb } = odometer.leg as unknown as ReachDistanceLeg;
       const navigation = (routeInput as ReachRoute).navigation!;
+      if (navigation.astronomicalEpochJdTdb
+        ? !finite(astronomicalEpochJdTdb) || astronomicalEpochJdTdb < 2_000_000 || astronomicalEpochJdTdb > 3_000_000
+        : Object.hasOwn(odometer.leg as object, 'astronomicalEpochJdTdb')) return null;
       try {
-        const expectedKm = recalibratedLegKm(navigation.anchorFor(fromId, departureJd),
-          navigation.anchorFor(toId, departureJd));
+        const expectedKm = reachNavigationLegKm(navigation, fromId, toId, astronomicalEpochJdTdb ?? departureJd);
         // Node and WebView2 can round the same norm differently at a few ULPs.
         if (Math.abs(expectedKm - distanceKm) > expectedKm * (4 * Number.EPSILON)) return null;
-        resolvedLeg = { fromId, toId, departureJd, distanceKm: expectedKm };
+        resolvedLeg = { fromId, toId, departureJd, distanceKm: expectedKm,
+          ...(astronomicalEpochJdTdb === undefined ? {} : { astronomicalEpochJdTdb }) };
       } catch { return null; }
     }
   }

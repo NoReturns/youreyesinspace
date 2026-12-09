@@ -19,7 +19,7 @@ import { reachBlackHoleVantage } from './ReachBlackHoleEncounter';
 import { CARTWHEEL_GALAXY_ID, HORSESHOE_GALAXY_ID, QUINTET_GALAXY_ID, reachImageAxes, reachImageVantage } from './ReachEncounterImages';
 import { reachGalaxyIndex, reachGalaxyVantage } from './ReachGalaxyEncounter';
 import { addReachDistance, reachDistanceKm, REACH_ZERO_DISTANCE, type ReachDistanceParts } from './ReachDistanceAccumulator';
-import { reachDevelopmentJourneyKey, recalibratedLegKm, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
+import { reachDevelopmentJourneyKey, reachNavigationLegKm, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
 import { geometricLegKm, type ReachDistanceLeg } from './ReachOdometer';
 import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
@@ -1679,8 +1679,10 @@ export class ReachVoyageDirector {
     const navigation = this.route.navigation;
     if (navigation) {
       const departureJd = this.time.jd;
+      const astronomicalEpochJdTdb = navigation.astronomicalEpochJdTdb?.();
       return { fromId, toId, departureJd,
-        distanceKm: recalibratedLegKm(navigation.anchorFor(fromId, departureJd), navigation.anchorFor(toId, departureJd)) };
+        ...(astronomicalEpochJdTdb === undefined ? {} : { astronomicalEpochJdTdb }),
+        distanceKm: reachNavigationLegKm(navigation, fromId, toId, astronomicalEpochJdTdb ?? departureJd) };
     }
     const from = this.stops.find((stop) => stop.id === fromId)!;
     const to = this.stops.find((stop) => stop.id === toId)!;

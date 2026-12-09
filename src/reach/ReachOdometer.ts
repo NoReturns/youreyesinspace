@@ -9,6 +9,7 @@ export interface ReachDistanceLeg {
   toId: string;
   distanceKm: number;
   departureJd: number;
+  astronomicalEpochJdTdb?: number;
 }
 
 export interface ReachOdometerState {

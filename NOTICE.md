@@ -142,3 +142,14 @@ from [doi:10.7910/DVN/07L7YZ](https://doi.org/10.7910/DVN/07L7YZ) and
 [doi:10.7910/DVN/K16GQX](https://doi.org/10.7910/DVN/K16GQX). Arrokoth's shape
 follows [Porter et al. 2026](https://arxiv.org/abs/2605.30069); orbital elements
 for both bodies come from JPL Horizons.
+
+## Reach V17 Stage 4F isolated ephemeris
+
+Solar System geometric state vectors are derived from the NASA/JPL Horizons
+System, Solar System Dynamics Group. JPL identifies the data as public domain.
+Reach repackages the numerical data and uses its own offline interpolation.
+This use does not imply NASA, Caltech or JPL endorsement. The data are enabled
+only in the isolated Stage 4F development bundle. Mission trajectory predictions
+have object-specific coverage and uncertainty.
+[JPL data use](https://ssd.jpl.nasa.gov/faq.html) /
+[Horizons documentation](https://ssd.jpl.nasa.gov/horizons/manual.html).

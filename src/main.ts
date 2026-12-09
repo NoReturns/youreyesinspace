@@ -84,6 +84,8 @@ import { REACH_DESTINATION_JUMP_STOPS } from './reach/ReachVoyageDirector';
 import { reachAstronomicalPilotRoute } from './reach/ReachPilotRoute';
 import { reachDevelopmentJourneyKey } from './reach/ReachNavigation';
 import { REACH_EXTENDED_CATALOGUE, reachExtendedDistanceRows } from './reach/ReachExtendedCatalogue';
+import { ReachSolarEphemeris, reachUtcMsToJdTdb, type ReachSolarData } from './reach/ReachSolarEphemeris';
+import reachSolarData from './reach/ReachSolarEphemerisData.json';
 
 const IDENTITY = new Matrix3();
 /** Flight time of a tour cue's hop (overview and back): quick, so the demo fits in one sentence */
@@ -98,12 +100,14 @@ const REACH_ASTRONOMICAL_PILOT = REACH_MODE
   && reachParams.get('reachAstronomicalPilot') === '1';
 if (reachParams.has('reachAstronomicalPilot') && !REACH_ASTRONOMICAL_PILOT)
   throw new Error('Astronomical pilot requires the isolated development host and bundle');
+const solarEphemeris = import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1' && REACH_ASTRONOMICAL_PILOT
+  ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
 const reachTestPreview = reachParams.get('reachPreview');
 const pilotToken = reachParams.get('reachAstronomicalToken');
 const pilotDestination = pilotToken !== null && /^\d+$/.test(pilotToken)
   ? REACH_DESTINATION_JUMP_STOPS[Number(pilotToken)] : undefined;
 if (pilotToken !== null && (!REACH_ASTRONOMICAL_PILOT || !pilotDestination
-  || !REACH_EXTENDED_CATALOGUE.has(pilotDestination.id)))
+  || !(REACH_EXTENDED_CATALOGUE.has(pilotDestination.id) || solarEphemeris?.has(pilotDestination.id))))
   throw new Error('Select a calibrated destination token');
 const reachTurnaroundTest = reachTestPreview !== null && REACH_V14_TURNAROUND_REVIEWS.has(reachTestPreview);
 // The staged Windows launcher uses the production bundle and a fresh profile.
@@ -318,7 +322,8 @@ class App implements UIHost {
       REACH_MODE && REACH_ROUTE.stops.some(stop => stop.id === 'galaxy:' + CARTWHEEL_GALAXY_ID),
       REACH_MODE && REACH_ROUTE.stops.some(stop =>
         stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
-    const route = REACH_ASTRONOMICAL_PILOT ? reachAstronomicalPilotRoute(this.universe, '4E') : REACH_ROUTE;
+    const route = REACH_ASTRONOMICAL_PILOT
+      ? reachAstronomicalPilotRoute(this.universe, solarEphemeris ? '4F' : '4E', solarEphemeris) : REACH_ROUTE;
     this.reachStore = this.createReachStore(route);
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
@@ -2074,11 +2079,14 @@ class App implements UIHost {
       // Catalogue scene coordinates are Sun-relative. At this scale Earth's orbit is unresolved.
       const earthLocator = placement && spatial === 'milky-way-exterior' && opacity > 0
         ? this.projectScenePoint(camPos.clone().add(this.universe.current.origin).normalize().multiplyScalar(-1e11)) : undefined;
+      const solarRanges = solarEphemeris && observation
+        ? solarEphemeris.cardRows(observation.stop.id, reachUtcMsToJdTdb(Date.now())) : undefined;
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
         placement, opacity, landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,
         observation?.stop.encounterImage, spatial,
         this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
-        REACH_ASTRONOMICAL_PILOT && observation ? reachExtendedDistanceRows(observation.stop.id) : undefined);
+        solarRanges ?? (REACH_ASTRONOMICAL_PILOT && observation ? reachExtendedDistanceRows(observation.stop.id) : undefined),
+        solarRanges !== undefined);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

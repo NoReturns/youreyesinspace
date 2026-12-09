@@ -15,6 +15,15 @@ export interface ReachNavigation {
   readonly metric: typeof REACH_RECALIBRATED_METRIC;
   /** Every stop must resolve from independent science data at the supplied JD. */
   anchorFor(stopId: string, jd: number): ReachNavigationPoint;
+  /** Isolated routes may sample an astronomical epoch independently of the scene date. */
+  astronomicalEpochJdTdb?(): number;
+  /** Moving endpoints may require a common fallback epoch. */
+  legKm?(fromId: string, toId: string, jd: number): number;
+}
+
+export function reachNavigationLegKm(navigation: ReachNavigation, fromId: string, toId: string, jd: number): number {
+  return navigation.legKm?.(fromId, toId, jd)
+    ?? recalibratedLegKm(navigation.anchorFor(fromId, jd), navigation.anchorFor(toId, jd));
 }
 
 export const REACH_MAX_ANCHOR_KM = convertReachDistance({ value: 15, unit: 'Gpc' }, 'km').value;
