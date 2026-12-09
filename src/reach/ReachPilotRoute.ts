@@ -12,6 +12,8 @@ import { REACH_CONSOLIDATED_CATALOGUE, REACH_EXTENDED_CATALOGUE } from './ReachE
 import { recalibratedLegKm, type ReachKmVector, type ReachLegSnapshot, type ReachNavigationPoint } from './ReachNavigation';
 import { REACH_LAST_CONFIRMED_UTC_MS, REACH_SOLAR_REFERENCE_JD_TDB, reachUtcMsToJdTdb, ReachSolarEphemeris } from './ReachSolarEphemeris';
 
+import audit02Order from './ReachAudit02Order.json';
+
 const zero: ReachKmVector = [0, 0, 0];
 
 // Stage 4C compatibility vectors for unresolved fields that use the authored
@@ -70,11 +72,26 @@ export function reachUncalibratedV17Anchors(universe: Universe) {
   };
 }
 
+function audit02Stops() {
+  const byId = new Map(REACH_PRODUCTION_ROUTE.stops.map(stop => [stop.id, stop]));
+  if (audit02Order.length !== byId.size || new Set(audit02Order).size !== byId.size
+    || audit02Order[0] !== 'earth' || audit02Order.at(-2) !== 'l-hoag'
+    || audit02Order.at(-1) !== 'l-v14-herculesa') {
+    throw new Error('Invalid Audit 02 D-H itinerary');
+  }
+  return audit02Order.map(id => {
+    const stop = byId.get(id);
+    if (!stop) throw new Error(`Unknown Audit 02 destination: ${id}`);
+    return stop;
+  });
+}
+
 /** The Stage 4A route remains available to its isolated regression fixtures. */
-export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' | '4E' | '4F' | '4G' = '4A',
+export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' | '4E' | '4F' | '4G' | 'D-H' = '4A',
   solar?: ReachSolarEphemeris, wallUtcMs: () => number = Date.now): ReachRoute {
   const v17 = reachUncalibratedV17Anchors(universe);
-  const longCoverage = stage === '4G';
+  const audit02 = stage === 'D-H';
+  const longCoverage = stage === '4G' || audit02;
   const legacy = stage === '4D' || stage === '4E' || stage === '4F' || longCoverage ? (id: string, jd: number): ReachNavigationPoint => {
     const originKm = hostFieldCompatibility.get(id);
     return originKm ? { originKm, offsetKm: zero } : v17(id, jd);
@@ -82,7 +99,7 @@ export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4
   const catalogue = longCoverage ? REACH_CONSOLIDATED_CATALOGUE : stage === '4E' || stage === '4F' ? REACH_EXTENDED_CATALOGUE
     : stage === '4D' ? REACH_GALAXY_MEMBER_CATALOGUE : stage === '4C' ? REACH_STELLAR_CATALOGUE
     : stage === '4B' ? REACH_DEEP_CATALOGUE : REACH_PILOT_CATALOGUE;
-  const version = longCoverage ? 9 : stage === '4F' ? 8 : stage === '4E' ? 7 : stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
+  const version = audit02 ? 10 : longCoverage ? 9 : stage === '4F' ? 8 : stage === '4E' ? 7 : stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
   const compatibility = stage === '4A' ? legacy : reachDeepLegacyAnchor(legacy);
   const navigation = reachPilotNavigation(compatibility, catalogue);
   if ((stage === '4F' || longCoverage) && !solar) throw new Error('This route requires bundled solar ephemerides');
@@ -118,7 +135,9 @@ export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4
   };
   return {
     ...REACH_PRODUCTION_ROUTE,
-    id: 'development:v17-astronomical-pilot', version,
+    ...(audit02 ? { stops: audit02Stops() } : {}),
+    id: audit02 ? 'development:v17-audit02-dh' : 'development:v17-astronomical-pilot',
+    version,
     preserveV17Presentation: true,
     navigation: longCoverage ? {
       ...navigation, anchorFor, snapshotLeg,

@@ -10,6 +10,9 @@ const BUILD_ID = process.env.BUILD_ID ?? Date.now().toString(36);
 const reachPackage = process.env.REACH_PACKAGE === '1';
 const kernelInput = process.env.REACH_KERNEL_INPUT;
 const longEphemeris = process.env.VITE_REACH_LONG_EPHEMERIS === '1';
+if (process.env.VITE_REACH_AUDIT02_DH === '1' && !longEphemeris) {
+  throw new Error('Audit 02 D-H requires the isolated long-ephemeris build');
+}
 if (reachPackage && (longEphemeris || kernelInput)) {
   throw new Error('Reach release packaging cannot use local ephemeris coefficients');
 }

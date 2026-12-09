@@ -102,6 +102,7 @@ const REACH_ASTRONOMICAL_PILOT = REACH_MODE
 if (reachParams.has('reachAstronomicalPilot') && !REACH_ASTRONOMICAL_PILOT)
   throw new Error('Astronomical pilot requires the isolated development host and bundle');
 const REACH_LONG_EPHEMERIS = import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1' && REACH_ASTRONOMICAL_PILOT;
+const REACH_AUDIT02_DH = REACH_LONG_EPHEMERIS && import.meta.env.VITE_REACH_AUDIT02_DH === '1';
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
@@ -327,7 +328,8 @@ class App implements UIHost {
       REACH_MODE && REACH_ROUTE.stops.some(stop =>
         stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
     const route = REACH_ASTRONOMICAL_PILOT
-      ? reachAstronomicalPilotRoute(this.universe, REACH_LONG_EPHEMERIS ? '4G' : solarEphemeris ? '4F' : '4E', solarEphemeris)
+      ? reachAstronomicalPilotRoute(this.universe, REACH_AUDIT02_DH ? 'D-H'
+        : REACH_LONG_EPHEMERIS ? '4G' : solarEphemeris ? '4F' : '4E', solarEphemeris)
       : REACH_ROUTE;
     this.reachStore = this.createReachStore(route);
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
