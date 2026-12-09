@@ -1,0 +1,85 @@
+{
+  "de440s.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp",
+    "sha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+    "bytes": 32726016
+  },
+  "mar099s.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099s.bsp",
+    "sha256": "997dc93ba640e476da7a494d2237dcdeb145e528db37be8ccee588c615e4e1ff",
+    "bytes": 67594240
+  },
+  "jup365.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp",
+    "sha256": "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb",
+    "bytes": 1136581632
+  },
+  "sat441.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp",
+    "sha256": "d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5",
+    "bytes": 661592064
+  },
+  "ura111l.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/a_old_versions/ura111l.bsp",
+    "sha256": "ecae8ea2a1a0b591537369a8092a9de531137bcc1757a502d5f535c43a4cae7e",
+    "bytes": 230649856
+  },
+  "nep097.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep097.bsp",
+    "sha256": "5c1132fdc48c54e5d2e4eb663e1ed1a876911eae9433c203f29a5a1b5e1fa9b1",
+    "bytes": 105262080
+  },
+  "plu060.bsp": {
+    "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp",
+    "sha256": "dfbb102491a26ed41ae08ca3f8963f22f0219df1d8f265ab87b9ad825a826fc6",
+    "bytes": 135207936
+  },
+  "vesta.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%274%3B%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "32a5bf3854fe97c3169b24779c2bfd3f5daa284fa998941fc3fc87c5cead54ce",
+    "bytes": 609280,
+    "fitMaxKm": 8.014345428270433e-06
+  },
+  "ceres.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%271%3B%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "68e752442c4364fa9ae6e41a4c4a0a97f178474bad9c70093a6d682c97830752",
+    "bytes": 608256,
+    "fitMaxKm": 7.617860696177555e-06
+  },
+  "halley.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27DES%3D1P%3BCAP%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "0290e3e6e2788d909448ce31426ba447db7febf2004db25e21a5dfe0e33b4e32",
+    "bytes": 601088,
+    "fitMaxKm": 9.46513501426748e-06
+  },
+  "comet-67p.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27DES%3D67P%3BCAP%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "7ddc08ffd3b8428bc967cca3bb83cbd1b2a75f87d8a34743c18d30422d16fe36",
+    "bytes": 607232,
+    "fitMaxKm": 7.103775986903164e-06
+  },
+  "haumea.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27136108%3B%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "2da994d649080ab8eb87a6fb7fd7af6d82f429aa9094759ee9393053d04e4694",
+    "bytes": 591872,
+    "fitMaxKm": 6.97959955611441e-06
+  },
+  "makemake.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27136472%3B%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "7ccf617e71d01ee6b7f9ef4c2c9fb07141fbf61a26988020f8ec078660bde57f",
+    "bytes": 595968,
+    "fitMaxKm": 2.1647566724426588e-05
+  },
+  "arrokoth.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27486958%3B%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "1866319523abecbbb1852040cab3e93ae9788cc7f23946cb41e15db92b64406b",
+    "bytes": 614400,
+    "fitMaxKm": 3.354846782558033e-05
+  },
+  "eris.bsp": {
+    "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=json&COMMAND=%27136199%3B%27&EPHEM_TYPE=SPK&START_TIME=%272019-12-31%27&STOP_TIME=%272050-01-02%27",
+    "sha256": "e582e56c251eb1ec9b63343b82fbd5ef24e4a68651721b6ee33ed7c2f1420a28",
+    "bytes": 596992,
+    "fitMaxKm": 2.4634535509280184e-05
+  }
+}

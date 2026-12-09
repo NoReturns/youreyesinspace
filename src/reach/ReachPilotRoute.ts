@@ -8,9 +8,9 @@ import { REACH_PILOT_CATALOGUE, reachPilotNavigation } from './ReachPilotAstrono
 import { REACH_DEEP_CATALOGUE, reachDeepLegacyAnchor } from './ReachDeepCatalogue';
 import { REACH_STELLAR_CATALOGUE } from './ReachStellarCatalogue';
 import { REACH_GALAXY_MEMBER_CATALOGUE } from './ReachGalaxyMemberCatalogue';
-import { REACH_EXTENDED_CATALOGUE } from './ReachExtendedCatalogue';
-import { recalibratedLegKm, type ReachKmVector, type ReachNavigationPoint } from './ReachNavigation';
-import { REACH_SOLAR_REFERENCE_JD_TDB, reachUtcMsToJdTdb, type ReachSolarEphemeris } from './ReachSolarEphemeris';
+import { REACH_CONSOLIDATED_CATALOGUE, REACH_EXTENDED_CATALOGUE } from './ReachExtendedCatalogue';
+import { recalibratedLegKm, type ReachKmVector, type ReachLegSnapshot, type ReachNavigationPoint } from './ReachNavigation';
+import { REACH_LAST_CONFIRMED_UTC_MS, REACH_SOLAR_REFERENCE_JD_TDB, reachUtcMsToJdTdb, ReachSolarEphemeris } from './ReachSolarEphemeris';
 
 const zero: ReachKmVector = [0, 0, 0];
 
@@ -71,30 +71,63 @@ export function reachUncalibratedV17Anchors(universe: Universe) {
 }
 
 /** The Stage 4A route remains available to its isolated regression fixtures. */
-export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' | '4E' | '4F' = '4A',
+export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' | '4E' | '4F' | '4G' = '4A',
   solar?: ReachSolarEphemeris, wallUtcMs: () => number = Date.now): ReachRoute {
   const v17 = reachUncalibratedV17Anchors(universe);
-  const legacy = stage === '4D' || stage === '4E' || stage === '4F' ? (id: string, jd: number): ReachNavigationPoint => {
+  const longCoverage = stage === '4G';
+  const legacy = stage === '4D' || stage === '4E' || stage === '4F' || longCoverage ? (id: string, jd: number): ReachNavigationPoint => {
     const originKm = hostFieldCompatibility.get(id);
     return originKm ? { originKm, offsetKm: zero } : v17(id, jd);
   } : v17;
-  const catalogue = stage === '4E' || stage === '4F' ? REACH_EXTENDED_CATALOGUE
+  const catalogue = longCoverage ? REACH_CONSOLIDATED_CATALOGUE : stage === '4E' || stage === '4F' ? REACH_EXTENDED_CATALOGUE
     : stage === '4D' ? REACH_GALAXY_MEMBER_CATALOGUE : stage === '4C' ? REACH_STELLAR_CATALOGUE
     : stage === '4B' ? REACH_DEEP_CATALOGUE : REACH_PILOT_CATALOGUE;
-  const version = stage === '4F' ? 8 : stage === '4E' ? 7 : stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
+  const version = longCoverage ? 9 : stage === '4F' ? 8 : stage === '4E' ? 7 : stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
   const compatibility = stage === '4A' ? legacy : reachDeepLegacyAnchor(legacy);
   const navigation = reachPilotNavigation(compatibility, catalogue);
-  if (stage === '4F' && !solar) throw new Error('Stage 4F requires bundled solar ephemerides');
+  if ((stage === '4F' || longCoverage) && !solar) throw new Error('This route requires bundled solar ephemerides');
+  if (longCoverage && !solar?.kernel) throw new Error('Stage 4G requires bundled kernel coefficients');
   const anchorFor = (id: string, jd: number) => {
     if (!solar?.has(id)) return navigation.anchorFor(id, jd);
     return solar.point(id, jd) ?? solar.point(id, REACH_SOLAR_REFERENCE_JD_TDB)
       ?? compatibility(id, REACH_SOLAR_REFERENCE_JD_TDB);
   };
+  // Use the accepted Stage 4F reference chord as the explicitly tagged fallback.
+  // A revised long-term kernel may change current science without moving that reference.
+  const reference = longCoverage && solar ? new ReachSolarEphemeris(solar.data) : undefined;
+  const referencePoint = (id: string) => reference?.point(id, REACH_SOLAR_REFERENCE_JD_TDB)
+    ?? (solar?.has(id) ? compatibility(id, REACH_SOLAR_REFERENCE_JD_TDB) : navigation.anchorFor(id, REACH_SOLAR_REFERENCE_JD_TDB));
+  const snapshotLeg = (fromId: string, toId: string, jd: number): ReachLegSnapshot => {
+    const current = (id: string) => solar!.has(id) ? solar!.point(id, jd) : navigation.anchorFor(id, jd);
+    const from = current(fromId);
+    const to = current(toId);
+    const classification = (id: string) => {
+      const solarClass = solar!.data.targets[id]?.classification;
+      if (solarClass) return solarClass;
+      const fixed = catalogue.get(id);
+      if (!fixed) return 'compatibility';
+      return fixed.anchor.distance.observation.association === 'proxy' ? 'provisional' : 'evaluated';
+    };
+    const classes = [classification(fromId), classification(toId)];
+    const clockEstimated = [fromId, toId].some(id => solar!.has(id))
+      && jd >= reachUtcMsToJdTdb(REACH_LAST_CONFIRMED_UTC_MS, true);
+    const revision = `${solar!.kernel!.revision}:${solar!.data.version}`;
+    if (!from || !to) return { revision, basis: 'compatibility', from: referencePoint(fromId), to: referencePoint(toId) };
+    return { revision, basis: classes.includes('compatibility') ? 'compatibility'
+      : clockEstimated || classes.includes('provisional') ? 'provisional' : 'evaluated', from, to };
+  };
   return {
     ...REACH_PRODUCTION_ROUTE,
     id: 'development:v17-astronomical-pilot', version,
     preserveV17Presentation: true,
-    navigation: stage === '4F' && solar ? {
+    navigation: longCoverage ? {
+      ...navigation, anchorFor, snapshotLeg,
+      astronomicalEpochJdTdb: () => reachUtcMsToJdTdb(wallUtcMs(), true),
+      legKm(fromId, toId, jd) {
+        const { from, to } = snapshotLeg(fromId, toId, jd);
+        return recalibratedLegKm(from, to);
+      },
+    } : stage === '4F' && solar ? {
       ...navigation, anchorFor,
       astronomicalEpochJdTdb: () => reachUtcMsToJdTdb(wallUtcMs()),
       legKm(fromId, toId, jd) {

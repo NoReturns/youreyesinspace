@@ -9,7 +9,8 @@ import { parseArgs } from 'node:util';
 import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
-const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, stage4d: { type: 'boolean' }, stage4e: { type: 'boolean' }, 'stage4f-reference': { type: 'string' }, 'stellar-fixtures': { type: 'boolean' }, 'member-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
+const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, stage4d: { type: 'boolean' }, stage4e: { type: 'boolean' }, 'stage4f-reference': { type: 'string' }, 'stage4g-evidence': { type: 'string' }, 'stellar-fixtures': { type: 'boolean' }, 'member-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
+const stage4gEvidence = options['stage4g-evidence'] && resolve(options['stage4g-evidence']);
 const stellarStage = options.stage4c || options.stage4d || options.stage4e;
 const consolidated = options.stage4b || stellarStage;
 assert.ok(!options['stellar-fixtures'] || stellarStage, 'Stellar fixtures require Stage 4C or later');
@@ -42,6 +43,7 @@ const entry = `
   export * as astronomy from './src/reach/ReachAstronomicalDistance.ts';
   export * as metric from './src/reach/ReachNavigation.ts';
   export * as solar from './src/reach/ReachSolarEphemeris.ts';
+  export * as kernels from './src/reach/ReachKernelEphemeris.ts';
   export * as kepler from './src/math/kepler.ts';
   export * as accumulator from './src/reach/ReachDistanceAccumulator.ts';
   export * as director from './src/reach/ReachVoyageDirector.ts';
@@ -150,6 +152,11 @@ const expectedLegs = ids.slice(1).map((id, index) => [ids[index], id]);
 expectedLegs.push(...expectedLegs.slice().reverse().map(([a, b]) => [b, a]));
 assert.equal(expectedLegs.length, release.directedLegs);
 
+if (stage4gEvidence) {
+  const { verifyStage4G } = await import('./test-reach-stage4g.mjs');
+  await verifyStage4G({ ...module.exports, make, step, same, hasTarget, ids, expectedLegs, baseline, root: stage4gEvidence });
+  process.exit(0);
+}
 if (options['stage4f-reference']) {
   const { verifySolarEphemerides } = await import('./test-reach-solar-ephemeris.mjs');
   verifySolarEphemerides({ ...module.exports, make, step, same, hasTarget, ids, expectedLegs, baseline, out,

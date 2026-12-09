@@ -19,7 +19,7 @@ import { reachBlackHoleVantage } from './ReachBlackHoleEncounter';
 import { CARTWHEEL_GALAXY_ID, HORSESHOE_GALAXY_ID, QUINTET_GALAXY_ID, reachImageAxes, reachImageVantage } from './ReachEncounterImages';
 import { reachGalaxyIndex, reachGalaxyVantage } from './ReachGalaxyEncounter';
 import { addReachDistance, reachDistanceKm, REACH_ZERO_DISTANCE, type ReachDistanceParts } from './ReachDistanceAccumulator';
-import { reachDevelopmentJourneyKey, reachNavigationLegKm, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
+import { reachDevelopmentJourneyKey, reachNavigationLegKm, recalibratedLegKm, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
 import { geometricLegKm, type ReachDistanceLeg } from './ReachOdometer';
 import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
@@ -796,6 +796,7 @@ export class ReachVoyageDirector {
   private observeDuration = 0;
   private completedKm = 0;
   private completedDistanceParts: ReachDistanceParts | undefined;
+  private completedEstimatedLegs: number | undefined;
   private roundTripCount = 0;
   private rollQuarterTurns = 0;
   private direction: ReachDirection = 'outbound';
@@ -894,6 +895,11 @@ export class ReachVoyageDirector {
       : this.completedKm + travelledKm;
   }
 
+  get hasEstimatedMileage(): boolean {
+    return (this.completedEstimatedLegs ?? 0) > 0
+      || (this.leg?.snapshot !== undefined && this.leg.snapshot.basis !== 'evaluated');
+  }
+
   /** Cruise progress before adding the cumulative total, for a precise HUD speed sample. */
   get activeLegDistanceKm(): number | null {
     const flight = this.stage === 'cruise' ? this.camera.autopilot : null;
@@ -930,6 +936,7 @@ export class ReachVoyageDirector {
     if (route.navigation) {
       reachDevelopmentJourneyKey(route);
       this.completedDistanceParts = REACH_ZERO_DISTANCE;
+      if (route.navigation.snapshotLeg) this.completedEstimatedLegs = 0;
       if (saved && (saved.metric !== route.navigation.metric || saved.itinerary.id !== route.id
         || saved.itinerary.version !== route.version || !saved.odometer?.completedDistanceParts)) {
         throw new Error('Checkpoint belongs to a different journey metric or itinerary');
@@ -1053,6 +1060,7 @@ export class ReachVoyageDirector {
       frame: { starId: this.universe.current.starId },
       odometer: { completedKm: this.completedKm, roundTrips: this.roundTripCount,
         ...(this.completedDistanceParts ? { completedDistanceParts: [...this.completedDistanceParts] as ReachDistanceParts } : {}),
+        ...(this.completedEstimatedLegs === undefined ? {} : { completedEstimatedLegs: this.completedEstimatedLegs }),
         leg: this.leg ? { ...this.leg } : null },
       camera: { position: vec(c.position), orientation: quat(c.quaternion),
         referenceId: c.reference.id, targetId: c.target?.id ?? current.id, autoOrbit: c.autoOrbit, flight,
@@ -1064,6 +1072,7 @@ export class ReachVoyageDirector {
     this.stop = this.stops.findIndex((stop) => stop.id === saved.destinationId);
     this.completedKm = saved.odometer?.completedKm ?? 0;
     this.completedDistanceParts = saved.odometer?.completedDistanceParts;
+    this.completedEstimatedLegs = saved.odometer?.completedEstimatedLegs;
     this.roundTripCount = saved.odometer?.roundTrips ?? 0;
     this.rollQuarterTurns = saved.camera.rollQuarterTurns ?? 0;
     this.direction = saved.direction;
@@ -1192,6 +1201,9 @@ export class ReachVoyageDirector {
       if (this.camera.autopilot) return;
       if (this.point(this.stops[this.stop])) this.camera.setReference(this.universe.star);
       if (this.leg && this.leg.toId === this.stops[this.stop].id) {
+        if (this.completedEstimatedLegs !== undefined && this.leg.snapshot?.basis !== 'evaluated') {
+          this.completedEstimatedLegs++;
+        }
         if (this.completedDistanceParts) {
           this.completedDistanceParts = addReachDistance(this.completedDistanceParts, this.leg.distanceKm);
           this.completedKm = reachDistanceKm(this.completedDistanceParts);
@@ -1680,9 +1692,13 @@ export class ReachVoyageDirector {
     if (navigation) {
       const departureJd = this.time.jd;
       const astronomicalEpochJdTdb = navigation.astronomicalEpochJdTdb?.();
+      const epoch = astronomicalEpochJdTdb ?? departureJd;
+      const snapshot = navigation.snapshotLeg?.(fromId, toId, epoch);
       return { fromId, toId, departureJd,
         ...(astronomicalEpochJdTdb === undefined ? {} : { astronomicalEpochJdTdb }),
-        distanceKm: reachNavigationLegKm(navigation, fromId, toId, astronomicalEpochJdTdb ?? departureJd) };
+        ...(snapshot ? { snapshot } : {}),
+        distanceKm: snapshot ? recalibratedLegKm(snapshot.from, snapshot.to)
+          : reachNavigationLegKm(navigation, fromId, toId, epoch) };
     }
     const from = this.stops.find((stop) => stop.id === fromId)!;
     const to = this.stops.find((stop) => stop.id === toId)!;

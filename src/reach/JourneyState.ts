@@ -1,6 +1,6 @@
 import { addReachDistance, compareReachDistance, isReachDistanceParts, reachDistanceKm,
   REACH_ZERO_DISTANCE } from './ReachDistanceAccumulator';
-import { isReachBoundedVector, reachDevelopmentJourneyKey, reachNavigationLegKm, REACH_MAX_ANCHOR_KM, REACH_MAX_CRUISE_CAMERA_KM,
+import { isReachBoundedVector, isReachLegSnapshot, recalibratedLegKm, reachDevelopmentJourneyKey, reachNavigationLegKm, REACH_MAX_ANCHOR_KM, REACH_MAX_CRUISE_CAMERA_KM,
   REACH_MAX_CRUISE_OFFSET_KM, REACH_MAX_LOCAL_KM, REACH_MAX_MODELED_LEG_KM, REACH_MAX_PRESENTATION_KM,
   REACH_MAX_ROUND_TRIPS, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
 import type { ReachDistanceLeg, ReachOdometerState } from './ReachOdometer';
@@ -443,6 +443,11 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         (cycleLegs * (odometer.roundTrips as number) + currentLegs) * REACH_MAX_MODELED_LEG_KM
         * (1 + 8 * Number.EPSILON));
       if (compareReachDistance(completed, max) > 0) return null;
+      const snapshotRoute = (routeInput as ReachRoute).navigation!.snapshotLeg;
+      const estimated = odometer.completedEstimatedLegs as number;
+      if (snapshotRoute ? !Number.isSafeInteger(estimated) || estimated < 0
+        || estimated > cycleLegs * (odometer.roundTrips as number) + currentLegs
+        : Object.hasOwn(odometer, 'completedEstimatedLegs')) return null;
     } else if (Object.hasOwn(odometer, 'completedDistanceParts')) return null;
     if (phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId
       || odometer.leg.toId !== phase.nextId
@@ -455,16 +460,35 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         || odometer.leg.toId !== state.destinationId
         : odometer.leg !== null) return null;
     if (metricRoute && active) {
-      const { fromId, toId, departureJd, distanceKm, astronomicalEpochJdTdb } = odometer.leg as unknown as ReachDistanceLeg;
+      const { fromId, toId, departureJd, distanceKm, astronomicalEpochJdTdb, snapshot } = odometer.leg as unknown as ReachDistanceLeg;
       const navigation = (routeInput as ReachRoute).navigation!;
       if (navigation.astronomicalEpochJdTdb
         ? !finite(astronomicalEpochJdTdb) || astronomicalEpochJdTdb < 2_000_000 || astronomicalEpochJdTdb > 3_000_000
         : Object.hasOwn(odometer.leg as object, 'astronomicalEpochJdTdb')) return null;
       try {
-        const expectedKm = reachNavigationLegKm(navigation, fromId, toId, astronomicalEpochJdTdb ?? departureJd);
+        const epoch = astronomicalEpochJdTdb ?? departureJd;
+        let expectedKm: number;
+        if (navigation.snapshotLeg) {
+          if (!isReachLegSnapshot(snapshot)) return null;
+          const current = navigation.snapshotLeg(fromId, toId, epoch);
+          expectedKm = recalibratedLegKm(snapshot.from, snapshot.to);
+          if (snapshot.revision === current.revision) {
+            const close = (a: number, b: number) => Math.abs(a - b)
+              <= 8 * Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
+            const samePoint = (a: typeof snapshot.from, b: typeof snapshot.from) =>
+              a.originKm.every((value, i) => close(value, b.originKm[i]))
+              && a.offsetKm.every((value, i) => close(value, b.offsetKm[i]));
+            if (snapshot.basis !== current.basis || !samePoint(snapshot.from, current.from)
+              || !samePoint(snapshot.to, current.to)) return null;
+          }
+        } else {
+          if (Object.hasOwn(odometer.leg as object, 'snapshot')) return null;
+          expectedKm = reachNavigationLegKm(navigation, fromId, toId, epoch);
+        }
         // Node and WebView2 can round the same norm differently at a few ULPs.
         if (Math.abs(expectedKm - distanceKm) > expectedKm * (4 * Number.EPSILON)) return null;
-        resolvedLeg = { fromId, toId, departureJd, distanceKm: expectedKm,
+        resolvedLeg = { fromId, toId, departureJd, distanceKm: snapshot ? distanceKm : expectedKm,
+          ...(snapshot ? { snapshot } : {}),
           ...(astronomicalEpochJdTdb === undefined ? {} : { astronomicalEpochJdTdb }) };
       } catch { return null; }
     }

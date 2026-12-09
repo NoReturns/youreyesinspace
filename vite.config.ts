@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
  * Build id stamped into asset URLs that are not content-hashed by Vite (/data, /models).
@@ -8,6 +8,14 @@ import { resolve } from 'node:path';
  */
 const BUILD_ID = process.env.BUILD_ID ?? Date.now().toString(36);
 const reachPackage = process.env.REACH_PACKAGE === '1';
+const kernelInput = process.env.REACH_KERNEL_INPUT;
+const longEphemeris = process.env.VITE_REACH_LONG_EPHEMERIS === '1';
+if (reachPackage && (longEphemeris || kernelInput)) {
+  throw new Error('Reach release packaging cannot use local ephemeris coefficients');
+}
+if (longEphemeris && (process.env.VITE_REACH_ASTRONOMICAL_PILOT !== '1' || !kernelInput)) {
+  throw new Error('Stage 4G requires an isolated astronomical pilot and REACH_KERNEL_INPUT');
+}
 let reachOutputDir = resolve('dist');
 
 export default defineConfig({
@@ -15,6 +23,17 @@ export default defineConfig({
     name: 'offline-basis-transcoder',
     configResolved(config) {
       reachOutputDir = resolve(config.root, config.build.outDir);
+      const defaultDist = resolve(config.root, 'dist');
+      const localOutput = relative(defaultDist, reachOutputDir);
+      if (longEphemeris && !isAbsolute(localOutput)
+        && localOutput.split(sep)[0] !== '..') {
+        throw new Error('Use a separate --outDir outside dist for the local ephemeris build');
+      }
+      if (config.publicDir && existsSync(config.publicDir) && readdirSync(config.publicDir, { recursive: true }).some(
+        name => /(?:^|[/\\])(?:reach-kernel|positions\.bin)$|\.bsp$/i.test(name),
+      )) {
+        throw new Error('Remove local ephemeris source data from the public directory');
+      }
     },
     closeBundle() {
       const basisDir = resolve(reachOutputDir, 'basis');
@@ -22,12 +41,16 @@ export default defineConfig({
       for (const name of ['basis_transcoder.js', 'basis_transcoder.wasm']) {
         copyFileSync(resolve('node_modules/three/examples/jsm/libs/basis', name), resolve(basisDir, name));
       }
+      if (longEphemeris && kernelInput) {
+        const kernelDir = resolve(reachOutputDir, 'reach-kernel');
+        mkdirSync(kernelDir, { recursive: true });
+        for (const name of ['index.json', 'positions.bin']) {
+          copyFileSync(resolve(kernelInput, name), resolve(kernelDir, name));
+        }
+      }
     },
   }, ...(reachPackage ? [{
     name: 'reach-package-brand-cleanup',
-    configResolved(config) {
-      reachOutputDir = resolve(config.root, config.build.outDir);
-    },
     transformIndexHtml(html) {
       return html
         .replace(/<title>.*?<\/title>/, '<title>The Reach Screensaver</title>')

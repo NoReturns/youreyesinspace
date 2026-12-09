@@ -153,3 +153,11 @@ only in the isolated Stage 4F development bundle. Mission trajectory predictions
 have object-specific coverage and uncertainty.
 [JPL data use](https://ssd.jpl.nasa.gov/faq.html) /
 [Horizons documentation](https://ssd.jpl.nasa.gov/horizons/manual.html).
+
+## Stage 4G isolated ephemeris
+
+Local developer builds can evaluate geometric positions from NASA/JPL NAIF
+SPK coefficients and NASA/JPL Solar System Dynamics Horizons states. See
+the Stage 4G source lock for individual kernels and source URLs. The Reach
+coefficient pack has a separate internal format and is supplied for local
+review pending clearance for redistribution of the derived data.

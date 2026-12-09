@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { AU_KM, LIGHT_YEAR_KM } from '../core/constants';
 import type { ReachDistanceParts } from './ReachDistanceAccumulator';
+import type { ReachLegSnapshot } from './ReachNavigation';
 import type { ReachVoyageDirector } from './ReachVoyageDirector';
 import { COUNTDOWN_POSITIONS, resolveCountdownPosition, type CountdownPosition } from './ReachCountdownOverlay';
 
@@ -10,12 +11,14 @@ export interface ReachDistanceLeg {
   distanceKm: number;
   departureJd: number;
   astronomicalEpochJdTdb?: number;
+  snapshot?: ReachLegSnapshot;
 }
 
 export interface ReachOdometerState {
   completedKm: number;
   /** Authoritative for recalibrated mileage. The scalar remains a rounded projection. */
   completedDistanceParts?: ReachDistanceParts;
+  completedEstimatedLegs?: number;
   roundTrips: number;
   leg: ReachDistanceLeg | null;
 }
@@ -141,7 +144,8 @@ export class ReachOdometerOverlay {
     if (now - this.lastUpdate < 1000) return;
     this.lastUpdate = now;
 
-    const distanceLine = `Distance Travelled: ${formatVoyageDistance(this.director.distanceTravelledKm)}`;
+    const label = this.director.hasEstimatedMileage ? 'Distance Travelled (includes estimates)' : 'Distance Travelled';
+    const distanceLine = `${label}: ${formatVoyageDistance(this.director.distanceTravelledKm)}`;
     let speedLine = '';
     if (this.director.odometerStationary) {
       speedLine = formatApproxSpeed(0);

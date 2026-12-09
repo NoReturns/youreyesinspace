@@ -265,3 +265,28 @@ const rowsById = new Map(records.map(({ destinationId, waypoint }) => {
 export function reachExtendedDistanceRows(id: string): readonly (readonly [string, string])[] | undefined {
   return rowsById.get(id) ?? reachGalaxyMemberDistanceRows(id);
 }
+
+const llPegasi = reachScientificCatalogue([{
+  destinationId: 'l-v17-llpegasi', kind: 'extended',
+  waypoint: {
+    subject: 'LL Pegasi carbon star at the centre of the spiral field',
+    sightline: { raDeg: 349.8025, decDeg: 17.19253611111111, frame: 'icrs', epoch: 'J2000',
+      reference: 'https://pureadmin.qub.ac.uk/ws/files/645928241/awwww.pdf#page=4' },
+    observation: {
+      kind: 'measured-distance', method: 'parallax', frame: 'barycentric', association: 'proxy',
+      distance: parsecs(1220), measurementInterval: { lower: parsecs(1160), upper: parsecs(1290) },
+      provenance: { reference: 'https://doi.org/10.1051/0004-6361/202243670', measuredFor: 'AFGL 3068 carbon star' },
+    },
+  },
+  dimensions: [], placementNote: 'The stellar distance supplies the depth of a representative anchor. Spiral material spans a range of depths.',
+}]);
+export const REACH_CONSOLIDATED_CATALOGUE = new Map([...REACH_EXTENDED_CATALOGUE, ...llPegasi]);
+
+export function reachConsolidatedDistanceRows(id: string): readonly (readonly [string, string])[] | undefined {
+  if (id === 'l-ngc346') return [['Waypoint', 'NGC 346 central subcluster Sc-1'],
+    ['SMC host distance', '62.44 ± 0.47 (stat.) ± 0.81 (sys.) kpc'],
+    ['Member depth', 'Unresolved']];
+  return llPegasi.has(id) ? [['Representative waypoint', 'LL Pegasi carbon star'],
+    ['Host star distance', '1.22 kpc (+0.07 / -0.06)'], ['Source', 'Gaia DR3, Andriantsaralaza et al. (2022)'],
+    ['Spiral depth', 'Unresolved']] : reachExtendedDistanceRows(id);
+}

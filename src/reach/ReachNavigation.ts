@@ -19,6 +19,23 @@ export interface ReachNavigation {
   astronomicalEpochJdTdb?(): number;
   /** Moving endpoints may require a common fallback epoch. */
   legKm?(fromId: string, toId: string, jd: number): number;
+  readonly snapshotLeg?: (fromId: string, toId: string, jd: number) => ReachLegSnapshot;
+}
+
+export interface ReachLegSnapshot {
+  revision: string;
+  basis: 'evaluated' | 'provisional' | 'compatibility';
+  from: ReachNavigationPoint;
+  to: ReachNavigationPoint;
+}
+
+export function isReachLegSnapshot(value: unknown): value is ReachLegSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const snapshot = value as Partial<ReachLegSnapshot>;
+  return typeof snapshot.revision === 'string' && /^[0-9a-f]{64}:\d+$/.test(snapshot.revision)
+    && (snapshot.basis === 'evaluated' || snapshot.basis === 'provisional' || snapshot.basis === 'compatibility')
+    && [snapshot.from, snapshot.to].every(point => point && isReachBoundedVector(point.originKm, REACH_MAX_ANCHOR_KM)
+      && isReachBoundedVector(point.offsetKm, REACH_MAX_LOCAL_KM));
 }
 
 export function reachNavigationLegKm(navigation: ReachNavigation, fromId: string, toId: string, jd: number): number {
