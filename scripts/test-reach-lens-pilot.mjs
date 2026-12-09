@@ -9,8 +9,8 @@ import { parseArgs } from 'node:util';
 import { rolldown } from 'rolldown';
 import * as THREE from 'three';
 
-const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, stage4d: { type: 'boolean' }, 'stellar-fixtures': { type: 'boolean' }, 'member-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
-const stellarStage = options.stage4c || options.stage4d;
+const { values: options } = parseArgs({ options: { out: { type: 'string' }, baseline: { type: 'string' }, gallery: { type: 'string' }, stage4b: { type: 'boolean' }, stage4c: { type: 'boolean' }, stage4d: { type: 'boolean' }, stage4e: { type: 'boolean' }, 'stellar-fixtures': { type: 'boolean' }, 'member-fixtures': { type: 'boolean' }, 'prior-catalogue': { type: 'string' }, 'prior-shadow': { type: 'string' } } });
+const stellarStage = options.stage4c || options.stage4d || options.stage4e;
 const consolidated = options.stage4b || stellarStage;
 assert.ok(!options['stellar-fixtures'] || stellarStage, 'Stellar fixtures require Stage 4C or later');
 assert.ok(!options['member-fixtures'] || options.stage4d, 'Member fixtures require the version 6 route');
@@ -34,6 +34,10 @@ const entry = `
   export * as stellar from './src/reach/ReachStellarCatalogue.ts';
   export * as stellarData from './src/reach/ReachStellarWaypoints.ts';
   export * as member from './src/reach/ReachGalaxyMemberCatalogue.ts';
+  export * as extended from './src/reach/ReachExtendedCatalogue.ts';
+  export * as stage4eLayers from './src/reach/ReachV17Stage4Layers.ts';
+  export { reachV17Stage1Samples } from './src/reach/ReachV17Stage1Samples.ts';
+  export { Rng } from './src/gen/SystemGenerator.ts';
   export { galaxyBasisFromSky } from './src/galaxy/frames.ts';
   export * as astronomy from './src/reach/ReachAstronomicalDistance.ts';
   export * as metric from './src/reach/ReachNavigation.ts';
@@ -111,7 +115,7 @@ function make(saved, selected = route) {
     world.switchTo(saved.frame.starId, time.jd, time.t);
   }
   world.update(time.jd, time.t);
-  if (selected === 'calibrated') selected = module.exports.pilot.reachAstronomicalPilotRoute(world, options.stage4d ? '4D' : options.stage4c ? '4C' : consolidated ? '4B' : '4A');
+  if (selected === 'calibrated') selected = module.exports.pilot.reachAstronomicalPilotRoute(world, options.stage4e ? '4E' : options.stage4d ? '4D' : options.stage4c ? '4C' : consolidated ? '4B' : '4A');
   const camera = new CameraController(world);
   const director = new ReachVoyageDirector(world, camera, time, new BoundedTiming('production', () => 0.5),
     saved, undefined, selected, fov);
@@ -146,14 +150,18 @@ assert.equal(expectedLegs.length, release.directedLegs);
 const { pilot, science, deep, metric, accumulator } = module.exports;
 const { stellar, stellarData } = module.exports;
 const member = module.exports.member;
-const scope = options.stage4d ? member.REACH_GALAXY_MEMBER_CATALOGUE
+const { extended } = module.exports;
+const scope = options.stage4e ? extended.REACH_EXTENDED_CATALOGUE
+  : options.stage4d ? member.REACH_GALAXY_MEMBER_CATALOGUE
   : options.stage4c ? stellar.REACH_STELLAR_CATALOGUE
   : consolidated ? deep.REACH_DEEP_CATALOGUE : science.REACH_PILOT_CATALOGUE;
 const stage4BIds = consolidated ? [...deep.REACH_DEEP_CATALOGUE.keys()].filter(id => !science.REACH_PILOT_CATALOGUE.has(id)) : [];
 const stellarIds = stellarStage ? [...stellar.REACH_STELLAR_CATALOGUE.keys()].filter(id => !deep.REACH_DEEP_CATALOGUE.has(id)) : [];
 const memberIds = options.stage4d ? [...scope.keys()].filter(id => !stellar.REACH_STELLAR_CATALOGUE.has(id)) : [];
-const classify = options.stage4d ? member.reachGalaxyMemberStatus : options.stage4c ? stellar.reachStellarStatus : deep.reachDeepStatus;
-const cardRows = options.stage4d ? member.reachGalaxyMemberDistanceRows : options.stage4c ? stellar.reachStellarDistanceRows
+const extendedIds = options.stage4e ? [...scope.keys()].filter(id => !member.REACH_GALAXY_MEMBER_CATALOGUE.has(id)) : [];
+const fixtureIds = options.stage4e ? [...extendedIds, 'l-crabpsr'] : memberIds;
+const classify = options.stage4e ? extended.reachExtendedStatus : options.stage4d ? member.reachGalaxyMemberStatus : options.stage4c ? stellar.reachStellarStatus : deep.reachDeepStatus;
+const cardRows = options.stage4e ? extended.reachExtendedDistanceRows : options.stage4d ? member.reachGalaxyMemberDistanceRows : options.stage4c ? stellar.reachStellarDistanceRows
   : consolidated ? deep.reachDeepDistanceRows : science.reachPilotDistanceRows;
 const v17 = make(null);
 const next = make(null, 'calibrated');
@@ -200,17 +208,18 @@ for(const leg of archived.legs){
   parts=accumulator.addReachDistance(parts,distance);
 }
 const lensIds = REACH_LENS_ASTRONOMY.map(record => record.destinationId);
-const caseIds = new Set(options['member-fixtures'] ? [...science.REACH_PILOT_CATALOGUE.keys(), ...memberIds]
+const caseIds = new Set(options.stage4e ? [...science.REACH_PILOT_CATALOGUE.keys(), ...fixtureIds]
+  : options['member-fixtures'] ? [...science.REACH_PILOT_CATALOGUE.keys(), ...memberIds]
   : options['stellar-fixtures'] ? [...science.REACH_PILOT_CATALOGUE.keys(), ...stellarIds, ...memberIds] : scope.keys());
 const scopedStellarIds = stellarIds.filter(id => caseIds.has(id));
 const approaches = new Set();
-for (const id of [...lensIds, ...stage4BIds.filter(id => caseIds.has(id)), ...scopedStellarIds, ...memberIds]) {
+for (const id of [...lensIds, ...stage4BIds.filter(id => caseIds.has(id)), ...scopedStellarIds, ...fixtureIds]) {
   const i = ids.indexOf(id);
   if (i > 0) approaches.add('outbound|' + ids[i - 1] + '|departure|0.84');
   if (i + 1 < ids.length) approaches.add('inbound|' + ids[i + 1] + '|departure|0.84');
 }
 const paired={}; const rejected={}; const precision={};
-const invariance = options.stage4d ? verifyGalaxyMemberIsolation() : undefined;
+const invariance = options.stage4e ? verifyExtendedIsolation() : options.stage4d ? verifyGalaxyMemberIsolation() : undefined;
 for(const [key, saved] of Object.entries(observations.observations ?? observations)){
   const [direction,id,phase]=key.split('|');
   if ((!caseIds.has(id) && !approaches.has(key)) || !saved.camera) continue;
@@ -257,9 +266,19 @@ for(const [key, saved] of Object.entries(observations.observations ?? observatio
       assert.equal(parseReachJourney(JSON.stringify(earlier), routeInput, hasTarget(next, adjusted.frame.starId)), null);
     }
   }
-  if (options.stage4d) {
+  if (options.stage4d || options.stage4e) {
     const v5 = { ...adjusted, itinerary: { ...adjusted.itinerary, version: 5 }, cycleItineraryVersion: 5 };
     assert.equal(parseReachJourney(JSON.stringify(v5), routeInput, hasTarget(next, adjusted.frame.starId)), null);
+  }
+  if (options.stage4e) {
+    const v6 = { ...adjusted, itinerary: { ...adjusted.itinerary, version: 6 }, cycleItineraryVersion: 6 };
+    assert.equal(parseReachJourney(JSON.stringify(v6), routeInput, hasTarget(next, adjusted.frame.starId)), null);
+    if (adjusted.odometer.leg?.distanceKm === 0) {
+      const drifted = structuredClone(adjusted);
+      drifted.odometer.leg.distanceKm = 1;
+      assert.equal(parseReachJourney(JSON.stringify(drifted), routeInput, hasTarget(next, adjusted.frame.starId)), null, key);
+      assert.deepEqual(old.director.capture().phase, calibrated.director.capture().phase, key);
+    }
   }
   if (adjusted.odometer.leg?.distanceKm > 0) {
     const drifted=structuredClone(adjusted);
@@ -364,11 +383,11 @@ if (priorShadow) {
   rows.forEach((row, index) => {
     const old = priorShadow.rows[index];
     assert.deepEqual([row.from, row.to, row.beforeKm], [old.from, old.to, old.beforeKm]);
-    const stage = options.stage4d ? 'Stage4CKm' : 'Stage4BKm';
+    const stage = options.stage4e ? 'Stage4DKm' : options.stage4d ? 'Stage4CKm' : 'Stage4BKm';
     row[stage[0].toLowerCase() + stage.slice(1)] = old.afterKm;
     row['delta' + stage] = row.afterKm - old.afterKm;
   });
-  const stage = options.stage4d ? 'Stage4CKm' : 'Stage4BKm';
+  const stage = options.stage4e ? 'Stage4DKm' : options.stage4d ? 'Stage4CKm' : 'Stage4BKm';
   shadow[stage[0].toLowerCase() + stage.slice(1)] = priorShadow.afterKm;
   shadow['delta' + stage] = shadow.afterKm - priorShadow.afterKm;
 }
@@ -379,6 +398,7 @@ if (priorCatalogue) {
     assert.deepEqual(current.record, record, record.destinationId);
     assert.deepEqual(current.anchor, anchor, record.destinationId);
     assert.deepEqual(current.point, point, record.destinationId);
+    if (options.stage4e) assert.deepEqual(cardRows(record.destinationId), member.reachGalaxyMemberDistanceRows(record.destinationId));
     if (options.stage4d) assert.deepEqual(cardRows(record.destinationId),
       stellar.reachStellarDistanceRows(record.destinationId), record.destinationId);
   }
@@ -389,7 +409,7 @@ if (consolidated) {
     metric.reachDevelopmentJourneyKey({ ...routeInput, version: 3 }));
   assert.throws(() => deep.reachDeepLegacyAnchor(() => { throw new Error('legacy fallback'); })('l-v14-herculesa', epoch),
     /Missing Stage 4B calibrated/);
-  for (const id of [...stage4BIds.filter(id => caseIds.has(id)), ...scopedStellarIds, ...memberIds]) {
+  for (const id of [...stage4BIds.filter(id => caseIds.has(id)), ...scopedStellarIds, ...fixtureIds]) {
     for (const direction of ['outbound', 'inbound']) {
       const turnaround = id === release.turnaround;
       for (const phase of ['cruise', id === 'alpha-centauri-ab' ? 'binary' : 'observe', 'departure']) {
@@ -622,14 +642,16 @@ function verifyGalaxyMemberIsolation() {
 
 function verifyScientificChanges() {
   const reverseCases = [];
-  for (const id of memberIds) {
+  for (const id of options.stage4e ? extendedIds : memberIds) {
     const saved = paired['outbound|' + id + '|observe|0.48'].calibrated;
     const original = make(saved, 'calibrated');
     const {navigation} = original.director.route;
     const record = scope.get(id).record;
-    const changedRecord = { ...record, target: { ...record.target,
-      observation: { ...record.target.observation, measurementInterval: undefined,
-        distance: { value: record.target.observation.distance.value * 1.25, unit: 'kpc' } } } };
+    const field = record.kind === 'extended' ? 'waypoint' : 'target';
+    const component = record[field];
+    const changedRecord = { ...record, [field]: { ...component,
+      observation: { ...component.observation, measurementInterval: undefined,
+        distance: { ...component.observation.distance, value: component.observation.distance.value * 1.25 } } } };
     const altered = science.reachScientificCatalogue([changedRecord]).get(id).point;
     const changed = make(saved, { ...original.director.route, navigation: { ...navigation,
       anchorFor: (target, jd) => target === id ? altered : navigation.anchorFor(target, jd) } });
@@ -649,7 +671,85 @@ function verifyScientificChanges() {
   }
   return reverseCases;
 }
+function verifyExtendedIsolation() {
+  assert.equal(routeInput.version, 7);
+  assert.equal(priorCatalogue?.length, 173);
+  assert.equal(scope.size, 173 + extendedIds.length);
+  assert.equal(next.director.stops[0].id, 'earth');
+  assert.equal(archived.timing.expected.roundTrip, 290084);
+  const prior = pilot.reachAstronomicalPilotRoute(v17.world, '4D');
+  assert.equal(prior.version, 6);
+  assert.notEqual(metric.reachDevelopmentJourneyKey(prior), metric.reachDevelopmentJourneyKey(routeInput));
+  const affected = rows.filter(row => extendedIds.includes(row.from) || extendedIds.includes(row.to));
+  for (const [index, row] of rows.entries()) {
+    if (!affected.includes(row)) assert.equal(row.afterKm, priorShadow.rows[index].afterKm);
+  }
+  for (const id of extendedIds) {
+    const { record, point } = scope.get(id);
+    assert.equal(record.kind, 'extended');
+    assert.deepEqual(routeInput.navigation.anchorFor(id, epoch + 365), point);
+    assert.equal(cardRows(id)[1][1], record.waypoint.subject);
+    assert.equal(cardRows(id)[0][1].includes('provisional proxy'), record.waypoint.observation.association === 'proxy');
+    assert.ok(Object.isFrozen(cardRows(id)) && cardRows(id).every(Object.isFrozen));
+  }
+  const shared = [['l-m1', 'l-crabpsr'], ['sgra', 'galaxy:g0']];
+  for (const [left, right] of shared) {
+    assert.deepEqual(routeInput.navigation.anchorFor(left, epoch), routeInput.navigation.anchorFor(right, epoch));
+    assert.equal(next.director.makeLeg(left, right).distanceKm, 0);
+    assert.equal(next.director.makeLeg(right, left).distanceKm, 0);
+  }
+  const run = make(null, 'calibrated');
+  const navigation = run.director.route.navigation;
+  const vectors = ids.map(id => structuredClone(navigation.anchorFor(id, epoch)));
+  const stage4e = module.exports.stage4eLayers;
+  const sharedUniforms = {
+    basis: { value: new THREE.Matrix3() }, center: { value: new THREE.Vector3() },
+    pxPerRad: { value: 1 }, skyRadius: { value: 1 }, opacity: { value: 1 },
+  };
+  const materials = stage4e.makeReachV17Stage4Materials('radcliffe', sharedUniforms);
+  const [mesh] = stage4e.makeReachV17Stage4Meshes('radcliffe', materials);
+  const [material] = materials;
+  const radcliffe = run.world.landmark('l-v17-radcliffe');
+  const particles = [];
+  module.exports.reachV17Stage1Samples.radioarc((x, y, z) => particles.push(x, y, z), new module.exports.Rng(194));
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.Float32BufferAttribute(particles, 3);
+  geometry.setAttribute('position', positions);
+  assert.ok(positions.count > 0);
+  const mutations = [
+    ['nebula mesh extent', () => mesh.geometry.scale(1.5, 1.2, 1)],
+    ['particle distribution', () => {
+      const old = positions.getX(0);
+      positions.setX(0, old + 20);
+      assert.notEqual(positions.getX(0), old);
+    }],
+    ['cloud density distribution', () => material.uniforms.map.value.image.data.reverse()],
+    ['artistic depth', () => mesh.scale.setZ(3)],
+    ['local scene scale', () => { radcliffe.def.radiusPc *= 2; }],
+    ['camera orientation', () => run.camera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7)],
+    ['presentation centre', () => radcliffe.positionPc.add(new THREE.Vector3(8, -3, 6))],
+    ['animation state', () => stage4e.updateReachV17Stage4Materials('radcliffe', materials, 0.9)],
+    ['reconstructed structural orientation', () => sharedUniforms.basis.value.set(0, 1, 0, -1, 0, 0, 0, 0, 1)],
+  ].map(([name, change]) => {
+    change();
+    assert.deepEqual(ids.map(id => navigation.anchorFor(id, epoch)), vectors, name);
+    for (const row of affected) assert.equal(run.director.makeLeg(row.from, row.to).distanceKm, row.afterKm, name);
+    return name;
+  });
+  geometry.dispose();
+  mesh.geometry.dispose();
+  for (const material of materials) material.dispose();
+  return {mutations, invariantVectorsPerMutation: ids.length, invariantDirectedChordsPerMutation: affected.length,
+    priorAnchorsPreserved: priorCatalogue.length, shared};
+}
+
 if (invariance) invariance.reverseCases = verifyScientificChanges();
+if (options.stage4e) {
+  const zeroCruises = Object.entries(paired).filter(([key, pair]) => key.split('|')[2] === 'cruise'
+    && pair.calibrated.odometer.leg.distanceKm === 0 && ['l-m1', 'l-crabpsr'].includes(pair.calibrated.odometer.leg.toId));
+  assert.deepEqual(new Set(zeroCruises.map(([key]) => key.split('|')[0])), new Set(['outbound', 'inbound']));
+  invariance.zeroCruises = zeroCruises.map(([key]) => key);
+}
 if (out) {
   mkdirSync(out,{recursive:true});
   if (invariance) writeFileSync(join(out, 'invariance.json'), JSON.stringify(invariance, null, 2));

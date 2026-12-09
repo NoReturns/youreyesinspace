@@ -8,6 +8,7 @@ import { REACH_PILOT_CATALOGUE, reachPilotNavigation } from './ReachPilotAstrono
 import { REACH_DEEP_CATALOGUE, reachDeepLegacyAnchor } from './ReachDeepCatalogue';
 import { REACH_STELLAR_CATALOGUE } from './ReachStellarCatalogue';
 import { REACH_GALAXY_MEMBER_CATALOGUE } from './ReachGalaxyMemberCatalogue';
+import { REACH_EXTENDED_CATALOGUE } from './ReachExtendedCatalogue';
 import type { ReachKmVector, ReachNavigationPoint } from './ReachNavigation';
 
 const zero: ReachKmVector = [0, 0, 0];
@@ -69,15 +70,16 @@ export function reachUncalibratedV17Anchors(universe: Universe) {
 }
 
 /** The Stage 4A route remains available to its isolated regression fixtures. */
-export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' = '4A'): ReachRoute {
+export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4B' | '4C' | '4D' | '4E' = '4A'): ReachRoute {
   const v17 = reachUncalibratedV17Anchors(universe);
-  const legacy = stage === '4D' ? (id: string, jd: number): ReachNavigationPoint => {
+  const legacy = stage === '4D' || stage === '4E' ? (id: string, jd: number): ReachNavigationPoint => {
     const originKm = hostFieldCompatibility.get(id);
     return originKm ? { originKm, offsetKm: zero } : v17(id, jd);
   } : v17;
-  const catalogue = stage === '4D' ? REACH_GALAXY_MEMBER_CATALOGUE : stage === '4C' ? REACH_STELLAR_CATALOGUE
+  const catalogue = stage === '4E' ? REACH_EXTENDED_CATALOGUE
+    : stage === '4D' ? REACH_GALAXY_MEMBER_CATALOGUE : stage === '4C' ? REACH_STELLAR_CATALOGUE
     : stage === '4B' ? REACH_DEEP_CATALOGUE : REACH_PILOT_CATALOGUE;
-  const version = stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
+  const version = stage === '4E' ? 7 : stage === '4D' ? 6 : stage === '4C' ? 5 : stage === '4B' ? 4 : 2;
   return {
     ...REACH_PRODUCTION_ROUTE,
     id: 'development:v17-astronomical-pilot', version,
