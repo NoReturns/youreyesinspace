@@ -2,11 +2,18 @@ import defaults from './ReachTimingDefaults.json';
 import catalogue from './ReachTimingCatalogue.json';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
+import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
+export type { TimingRecipe } from './ReachRecipeRevisions';
 
 export const REACH_TIMING_ROUTE_ID = 'development:v17-timing';
 export const REACH_GAME_TIMING_ROUTE_ID = 'development:v17-timing-game';
+/**
+ * Stage 03 endpoint review: a screensaver-mode timing route with its own checkpoint key, the only
+ * place synthetic endpoint approvals are honored. It is web-only (the native host never selects it).
+ */
+export const REACH_TIMING_REVIEW_ROUTE_ID = 'development:v17-timing-review';
 export const isExpeditionTimingRoute = (id: string): boolean =>
-  id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID;
+  id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID || id === REACH_TIMING_REVIEW_ROUTE_ID;
 export const REACH_TIMING_LIMITS = { cruise: 86400, dwell: 3600, legacy: 1000 } as const;
 export type TimingMode = 'screensaver' | 'game';
 type AuditProfile = 'A' | 'B' | 'C' | 'D';
@@ -18,13 +25,11 @@ const destinations = catalogue.destinations as unknown as Record<string, Destina
 const legs = catalogue.legs as unknown as Record<string, Leg>;
 const categories = new Set(Object.values(destinations).map(row => row[0]));
 
-export interface TimingRecipe { recipeId: string; revision: number }
-export function timingRecipe(destinationId: string): (TimingRecipe & { seconds: number }) | undefined {
-  const seconds = Object.hasOwn(destinations, destinationId) ? destinations[destinationId][2] : 0;
-  if (!seconds) return undefined;
-  const recipeId = destinationId === 'alpha-centauri-ab' ? 'alpha-binary'
-    : destinationId === 'sgra' ? 'sagittarius-a' : destinationId;
-  return { recipeId, revision: 1, seconds };
+/** The recipe a new visit uses on the given channel (accepted by default), with its demonstration seconds. */
+export function timingRecipe(destinationId: string, channel: RecipeChannel = 'accepted'):
+  (TimingRecipe & { seconds: number }) | undefined {
+  const selected = selectRecipe(destinationId, channel);
+  return selected && { recipeId: selected.recipeId, revision: selected.revision, seconds: selected.demonstrationSeconds };
 }
 
 /**
@@ -34,8 +39,23 @@ export function timingRecipe(destinationId: string): (TimingRecipe & { seconds: 
  * entries to exercise the dwell path; production code never mutates this set.
  */
 export const REACH_TIMING_APPROVED_ENDPOINTS: ReadonlySet<string> = new Set<string>();
-export function canHoldTimingEndpoint(recipe: TimingRecipe): boolean {
-  return REACH_TIMING_APPROVED_ENDPOINTS.has(recipe.recipeId + '@' + recipe.revision);
+const syntheticReview = new Set<string>();
+/**
+ * Development-only synthetic approvals for the Stage 03 endpoint review. They are honored only for
+ * the isolated review route, whose checkpoints use their own key, so they can never make an ordinary
+ * development or production checkpoint depend on an approval it does not have. They are not approvals.
+ */
+export function enableSyntheticEndpointReview(keys: readonly string[]): void {
+  for (const key of keys) {
+    const [recipeId, revision] = key.split('@');
+    if (!recipeRevision({ recipeId, revision: Number(revision) })) throw new Error('Unknown synthetic endpoint ' + key);
+    syntheticReview.add(key);
+  }
+}
+export const syntheticEndpointReview = (): readonly string[] => [...syntheticReview];
+export function canHoldTimingEndpoint(recipe: TimingRecipe, routeId?: string): boolean {
+  const key = recipeKey(recipe);
+  return REACH_TIMING_APPROVED_ENDPOINTS.has(key) || (routeId === REACH_TIMING_REVIEW_ROUTE_ID && syntheticReview.has(key));
 }
 export function remainingObservationSeconds(budget: number, completedDemonstration: number): number {
   return Math.max(0, budget - completedDemonstration);
@@ -186,8 +206,9 @@ function validateBundle(value: unknown): Bundle {
           check(entry.kind !== 'coincident' || (!entry.travel && entry.travelSeconds), at + ' (coincident legs require a fixed duration)');
         } else if (scope === 'sequenceOverrides') {
           keys(entry, [...fieldNames, 'recipeId', 'revision', 'dwellPolicy'], at);
-          const recipe = own(destinations, selector) && timingRecipe(selector);
-          check(recipe && entry.recipeId === recipe.recipeId && entry.revision === recipe.revision, at + ' (unknown recipe or revision)');
+          // Any executable revision of the destination's recipe; overrides apply to the recipe identity.
+          check(own(destinations, selector) && recipeRevision({ recipeId: entry.recipeId as string,
+            revision: entry.revision as number }, selector), at + ' (unknown recipe or revision)');
           check(entry.dwellPolicy === 'hold-final-if-approved' || entry.dwellPolicy === 'sequence-only', at + '.dwellPolicy');
         } else {
           keys(entry, [...fieldNames, 'enabled', 'routeId', 'destinationId', 'direction', 'event', 'recipeId', 'revision'], at);
@@ -199,9 +220,9 @@ function validateBundle(value: unknown): Bundle {
             && entry.event === 'final-arrival' && entry.destinationId === 'earth'
             && entry.direction === 'inbound' && entry.recipeId === 'future-homecoming' && entry.revision === 1;
           if (!entry.enabled && future) continue;
-          const recipe = timingRecipe(entry.destinationId);
           check(isExpeditionTimingRoute(entry.routeId) && entry.event === 'arrival'
-            && recipe && recipe.recipeId === entry.recipeId && recipe.revision === entry.revision, at + ' (unknown finale event or recipe)');
+            && recipeRevision({ recipeId: entry.recipeId, revision: entry.revision as number }, entry.destinationId),
+            at + ' (unknown finale event or recipe)');
           const event = JSON.stringify([entry.routeId, entry.direction, entry.destinationId, entry.event]);
           check(!entry.enabled || !activeEvents.has(event), at + ' (ambiguous enabled event)');
           if (entry.enabled) activeEvents.add(event);
@@ -285,6 +306,8 @@ export interface TimingContext {
   seed: string;
   cycle: number;
   completedDemonstration?: number;
+  /** Route of the visit; only the isolated review route honors synthetic endpoint approvals. */
+  routeId?: string;
 }
 export interface TimingResolution extends TimingContext {
   configSchemaVersion: 1; revision: string; profileId: string; mode: TimingMode;
@@ -295,7 +318,15 @@ const choose = ([min, max]: DurationRange, draw: number): number => min + (max -
 export class ReachExpeditionTiming {
   private bundle = validateBundle(defaults);
 
-  constructor(readonly mode: TimingMode, readonly explicitProfile?: string) {}
+  /** `recipeChannel` picks revisions for new visits only; it is independent of the timing profile. */
+  constructor(readonly mode: TimingMode, readonly explicitProfile?: string,
+    readonly recipeChannel: RecipeChannel = 'accepted') {}
+
+  /** The recipe a new authored visit to `destinationId` uses on this instance's channel. */
+  selectRecipe(destinationId: string): TimingRecipe | undefined {
+    const selected = selectRecipe(destinationId, this.recipeChannel);
+    return selected && { recipeId: selected.recipeId, revision: selected.revision };
+  }
 
   get revision(): string { return this.bundle.revision; }
   get profileId(): string { return this.explicitProfile ?? this.bundle.selection[this.mode]; }
@@ -332,10 +363,12 @@ export class ReachExpeditionTiming {
     const result = (seconds: number, rule: string, details?: { reason?: string; recipe?: TimingRecipe }): TimingResolution =>
       ({ ...context, configSchemaVersion: 1, revision: bundle.revision, profileId,
         mode: this.mode, seconds, rule, ...details });
-    const recipe = timingRecipe(destinationId);
-    if (context.authoredRecipe)
-      check(recipe && context.authoredRecipe.recipeId === recipe.recipeId && context.authoredRecipe.revision === recipe.revision,
-        'authored recipe ' + destinationId);
+    // A saved or active visit resolves against its own executable revision; never the newest one.
+    const executable = context.authoredRecipe ? recipeRevision(context.authoredRecipe, destinationId)
+      : selectRecipe(destinationId, this.recipeChannel);
+    if (context.authoredRecipe) check(executable, 'authored recipe ' + destinationId);
+    const recipe = executable && { recipeId: executable.recipeId, revision: executable.revision,
+      seconds: executable.demonstrationSeconds };
     const encounter = own(catalogue.authoredEncounters as Record<string, string>, destinationId);
     if (encounter && context.encounterId !== undefined)
       check(context.encounterId === encounter, 'authored encounter ' + destinationId);
@@ -389,7 +422,7 @@ export class ReachExpeditionTiming {
     const field = order.find(([, entry]) => entry?.observationSeconds !== undefined);
     const budget = choose(field?.[1]?.observationSeconds ?? rules.observationSeconds, draw(destinationId));
     const completed = context.completedDemonstration ?? 0;
-    const approved = recipe !== undefined && canHoldTimingEndpoint(recipe);
+    const approved = recipe !== undefined && canHoldTimingEndpoint(recipe, context.routeId);
     const sequenceOnly = completed > 0 && (!approved || sequence?.dwellPolicy === 'sequence-only');
     const seconds = sequenceOnly ? 0 : remainingObservationSeconds(budget, completed);
     if (sequenceOnly) return result(0, 'sequence only', { reason: approved

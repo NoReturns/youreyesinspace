@@ -9,6 +9,8 @@ import type { StarCatalog } from '../data/StarCatalog';
 import type { BodyData, SimpleElements } from '../data/types';
 import { basisFromPole, raDecToScene } from '../math/frames';
 import type { JourneyPhase, Vec3 } from './JourneyState';
+import { ALPHA_BINARY_SHOTS_R1, type AlphaCinematicStage, type AlphaShotDefinition } from './ReachRecipeRevisions';
+export type { AlphaCinematicStage } from './ReachRecipeRevisions';
 
 export const ALPHA_A_INDEX = 65262;
 export const ALPHA_B_INDEX = 65259;
@@ -74,23 +76,9 @@ export function alphaPointDirection(binary: StarSystem, body: CelestialBody,
   return binary.origin.clone().add(body.position).sub(frameOrigin).sub(cameraPosition);
 }
 
-export type AlphaCinematicStage = 'establish' | 'approach-a' | 'observe-a'
-  | 'retract-a' | 'cross-to-b' | 'approach-b' | 'observe-b'
-  | 'retract-b' | 'final-overview';
-
-const ALPHA_SHOTS: readonly { stage: AlphaCinematicStage; seconds: number; label: string }[] = [
-  { stage: 'establish', seconds: 9, label: 'BINARY OVERVIEW' },
-  { stage: 'approach-a', seconds: 10, label: 'APPROACH ALPHA A' },
-  { stage: 'observe-a', seconds: 8, label: 'OBSERVE ALPHA A' },
-  { stage: 'retract-a', seconds: 9, label: 'PULL BACK FROM A' },
-  { stage: 'cross-to-b', seconds: 14, label: 'CROSS TO ALPHA B' },
-  { stage: 'approach-b', seconds: 10, label: 'APPROACH ALPHA B' },
-  { stage: 'observe-b', seconds: 8, label: 'OBSERVE ALPHA B' },
-  { stage: 'retract-b', seconds: 10, label: 'PULL BACK FROM B' },
-  { stage: 'final-overview', seconds: 10, label: 'BINARY OVERVIEW' },
-];
-export function alphaShotSeconds(stage: string): number | null {
-  return ALPHA_SHOTS.find((shot) => shot.stage === stage)?.seconds ?? null;
+/** Shot length in the given executable revision's table (revision 1 when omitted). */
+export function alphaShotSeconds(stage: string, shots: readonly AlphaShotDefinition[] = ALPHA_BINARY_SHOTS_R1): number | null {
+  return shots.find((shot) => shot.stage === stage)?.seconds ?? null;
 }
 export type ReachBinaryPhase = Extract<JourneyPhase, { kind: 'binary' }>;
 const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
@@ -111,9 +99,9 @@ export class ReachAlphaCinematic {
 
   constructor(private readonly camera: CameraController, readonly barycenter: CelestialBody,
     readonly a: CelestialBody, readonly b: CelestialBody, readonly observationRadii: number,
-    saved?: ReachBinaryPhase) {
+    saved?: ReachBinaryPhase, private readonly shots: readonly AlphaShotDefinition[] = ALPHA_BINARY_SHOTS_R1) {
     if (saved) {
-      this.shot = ALPHA_SHOTS.findIndex((candidate) => candidate.stage === saved.shot);
+      this.shot = shots.findIndex((candidate) => candidate.stage === saved.shot);
       if (this.shot < 0) throw new Error('Unknown Alpha cinematic shot');
       this.elapsed = saved.elapsed;
       this.entryPosition = new Vector3().fromArray(saved.entryPosition);
@@ -136,26 +124,26 @@ export class ReachAlphaCinematic {
     camera.mode = 'orbit';
   }
 
-  get stage(): AlphaCinematicStage { return ALPHA_SHOTS[this.shot].stage; }
-  get label(): string { return ALPHA_SHOTS[this.shot].label; }
-  get secondsLeft(): number { return this.terminal ? 0 : ALPHA_SHOTS[this.shot].seconds - this.elapsed; }
+  get stage(): AlphaCinematicStage { return this.shots[this.shot].stage; }
+  get label(): string { return this.shots[this.shot].label; }
+  get secondsLeft(): number { return this.terminal ? 0 : this.shots[this.shot].seconds - this.elapsed; }
   get observationElapsed(): number {
-    return ALPHA_SHOTS.slice(0, this.shot).reduce((total, shot) => total + shot.seconds, this.elapsed);
+    return this.shots.slice(0, this.shot).reduce((total, shot) => total + shot.seconds, this.elapsed);
   }
   get observationRemaining(): number {
-    return ALPHA_SHOTS.slice(this.shot + 1).reduce((total, shot) => total + shot.seconds, this.secondsLeft);
+    return this.shots.slice(this.shot + 1).reduce((total, shot) => total + shot.seconds, this.secondsLeft);
   }
-  get terminal(): boolean { return this.shot === ALPHA_SHOTS.length - 1 && this.elapsed >= ALPHA_SHOTS[this.shot].seconds; }
+  get terminal(): boolean { return this.shot === this.shots.length - 1 && this.elapsed >= this.shots[this.shot].seconds; }
   get target(): Vector3 { return this.aim.clone(); }
   capture(): ReachBinaryPhase {
     return { kind: 'binary', shot: this.stage, elapsed: this.elapsed,
-      duration: ALPHA_SHOTS[this.shot].seconds, entryPosition: vec(this.entryPosition),
+      duration: this.shots[this.shot].seconds, entryPosition: vec(this.entryPosition),
       entryTarget: vec(this.entryTarget), side: vec(this.side), up: vec(this.up) };
   }
 
   update(dt: number): boolean {
     if (this.terminal) return false;
-    const shot = ALPHA_SHOTS[this.shot];
+    const shot = this.shots[this.shot];
     this.elapsed = Math.min(shot.seconds, this.elapsed + dt);
     const t = ease(this.elapsed / shot.seconds);
     const separation = this.a.position.distanceTo(this.b.position);
@@ -184,7 +172,7 @@ export class ReachAlphaCinematic {
     this.camera.target = shot.stage.includes('-a') ? this.a
       : shot.stage.includes('-b') ? this.b : this.barycenter;
     if (this.elapsed < shot.seconds) return false;
-    if (this.shot === ALPHA_SHOTS.length - 1) return false;
+    if (this.shot === this.shots.length - 1) return false;
     this.shot++;
     this.elapsed = 0;
     return true;

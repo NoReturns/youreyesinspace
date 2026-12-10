@@ -134,6 +134,7 @@ export const REACH_PROXIMA_PILOT_KEY = 'the-reach:journey:pilot-proxima:v4';
 
 import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_TIMING_LIMITS, timingRecipe,
   type TimingRecipe } from './ReachExpeditionTiming';
+import { recipeRevision, recipeIdFor, type RecipeRevision } from './ReachRecipeRevisions';
 
 export interface ReachTimingCheckpoint {
   contract: 2;
@@ -326,21 +327,29 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || !progress(state.phase.elapsed, state.phase.duration)) return null;
 
   const phase = state.phase;
-  const recipe = timingRecipe(state.destinationId);
+  // Schema 1 checkpoints predate revision records and always ran the accepted revision 1.
+  let recipe: (TimingRecipe & { seconds: number }) | undefined = timingRecipe(state.destinationId);
+  let executable: RecipeRevision | undefined = recipe && recipeRevision(recipe, state.destinationId);
   if (state.schema === 2) {
     const timing = state.timing;
     if (!record(timing) || timing.contract !== 2 || timing.configSchemaVersion !== 1
       || !timingId(timing.profileId) || !timingId(timing.configRevision) || !timingId(timing.seed)) return null;
     const hasRecipe = phase.kind === 'binary' || phase.kind === 'demonstration'
       || (phase.kind === 'dwell' && phase.completedDemonstration !== 0);
-    if (hasRecipe ? !recipe || !record(timing.recipe) || timing.recipe.recipeId !== recipe.recipeId
-      || timing.recipe.revision !== recipe.revision : timing.recipe !== undefined) return null;
+    // Dispatch on the saved revision. An unknown or unavailable revision fails closed (the caller
+    // protects the original bytes); the newest revision is never substituted.
+    executable = hasRecipe && record(timing.recipe) && timing.recipe.recipeId === recipeIdFor(state.destinationId)
+      ? recipeRevision(timing.recipe as unknown as TimingRecipe, state.destinationId) : undefined;
+    recipe = executable && { recipeId: executable.recipeId, revision: executable.revision,
+      seconds: executable.demonstrationSeconds };
+    if (hasRecipe ? !executable : timing.recipe !== undefined) return null;
     if (phase.kind === 'observe') return null;
     if (phase.kind === 'demonstration' && (state.destinationId === 'alpha-centauri-ab'
       || phase.duration !== recipe?.seconds)) return null;
     if (phase.kind === 'dwell' && phase.completedDemonstration !== 0
-      && (!recipe || phase.completedDemonstration !== recipe.seconds || !canHoldTimingEndpoint(recipe))) return null;
-    if (phase.kind === 'dwell' && phase.completedDemonstration === 0 && recipe) return null;
+      && (!recipe || phase.completedDemonstration !== recipe.seconds
+        || !canHoldTimingEndpoint(recipe, routeId))) return null;
+    if (phase.kind === 'dwell' && phase.completedDemonstration === 0 && timingRecipe(state.destinationId)) return null;
   } else if (Object.hasOwn(state, 'timing') || phase.kind === 'demonstration' || phase.kind === 'dwell') return null;
   if (phase.kind === 'observe' && state.destinationId === 'sgra'
     && (productionRoute || (!Array.isArray(routeInput) && (routeInput as ReachRoute).preserveV17Presentation))
@@ -457,7 +466,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || state.destinationId !== 'alpha-centauri-ab'
       || !binaryTargets.includes(state.camera.targetId as string)
       || state.camera.flight !== null
-      || typeof phase.shot !== 'string' || alphaShotSeconds(phase.shot) !== phase.duration
+      || typeof phase.shot !== 'string' || executable?.kind !== 'alpha-binary'
+      || alphaShotSeconds(phase.shot, executable.shots) !== phase.duration
       || !vec3(phase.entryPosition) || !vec3(phase.entryTarget)
       || !unit(phase.side) || !unit(phase.up)) return null;
   } else return null;

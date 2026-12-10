@@ -32,6 +32,8 @@ export interface ReachPanoramaFrame {
   secondsLeft: number;
   compositionShiftX: number;
   encounterProgress?: number;
+  /** Primary's observation-dwell body turn in degrees (ReachVoyageDirector.encounterObservationTurn). */
+  observationTurn?: number;
   /** Primary's authoritative cruise clock (ReachVoyageDirector.cruiseElapsed). */
   cruiseElapsed?: number;
 }
@@ -112,6 +114,8 @@ function validFrame(value: unknown): value is ReachPanoramaFrame {
     || typeof value.compositionShiftX !== 'number' || !Number.isFinite(value.compositionShiftX)
     || (value.encounterProgress !== undefined && (typeof value.encounterProgress !== 'number'
       || !Number.isFinite(value.encounterProgress) || value.encounterProgress < 0 || value.encounterProgress > 1))
+    || (value.observationTurn !== undefined && (typeof value.observationTurn !== 'number'
+      || !Number.isFinite(value.observationTurn) || Math.abs(value.observationTurn) > 1e6))
     || (value.cruiseElapsed !== undefined && (typeof value.cruiseElapsed !== 'number'
       || !Number.isFinite(value.cruiseElapsed) || value.cruiseElapsed < 0))) return false;
   return true;

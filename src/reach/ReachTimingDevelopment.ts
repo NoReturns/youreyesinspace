@@ -1,4 +1,5 @@
 import { ReachExpeditionTiming, type TimingMode } from './ReachExpeditionTiming';
+import type { RecipeChannel } from './ReachRecipeRevisions';
 
 const CACHE = 'the-reach:timing:development:config:v1';
 
@@ -9,8 +10,8 @@ export class ReachTimingDevelopment {
   private failure: string | null = null;
   private pending?: Promise<void>;
 
-  private constructor(mode: TimingMode, profile?: string) {
-    this.timing = new ReachExpeditionTiming(mode, profile);
+  private constructor(mode: TimingMode, profile?: string, channel?: RecipeChannel) {
+    this.timing = new ReachExpeditionTiming(mode, profile, channel);
     try {
       const cached = localStorage.getItem(CACHE);
       if (cached !== null) this.timing.replace(cached);
@@ -19,8 +20,8 @@ export class ReachTimingDevelopment {
     }
   }
 
-  static async open(mode: TimingMode, profile?: string): Promise<ReachTimingDevelopment> {
-    const development = new ReachTimingDevelopment(mode, profile);
+  static async open(mode: TimingMode, profile?: string, channel?: RecipeChannel): Promise<ReachTimingDevelopment> {
+    const development = new ReachTimingDevelopment(mode, profile, channel);
     await development.reload();
     development.timing.assertSelection();
     const timer = window.setInterval(() => { void development.reload(); }, 2000);
@@ -29,7 +30,8 @@ export class ReachTimingDevelopment {
   }
 
   get status() {
-    return { profileId: this.timing.profileId, revision: this.timing.revision, mode: this.timing.mode, error: this.failure };
+    return { profileId: this.timing.profileId, revision: this.timing.revision, mode: this.timing.mode,
+      recipeChannel: this.timing.recipeChannel, error: this.failure };
   }
 
   async reload() {

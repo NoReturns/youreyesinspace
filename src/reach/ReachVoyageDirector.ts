@@ -25,10 +25,12 @@ import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
   type ReachRoute, type ReachStop } from './ReachDestinations';
 import { reachArrivalTraceEnabled } from './ReachArrivalTrace';
-import { isExpeditionTimingRoute, timingRecipe, type ReachExpeditionTiming, type TimingContext,
+import { isExpeditionTimingRoute, type ReachExpeditionTiming, type TimingContext,
   type TimingRecipe, type TimingResolution } from './ReachExpeditionTiming';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
+import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
+  type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
 
 import { isReachStage3Encounter, reachStage3BodyRadiusKm, reachStage3Stops } from './ReachStage3';
 import { isReachV12Encounter, REACH_V12_STAGE1_STOPS, reachV12ObserveSeconds } from './ReachV12Stage1';
@@ -823,8 +825,10 @@ export class ReachVoyageDirector {
       scientificKm: activeLeg?.distanceKm,
       scientificBasis: activeLeg?.snapshot?.basis,
       event: phase !== 'departure' && (activeLeg || arriving) ? 'arrival' : undefined,
-      encounterId: current.developerEncounter, authoredRecipe: timingRecipe(current.id),
+      encounterId: current.developerEncounter,
+      authoredRecipe: this.activeRecipe ?? this.expeditionTiming.selectRecipe(current.id),
       direction, seed: this.timingSeed, cycle: this.roundTripCount, completedDemonstration,
+      routeId: this.route.id,
     });
     this.timingResolution = resolution;
     this.timingCheckpoint = { contract: 2, configSchemaVersion: resolution.configSchemaVersion,
@@ -879,6 +883,30 @@ export class ReachVoyageDirector {
   get cruiseElapsed(): number {
     const flight = this.stage === 'cruise' ? this.camera.autopilot : null;
     return flight ? Math.max(0, flight.t) : 0;
+  }
+  /** Executable revision of the active authored visit; restoration never substitutes another. */
+  private get activeRevision(): RecipeRevision | undefined {
+    return recipeRevision(this.activeRecipe, this.stops[this.stop].id);
+  }
+  /** The visit's recipe as `recipeId@revision`, for diagnostics and followers' inspection. */
+  get activeRecipeKey(): string | undefined {
+    return this.activeRecipe && this.activeRecipe.recipeId + '@' + this.activeRecipe.revision;
+  }
+  /**
+   * Further turn, in degrees, of the visited body during an approved observation dwell whose recipe
+   * keeps the body turning (`body-turn`). Zero otherwise, so revision 1 and every unapproved visit
+   * are unchanged. A whole number of rotations, so departure starts from the demonstration's final angle.
+   */
+  /** Approved observation dwell after a demonstration, for development readiness instrumentation. */
+  get observationDwell(): { key: string; elapsed: number; duration: number } | null {
+    return this.stage === 'observe' && this.completedDemonstration > 0 && this.activeRecipeKey
+      ? { key: this.activeRecipeKey, elapsed: this.observeDuration - this.observeLeft, duration: this.observeDuration } : null;
+  }
+  get encounterObservationTurn(): number {
+    const observation = this.stage === 'observe' && this.completedDemonstration > 0
+      ? this.activeRevision?.observation : undefined;
+    return observation?.kind === 'body-turn'
+      ? observationDegrees(observation, this.observeDuration - this.observeLeft, this.observeDuration) : 0;
   }
   get encounterProgress(): number | undefined {
     if (!this.stops[this.stop].developerEncounter) return undefined;
@@ -1177,6 +1205,9 @@ export class ReachVoyageDirector {
     const phase = saved.phase;
     this.timingCheckpoint = saved.timing;
     this.activeRecipe = saved.timing?.recipe;
+    // Fail closed: a saved visit runs only its own executable revision, never a substitute.
+    if (this.activeRecipe && !recipeRevision(this.activeRecipe, current.id))
+      throw new Error('Unavailable recipe revision ' + this.activeRecipe.recipeId + '@' + this.activeRecipe.revision);
     this.completedDemonstration = phase.kind === 'dwell' ? phase.completedDemonstration : 0;
     this.stage = phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell' ? 'observe' : phase.kind;
     if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
@@ -1199,9 +1230,14 @@ export class ReachVoyageDirector {
     } else if (phase.kind === 'binary') {
       this.alpha = new ReachAlphaCinematic(c, this.body(ALPHA_BARY_ID),
         this.body(`s${ALPHA_A_INDEX}-star`), this.body(`s${ALPHA_B_INDEX}-star`),
-        REACH_NEARBY_OBSERVATION_RADII, phase);
+        REACH_NEARBY_OBSERVATION_RADII, phase, this.alphaShots());
       this.stage = 'observe';
     }
+  }
+
+  private alphaShots() {
+    const revision = this.activeRevision;
+    return revision?.kind === 'alpha-binary' ? revision.shots : ALPHA_BINARY_SHOTS_R1;
   }
 
   private isSagittariusEncounter(stop: ReachStop): boolean {
@@ -1209,8 +1245,13 @@ export class ReachVoyageDirector {
       && (this.route.id === REACH_ITINERARY_ID || this.route.preserveV17Presentation === true);
   }
 
+  private sagittariusSequence(recipe = this.activeRecipe) {
+    const revision = recipeRevision(recipe, SAGITTARIUS_STOP.id);
+    return revision?.kind === 'sagittarius' ? revision.sequence : SAGITTARIUS_SEQUENCE_R1;
+  }
+
   private beginSagittariusObservation(body: CelestialBody, elapsed = 0, savedDuration?: number): void {
-    this.sagittarius = new ReachSagittariusPreview(body, this.camera);
+    this.sagittarius = new ReachSagittariusPreview(body, this.camera, this.sagittariusSequence());
     this.sagittarius.start(elapsed);
     this.stage = 'observe';
     this.observeDuration = savedDuration ?? this.sagittarius.duration;
@@ -1219,7 +1260,7 @@ export class ReachVoyageDirector {
   }
 
   private beginDemonstration(): number | undefined {
-    const recipe = this.expeditionTiming ? timingRecipe(this.stops[this.stop].id) : undefined;
+    const recipe = this.expeditionTiming?.selectRecipe(this.stops[this.stop].id);
     if (!recipe) return undefined;
     this.activeRecipe = { recipeId: recipe.recipeId, revision: recipe.revision };
     return this.resolveTiming('demonstration');
@@ -1228,7 +1269,7 @@ export class ReachVoyageDirector {
   private finishDemonstration(orbitRate = 0): void {
     // The completed demonstration is charged at its authored recipe duration, never at a frame
     // overshoot, so the saved dwell matches the pinned recipe exactly.
-    const completed = this.activeRecipe ? timingRecipe(this.stops[this.stop].id)?.seconds : undefined;
+    const completed = this.activeRevision?.demonstrationSeconds;
     const seconds = completed ? this.resolveTiming('dwell', completed) : undefined;
     if (completed && seconds && seconds > 0) {
       this.completedDemonstration = completed;
@@ -1324,7 +1365,7 @@ export class ReachVoyageDirector {
         const a = this.body(`s${ALPHA_A_INDEX}-star`);
         const b = this.body(`s${ALPHA_B_INDEX}-star`);
         this.alpha = new ReachAlphaCinematic(this.camera, barycenter, a, b,
-          REACH_NEARBY_OBSERVATION_RADII);
+          REACH_NEARBY_OBSERVATION_RADII, undefined, this.alphaShots());
         this.stage = 'observe';
         this.observeDuration = this.alpha.secondsLeft;
         this.observeLeft = this.observeDuration;
@@ -1359,6 +1400,7 @@ export class ReachVoyageDirector {
     this.observeLeft = Math.max(0, this.observeLeft - dt);
     const observing = this.stops[this.stop];
     if (this.completedDemonstration === 0) this.updateObservationPose(observing, elapsed);
+    else this.updateObservationComposition(elapsed, this.observeDuration - this.observeLeft);
     if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1)) {
       if (this.activeRecipe && this.completedDemonstration === 0)
         this.finishDemonstration(this.camera.autoOrbit);
@@ -1374,6 +1416,28 @@ export class ReachVoyageDirector {
       this.updateLegacyGalaxyObservation(observing, elapsed, this.observeDuration - this.observeLeft);
     else if (Object.hasOwn(LANDMARK_IMAGES, observing.id) || observing.id === NGC1850_STOP.id)
       this.updatePhotographicOrbit(elapsed, this.observeDuration - this.observeLeft);
+  }
+
+  /**
+   * Approved dwell after a demonstration (Stage 03). Applies only the change of the revision's
+   * composition angle between two dwell times to the current pose, as the photographic orbit does,
+   * so the result depends on the dwell clock alone and a restore anywhere in the dwell is exact.
+   * The rotation axis is invariant under its own rotation (camera up, or the destination's pole).
+   */
+  private updateObservationComposition(from: number, to: number): void {
+    const observation = this.activeRevision?.observation;
+    if (observation?.kind !== 'orbit') return;
+    const angle = (observationDegrees(observation, to, this.observeDuration)
+      - observationDegrees(observation, from, this.observeDuration)) * Math.PI / 180;
+    if (angle === 0) return;
+    const stop = this.stops[this.stop];
+    const center = observation.center === 'destination' ? this.destination(stop).position : this.camera.target?.position;
+    if (!center) return;
+    const axis = observation.axis === 'destination-pole' ? this.destination(stop).pole.clone().normalize()
+      : new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
+    const turn = new Quaternion().setFromAxisAngle(axis, angle);
+    this.camera.position.sub(center).applyQuaternion(turn).add(center);
+    this.camera.quaternion.premultiply(turn).normalize();
   }
 
   private updateLmcPair(stop: Stop, progress = 0): void {
@@ -1526,7 +1590,8 @@ export class ReachVoyageDirector {
     const primary = binaryPair?.get('s65262-star');
     const binarySeparation = companion && primary ? companion.position.distanceTo(primary.position) : 0;
     const sagittarius = this.isSagittariusEncounter(stop)
-      ? new ReachSagittariusPreview(destination!, this.camera) : null;
+      ? new ReachSagittariusPreview(destination!, this.camera,
+        this.sagittariusSequence(this.expeditionTiming?.selectRecipe(stop.id))) : null;
     const sagittariusOffset = sagittarius?.entryOffset;
     const pointVantage = point || stop.developerEncounter ? this.pointVantage(stop, fromDestination) : null;
     const pair = stop.legacyMaintenance && stop.blackHolePresentation
@@ -1690,8 +1755,24 @@ export class ReachVoyageDirector {
       this.universe.galaxies.model(reachGalaxyIndex(this.universe.galaxies, ref.galaxyId)).basis, 1).normalize() : undefined;
     // A V14 preview reverses the route at arrival, within the same authored shot.
     const turnaround = this.returnsAlongRoute && stop.id.startsWith('l-v14-') && this.stops.at(-1)?.id === stop.id;
-    return reachDeveloperPose(encounter, center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM),
-      radius, this.verticalFovRad, progress, this.direction === 'inbound' && !turnaround, pole);
+    const absolute = center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
+    const inbound = this.direction === 'inbound' && !turnaround;
+    // A spatial revision with its own camera runs only that definition; revision 1 runs the accepted pose code.
+    const camera = this.spatialCamera(stop);
+    return camera ? camera.pose({ encounterId: encounter, center: absolute, radius, verticalFovRad: this.verticalFovRad,
+      progress, inbound, pole }) : reachDeveloperPose(encounter, absolute, radius, this.verticalFovRad, progress, inbound, pole);
+  }
+
+  /**
+   * The executable camera of the spatial revision this stop runs: the saved or active revision during
+   * the visit, otherwise the revision a new visit would select (the approach aims at its first pose).
+   * Undefined for revision 1, which runs the accepted encounter pose code.
+   */
+  private spatialCamera(stop: Stop): SpatialCameraDefinition | undefined {
+    const visiting = this.stops[this.stop] === stop && this.activeRecipe !== undefined;
+    const revision = visiting ? this.activeRevision
+      : recipeRevision(this.expeditionTiming?.selectRecipe(stop.id), stop.id);
+    return revision?.kind === 'spatial' ? revision.camera : undefined;
   }
 
   private updateDeveloperPose(stop: Stop, progress: number): void {

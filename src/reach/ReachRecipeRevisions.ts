@@ -1,0 +1,216 @@
+import type { Matrix4, Vector3 } from 'three';
+import catalogue from './ReachTimingCatalogue.json';
+
+/**
+ * Executable authored-recipe revisions (Remediation 04 Stage 03, Gate A).
+ *
+ * A saved authored visit records `recipeId@revision`. Restoration dispatches on that pair to the
+ * executable definition registered here; it never substitutes the newest revision. Revision 1 of
+ * every recipe is the accepted historical behavior: Alpha Centauri's shot table and Sagittarius A*'s
+ * segment constants are moved here verbatim from the accepted sources (unchanged since Universe
+ * 17e4616 and earlier), and spatial encounters execute the accepted encounter pose code, whose output
+ * is pinned by the golden fixture in Screensaver
+ * `development/remediation04-stage03/numeric/recipe-golden-3b946ea.json` (`DeveloperTools/test-reach-recipes.mjs`).
+ *
+ * A change to any restoration-relevant behavior (clocks, cues, shot or segment semantics, restored
+ * poses, or the observation composition) must add a new revision with its own frozen definition and
+ * keep every earlier revision executable. Appearance-only changes need no revision.
+ *
+ * Revision identity is independent of timing-profile identity: profiles choose durations; recipe
+ * channels choose which revision a new visit uses. Endpoint approval is per `recipeId@revision`.
+ */
+export interface TimingRecipe { recipeId: string; revision: number }
+
+export type AlphaCinematicStage = 'establish' | 'approach-a' | 'observe-a'
+  | 'retract-a' | 'cross-to-b' | 'approach-b' | 'observe-b'
+  | 'retract-b' | 'final-overview';
+export interface AlphaShotDefinition { readonly stage: AlphaCinematicStage; readonly seconds: number; readonly label: string }
+export interface SagittariusShotDefinition {
+  readonly name: string; readonly radius: number; readonly latitude: number; readonly azimuth: number;
+}
+export interface SagittariusSequenceDefinition {
+  readonly shots: readonly SagittariusShotDefinition[];
+  readonly holdSeconds: number;
+  readonly moveSeconds: number;
+}
+
+/**
+ * What follows a completed demonstration when its endpoint is approved.
+ * - `hold`: the accepted revision 1 behavior. The camera keeps the final authored pose.
+ * - `orbit`: the camera starts from rest at the final pose and turns about `axis` through `center`,
+ *   easing in and out over `rampSeconds`, and ends at rest so the departure inherits no motion.
+ * - `body-turn`: the camera stays where the demonstration left it while the visited body keeps
+ *   turning on the demonstration's own presentation clock. The turn is a whole number of rotations,
+ *   so the body reaches departure in the orientation the demonstration completed with.
+ * All three are functions of the dwell clock only, so a restore anywhere in a dwell is exact.
+ */
+export type ObservationComposition =
+  | { readonly kind: 'hold' }
+  | { readonly kind: 'orbit'; readonly center: 'camera-target' | 'destination';
+      readonly axis: 'camera-up' | 'destination-pole'; readonly degreesPerSecond: number;
+      readonly rampSeconds: number; readonly maxDegrees?: number }
+  | { readonly kind: 'body-turn'; readonly degreesPerSecond: number; readonly rampSeconds: number };
+
+interface RevisionBase extends TimingRecipe {
+  readonly destinationId: string;
+  readonly demonstrationSeconds: number;
+  readonly observation: ObservationComposition;
+  /** accepted: historical behavior. candidate: implemented, awaiting owner and Aster visual review. */
+  readonly status: 'accepted' | 'candidate';
+  readonly provenance: string;
+}
+/** Inputs the director supplies to a spatial camera: scene geometry only, never a clock or route state. */
+export interface SpatialCameraInput {
+  readonly encounterId: string;
+  /** Destination centre in parsecs, relative to the absolute origin. */
+  readonly center: Vector3;
+  /** Destination radius in kilometres. */
+  readonly radius: number;
+  readonly verticalFovRad: number;
+  /** Demonstration progress, 0 to 1, from the voyage clock. */
+  readonly progress: number;
+  readonly inbound: boolean;
+  readonly pole?: Vector3;
+}
+export interface SpatialCameraPose { offset: Vector3; up: Vector3; aim?: Vector3; orientation: Matrix4 }
+/**
+ * A spatial revision's own executable camera. Revision 1 of every spatial recipe has none and runs
+ * the accepted encounter pose code (`reachDeveloperPose`), which is shared, version-unaware code
+ * pinned only by the golden fixture. A later spatial revision that changes camera behavior must
+ * carry its camera here, with its own constants and pose function in a module of its own, so that
+ * neither revision depends on the other's definition. Editing the shared encounter pose code
+ * changes revision 1 and is forbidden (Remediation 04 Stage 03 closeout).
+ */
+export interface SpatialCameraDefinition {
+  readonly id: string;
+  readonly pose: (input: SpatialCameraInput) => SpatialCameraPose;
+}
+export type RecipeRevision = RevisionBase & (
+  | { readonly kind: 'spatial'; readonly encounterId: string; readonly camera?: SpatialCameraDefinition }
+  | { readonly kind: 'alpha-binary'; readonly shots: readonly AlphaShotDefinition[] }
+  | { readonly kind: 'sagittarius'; readonly sequence: SagittariusSequenceDefinition });
+
+const HOLD: ObservationComposition = Object.freeze({ kind: 'hold' });
+const freeze = <T>(rows: readonly T[]): readonly T[] => Object.freeze(rows.map(row => Object.freeze({ ...row })));
+
+/** Accepted Alpha Centauri shot table (ReachAlphaCentauri.ts, unchanged since 8b5e621). 88 s. */
+export const ALPHA_BINARY_SHOTS_R1: readonly AlphaShotDefinition[] = freeze([
+  { stage: 'establish', seconds: 9, label: 'BINARY OVERVIEW' },
+  { stage: 'approach-a', seconds: 10, label: 'APPROACH ALPHA A' },
+  { stage: 'observe-a', seconds: 8, label: 'OBSERVE ALPHA A' },
+  { stage: 'retract-a', seconds: 9, label: 'PULL BACK FROM A' },
+  { stage: 'cross-to-b', seconds: 14, label: 'CROSS TO ALPHA B' },
+  { stage: 'approach-b', seconds: 10, label: 'APPROACH ALPHA B' },
+  { stage: 'observe-b', seconds: 8, label: 'OBSERVE ALPHA B' },
+  { stage: 'retract-b', seconds: 10, label: 'PULL BACK FROM B' },
+  { stage: 'final-overview', seconds: 10, label: 'BINARY OVERVIEW' },
+]);
+
+/**
+ * Accepted Sagittarius A* segments (ReachSagittariusPreview.ts, unchanged since 5ed8418). Distances
+ * are multiples of the catalogue Schwarzschild radius, all outside the 14 r_s outer disc edge.
+ * Eight reversible legs of 5 s hold + 12 s move: 136 s.
+ */
+export const SAGITTARIUS_SEQUENCE_R1: SagittariusSequenceDefinition = Object.freeze({
+  shots: freeze([
+    { name: 'establish', radius: 80, latitude: 42, azimuth: -35 },
+    { name: 'face-on', radius: 65, latitude: 82, azimuth: -15 },
+    { name: 'oblique', radius: 45, latitude: 38, azimuth: 20 },
+    { name: 'edge-on', radius: 36, latitude: 8, azimuth: 55 },
+    { name: 'strong lensing', radius: 20, latitude: 25, azimuth: 85 },
+  ]),
+  holdSeconds: 5,
+  moveSeconds: 12,
+});
+export const sagittariusSequenceSeconds = (s: SagittariusSequenceDefinition): number =>
+  (s.shots.length - 1) * 2 * (s.holdSeconds + s.moveSeconds);
+
+const destinations = catalogue.destinations as unknown as Record<string, [string, string, number, ...unknown[]]>;
+const encounters = catalogue.authoredEncounters as Record<string, string>;
+const registry = new Map<string, Map<number, RecipeRevision>>();
+function register(revision: RecipeRevision): void {
+  const revisions = registry.get(revision.recipeId) ?? new Map<number, RecipeRevision>();
+  if (revisions.has(revision.revision)) throw new Error('Duplicate recipe revision ' + recipeKey(revision));
+  revisions.set(revision.revision, Object.freeze(revision));
+  registry.set(revision.recipeId, revisions);
+}
+export const recipeKey = (recipe: TimingRecipe): string => recipe.recipeId + '@' + recipe.revision;
+
+/** Recipe identity for a destination; independent of revision. */
+export function recipeIdFor(destinationId: string): string | undefined {
+  if (!Object.hasOwn(destinations, destinationId) || !destinations[destinationId][2]) return undefined;
+  return destinationId === 'alpha-centauri-ab' ? 'alpha-binary' : destinationId === 'sgra' ? 'sagittarius-a' : destinationId;
+}
+
+const historical = 'Accepted V17 behavior; restored by checkpoints written before Stage 03.';
+for (const [destinationId, row] of Object.entries(destinations)) {
+  const seconds = row[2];
+  if (!seconds) continue;
+  const recipeId = recipeIdFor(destinationId)!;
+  if (recipeId === 'alpha-binary') register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
+    observation: HOLD, status: 'accepted', provenance: historical, kind: 'alpha-binary', shots: ALPHA_BINARY_SHOTS_R1 });
+  else if (recipeId === 'sagittarius-a') register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
+    observation: HOLD, status: 'accepted', provenance: historical, kind: 'sagittarius', sequence: SAGITTARIUS_SEQUENCE_R1 });
+  else register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds, observation: HOLD,
+    status: 'accepted', provenance: historical, kind: 'spatial', encounterId: encounters[destinationId] });
+}
+
+// Stage 03 candidates. Each keeps its revision 1 demonstration unchanged (same definition object,
+// duration and cues) and adds a sustained observation composition. Candidates are not approvals.
+const candidate = 'Stage 03 candidate: revision 1 demonstration plus a sustained observation composition. '
+  + 'Pending owner and Aster visual review.';
+register({ ...registry.get('comet-67p')!.get(1)!, revision: 2, status: 'candidate', provenance: candidate,
+  // The demonstration turns the nucleus 3.5/12.4041 of a rotation in 52 s with a 0.14 ease at each end:
+  // a held rate of 101.58 deg / (52 s * 0.86) = 2.2715 deg/s, eased over 0.14 * 52 = 7.28 s.
+  observation: Object.freeze({ kind: 'body-turn', degreesPerSecond: 2.2715, rampSeconds: 7.28 }) } as RecipeRevision);
+register({ ...registry.get('alpha-binary')!.get(1)!, revision: 2, status: 'candidate', provenance: candidate,
+  // A slow arc about the barycenter in the final overview's own plane. Capped so A and B stay apart.
+  observation: Object.freeze({ kind: 'orbit', center: 'camera-target', axis: 'camera-up',
+    degreesPerSecond: 0.06, rampSeconds: 12, maxDegrees: 24 }) } as RecipeRevision);
+register({ ...registry.get('sagittarius-a')!.get(1)!, revision: 2, status: 'candidate', provenance: candidate,
+  // Continue the final leg's direction of travel (decreasing azimuth) at the establishing radius and
+  // latitude, so the disc and lensing keep their accepted geometry while the view slowly turns.
+  observation: Object.freeze({ kind: 'orbit', center: 'destination', axis: 'destination-pole',
+    degreesPerSecond: -0.2, rampSeconds: 12 }) } as RecipeRevision);
+
+/** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
+export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
+
+/** The executable definition for a saved reference, or undefined. Never falls back to another revision. */
+export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?: string): RecipeRevision | undefined {
+  if (!recipe || typeof recipe.recipeId !== 'string' || !Number.isSafeInteger(recipe.revision)) return undefined;
+  const found = registry.get(recipe.recipeId)?.get(recipe.revision);
+  return found && (destinationId === undefined || found.destinationId === destinationId) ? found : undefined;
+}
+
+/**
+ * Which revision a new visit uses. `accepted` keeps every recipe on its accepted historical
+ * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
+ * development. A channel never affects restoration: a saved visit always uses its saved revision.
+ */
+export type RecipeChannel = 'accepted' | 'candidate';
+const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
+  accepted: Object.freeze({}),
+  candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
+};
+export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
+  const recipeId = recipeIdFor(destinationId);
+  if (!recipeId) return undefined;
+  return registry.get(recipeId)?.get(CHANNELS[channel][recipeId] ?? 1);
+}
+
+/** Absolute observation angle in degrees at `elapsed` of a dwell lasting `duration`. */
+export function observationDegrees(observation: ObservationComposition, elapsed: number, duration: number): number {
+  if (observation.kind === 'hold' || !(duration > 0)) return 0;
+  const ramp = Math.min(observation.rampSeconds, duration / 2);
+  const travel = duration - ramp;
+  if (travel <= 0) return 0;
+  const t = Math.min(duration, Math.max(0, elapsed));
+  const covered = t < ramp ? t * t / (2 * ramp)
+    : t > duration - ramp ? travel - (duration - t) ** 2 / (2 * ramp) : t - ramp / 2;
+  const rate = observation.degreesPerSecond;
+  const total = observation.kind === 'body-turn'
+    ? 360 * Math.round(Math.abs(rate) * travel / 360) * Math.sign(rate)
+    : Math.sign(rate) * Math.min(Math.abs(rate) * travel, observation.maxDegrees ?? Infinity);
+  return total * covered / travel;
+}

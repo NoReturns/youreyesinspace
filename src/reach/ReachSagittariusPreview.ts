@@ -1,20 +1,10 @@
 import { Matrix4, Vector3 } from 'three';
 import type { CameraController } from '../camera/CameraController';
 import type { CelestialBody } from '../core/CelestialBody';
+import { SAGITTARIUS_SEQUENCE_R1, type SagittariusSequenceDefinition } from './ReachRecipeRevisions';
 
-// Distances are multiples of the catalog Schwarzschild radius. Every camera
-// position stays outside the 14 r_s outer edge of Sagittarius A*'s disk.
-const SHOTS = [
-  { name: 'establish', radius: 80, latitude: 42, azimuth: -35 },
-  { name: 'face-on', radius: 65, latitude: 82, azimuth: -15 },
-  { name: 'oblique', radius: 45, latitude: 38, azimuth: 20 },
-  { name: 'edge-on', radius: 36, latitude: 8, azimuth: 55 },
-  { name: 'strong lensing', radius: 20, latitude: 25, azimuth: 85 },
-] as const;
-const HOLD_S = 5;
-const MOVE_S = 12;
-const LEG_S = HOLD_S + MOVE_S;
-const SEGMENTS = (SHOTS.length - 1) * 2;
+// Segment constants come from the executable recipe revision (ReachRecipeRevisions.ts); a restored
+// sequence uses its saved revision's constants, never newer ones.
 const _matrix = new Matrix4();
 
 function ease(t: number): number {
@@ -24,14 +14,24 @@ function ease(t: number): number {
 
 /** Reversible observation path shared by the standalone preview and the voyage. */
 export class ReachSagittariusPreview {
-  readonly duration = SEGMENTS * LEG_S;
+  readonly duration: number;
   elapsed = 0;
   readonly body: CelestialBody;
   private readonly pole: Vector3;
   private readonly axis: Vector3;
   private readonly side: Vector3;
+  private readonly shots: SagittariusSequenceDefinition['shots'];
+  private readonly hold: number;
+  private readonly leg: number;
+  private readonly segments: number;
 
-  constructor(body: CelestialBody, private readonly camera: CameraController) {
+  constructor(body: CelestialBody, private readonly camera: CameraController,
+    sequence: SagittariusSequenceDefinition = SAGITTARIUS_SEQUENCE_R1) {
+    this.shots = sequence.shots;
+    this.hold = sequence.holdSeconds;
+    this.leg = sequence.holdSeconds + sequence.moveSeconds;
+    this.segments = (sequence.shots.length - 1) * 2;
+    this.duration = this.segments * this.leg;
     this.body = body;
     this.pole = body.pole.clone().normalize();
     this.axis = new Vector3(0, 1, 0).addScaledVector(this.pole, -this.pole.y);
@@ -41,7 +41,7 @@ export class ReachSagittariusPreview {
     this.side = new Vector3().crossVectors(this.pole, this.axis).normalize();
   }
 
-  get entryOffset(): Vector3 { return this.offset(SHOTS[0]); }
+  get entryOffset(): Vector3 { return this.offset(this.shots[0]); }
   get up(): Vector3 { return this.pole; }
 
   start(elapsed = 0): void {
@@ -52,7 +52,8 @@ export class ReachSagittariusPreview {
   }
 
   get shot(): string {
-    const leg = Math.min(SEGMENTS - 1, Math.floor((this.elapsed % this.duration) / LEG_S));
+    const SHOTS = this.shots, SEGMENTS = this.segments;
+    const leg = Math.min(SEGMENTS - 1, Math.floor((this.elapsed % this.duration) / this.leg));
     return SHOTS[leg < SHOTS.length - 1 ? leg : SEGMENTS - leg]!.name;
   }
 
@@ -71,6 +72,7 @@ export class ReachSagittariusPreview {
   }
 
   private pose(): void {
+    const SHOTS = this.shots, SEGMENTS = this.segments, LEG_S = this.leg, HOLD_S = this.hold, MOVE_S = LEG_S - HOLD_S;
     const phase = (this.elapsed % this.duration) / LEG_S;
     const leg = Math.min(SEGMENTS - 1, Math.floor(phase));
     const forward = leg < SHOTS.length - 1;

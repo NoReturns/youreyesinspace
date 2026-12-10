@@ -24,7 +24,8 @@ import type { NamedStarScreen } from './render/StarPoints';
 import { Input } from './input/Input';
 import { CameraController } from './camera/CameraController';
 import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
-import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID } from './reach/ReachExpeditionTiming';
+import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID, REACH_TIMING_REVIEW_ROUTE_ID,
+  enableSyntheticEndpointReview } from './reach/ReachExpeditionTiming';
 import { ReachVoyageDirector, REACH_ALPHA_DESTINATION_ID, REACH_PRODUCTION_ROUTE,
   reachDestinationQueueRoute, reachDestinationTestRoute, reachPreviewRoute } from './reach/ReachVoyageDirector';
 import { destinationRef, destinationSystem, reachPilotStarAppearance, reachStarVisualDrift, REACH_PROXIMA_PILOT } from './reach/ReachDestinations';
@@ -112,6 +113,18 @@ const reachTimingArrival = reachParams.get('reachTimingArrival') === '1';
 if ((reachTimingProfile !== null || reachParams.has('reachTimingMode') || reachTimingArrival)
   && (!REACH_AUDIT02_DH || !reachTimingProfile || (reachTimingMode !== 'screensaver' && reachTimingMode !== 'game')))
   throw new Error('Timing selection requires the isolated D-H host, bundle, and a supported mode');
+// Stage 03 development review. `reachRecipeChannel=candidate` starts new authored visits on the pilot
+// candidate revisions; `reachEndpointReview=<recipe@rev,...>` adds synthetic endpoint approvals, which
+// are honored only on the separate review route and its own checkpoint key. Neither is available
+// outside the isolated D-H timing host, and neither changes how a saved visit restores.
+const reachRecipeChannel = reachParams.get('reachRecipeChannel') ?? 'accepted';
+const reachEndpointReview = reachParams.get('reachEndpointReview');
+if ((reachParams.has('reachRecipeChannel') || reachEndpointReview !== null)
+  && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'
+    || (reachRecipeChannel !== 'accepted' && reachRecipeChannel !== 'candidate')
+    || (reachEndpointReview !== null && !/^[a-z0-9-]+@[1-9]\d*(,[a-z0-9-]+@[1-9]\d*)*$/.test(reachEndpointReview))))
+  throw new Error('Recipe review requires the isolated D-H timing host in screensaver mode');
+if (reachEndpointReview !== null) enableSyntheticEndpointReview(reachEndpointReview.split(','));
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
@@ -351,7 +364,8 @@ class App implements UIHost {
         : REACH_LONG_EPHEMERIS ? '4G' : solarEphemeris ? '4F' : '4E', solarEphemeris)
       : REACH_ROUTE;
     const route = reachTimingProfile ? { ...baseRoute,
-      id: reachTimingMode === 'game' ? REACH_GAME_TIMING_ROUTE_ID : REACH_TIMING_ROUTE_ID } : baseRoute;
+      id: reachTimingMode === 'game' ? REACH_GAME_TIMING_ROUTE_ID
+        : reachEndpointReview !== null ? REACH_TIMING_REVIEW_ROUTE_ID : REACH_TIMING_ROUTE_ID } : baseRoute;
     this.reachStore = this.createReachStore(route);
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
@@ -496,9 +510,14 @@ class App implements UIHost {
       if (timingDevelopment) {
         Object.defineProperty(window, '__reachTiming', { value: Object.freeze({
           inspect: () => ({ ...timingDevelopment.status, phase: this.reach!.capture().phase,
-            savedTiming: this.reach!.capture().timing, resolved: this.reach!.resolvedTiming }),
+            savedTiming: this.reach!.capture().timing, resolved: this.reach!.resolvedTiming,
+            recipe: this.reach!.activeRecipeKey, observationTurn: this.reach!.encounterObservationTurn,
+            route: route.id }),
           reload: () => timingDevelopment.reload(),
           seekNext: () => this.seekReachTimingBoundary(),
+          seek: (seconds: number) => this.seekReachTiming(seconds),
+          // Development review: freeze the simulation and voyage clocks between seeks for still captures.
+          hold: (on: boolean) => { this.time.paused = on === true; return this.time.paused; },
         }) });
         if (reachTimingArrival && pilotDestination && !savedJourney && this.reachCheckpointWritable) {
           this.seekReachTimingBoundary();
@@ -635,6 +654,12 @@ class App implements UIHost {
   }
 
   private seekReachTimingBoundary(): ReachJourneyState {
+    const held = this.time.paused;
+    this.time.paused = false;
+    try { return this.stepReachTimingBoundary(); } finally { this.time.paused = held; }
+  }
+
+  private stepReachTimingBoundary(): ReachJourneyState {
     const reach = this.reach!;
     const entry = reach.capture().phase;
     let phase = entry;
@@ -650,6 +675,30 @@ class App implements UIHost {
       if (phase.kind !== entry.kind || ('shot' in phase && 'shot' in entry && phase.shot !== entry.shot)) return state;
     }
     throw new Error('Timing preview did not reach the next phase boundary');
+  }
+
+  /** Development seek: advance the authoritative clock by `seconds` through the ordinary update path. */
+  private seekReachTiming(seconds: number): ReachJourneyState {
+    if (!(seconds >= 0 && seconds <= 86400)) throw new Error('Seek seconds must be within 0-86400');
+    const held = this.time.paused;
+    this.time.paused = false;
+    try { return this.stepReachTiming(seconds); } finally { this.time.paused = held; }
+  }
+
+  private stepReachTiming(seconds: number): ReachJourneyState {
+    const reach = this.reach!;
+    const { width, height, localVerticalFovRad } = this.engine;
+    for (let left = seconds; left > 0;) {
+      const state = reach.capture().phase;
+      // Never cross a phase boundary inside one step, so boundaries advance exactly as in playback.
+      const dt = Math.min(left, 1, Math.max(1e-3, state.duration - state.elapsed));
+      this.time.advance(dt);
+      this.universe.update(this.time.jd, this.time.t);
+      if (!reach.directing) this.camera.update(dt, this.input, width, height, localVerticalFovRad);
+      reach.update(dt, false);
+      left -= dt;
+    }
+    return reach.capture();
   }
 
   private checkpointReach(): void {
@@ -1755,9 +1804,11 @@ class App implements UIHost {
         destinationId: countdown.destinationId, phase: countdown.phase, secondsLeft: countdown.secondsLeft,
         compositionShiftX: this.compositionShiftX,
         encounterProgress: this.reach.encounterProgress,
+        ...(this.reach.encounterObservationTurn ? { observationTurn: this.reach.encounterObservationTurn } : {}),
         cruiseElapsed: this.reach.cruiseElapsed,
       });
     }
+    if (renderReadiness.enabled && this.reach) this.markObservationReadiness(fovRad);
     if (this.reach && now - this.lastReachSave >= 30_000) this.checkpointReach();
     this.reachCountdown?.update(now);
     this.reachOdometer?.update(now);
@@ -1819,7 +1870,8 @@ class App implements UIHost {
     for (const { id } of REACH_ROUTE_BODIES) {
       const body = this.universe.get(id);
       if (body) turnReachV17Body(id, bodyTargetId, shared?.encounterProgress ?? this.reach?.encounterProgress ?? 0,
-        _bodyToSun.copy(body.position).sub(star.position), body.rotation);
+        _bodyToSun.copy(body.position).sub(star.position), body.rotation,
+        shared ? shared.observationTurn ?? 0 : this.reach?.encounterObservationTurn ?? 0);
     }
     const bodiesStarted = this.arrivalTrace ? performance.now() : 0;
     this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height, fovRad, star.position, star.radius, this.sunColor, this.time.t / 3600, {
@@ -2271,6 +2323,33 @@ class App implements UIHost {
   }
 
   /** Development milestones for the lensed subject (geometric thresholds, not visual judgment). */
+  /**
+   * Stage 03 development instrumentation for an approved observation dwell: measured screen geometry
+   * of the observed subject (off-axis angle and apparent extent), sampled once per second. Observes only.
+   */
+  private markObservationReadiness(fovRad: number): void {
+    const dwell = this.reach!.observationDwell;
+    if (!dwell) return;
+    const subject = 'observation:' + dwell.key;
+    renderReadiness.mark(subject, 'eligible');
+    const target = this.universe.get(this.reach!.cameraTargetId);
+    if (!target) return;
+    const a = this.universe.get(`s${ALPHA_A_INDEX}-star`), b = this.universe.get(`s${ALPHA_B_INDEX}-star`);
+    // A barycenter has no extent; the observed system is the pair it frames. A black hole is seen as
+    // its disc or shadow, measured as in markLensingReadiness.
+    const look = target.data.appearance;
+    const extent = look.kind === 'blackhole' ? target.radius * (look.disk.brightness > 0 ? look.disk.outer : 2.6)
+      : target.radius > 0 ? target.radius : a && b ? a.position.distanceTo(b.position) / 2 : 0;
+    const toTarget = target.position.clone().sub(this.camera.position);
+    const distance = toTarget.length();
+    const offAxis = toTarget.angleTo(new Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion)) / DEG;
+    const pxPerRad = this.engine.height / 2 / Math.tan(fovRad / 2);
+    const extentPx = Math.atan2(extent, distance) * pxPerRad;
+    renderReadiness.sample(subject, offAxis, extentPx, dwell.elapsed / dwell.duration);
+    if (offAxis < 30 && extentPx >= 12) renderReadiness.mark(subject, 'recognizable');
+    if (dwell.elapsed / dwell.duration >= 0.5 && renderReadiness.has(subject, 'recognizable')) renderReadiness.mark(subject, 'stable');
+  }
+
   private markLensingReadiness(view: BodyView, fovRad: number, phase?: string): void {
     const subject = `lensing:${view.body.id}`;
     renderReadiness.mark(subject, 'eligible');
@@ -2354,7 +2433,8 @@ async function boot(): Promise<void> {
       }) : null;
     const timingDevelopment = reachTimingProfile && readReachPanorama()?.isPrimaryDisplay !== false
       ? await ReachTimingDevelopment.open(reachTimingMode === 'game' ? 'game' : 'screensaver',
-        reachTimingProfile === 'default' ? undefined : reachTimingProfile) : undefined;
+        reachTimingProfile === 'default' ? undefined : reachTimingProfile,
+        reachRecipeChannel === 'candidate' ? 'candidate' : 'accepted') : undefined;
     const app = new App(catalog, diagnosticJourney, timingDevelopment);
     if (REACH_FLICKER) void import('./dev/reach-flicker').then(({ runReachFlicker }) => runReachFlicker(app));
     // Keep the interactive debug handle out of passive Reach mode.

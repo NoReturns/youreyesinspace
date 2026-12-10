@@ -36,7 +36,7 @@ const bodies = {
     observed: 'Two layered lobes, cliffs, pits, dusty neck and dust jets',
     reconstructed: 'The nucleus, modelled by hand from published sizes',
     artistic: 'Exact terrain, boulders, and where the jets rise',
-    scale: 'Nucleus and orbit to scale; jets as in 2014-15, brightened', time: 'About three and a half hours during this visit', hold: 52,
+    scale: 'Nucleus and orbit to scale; jets as in 2014-15, brightened', time: 'About three and a half hours during the demonstration', hold: 52,
     turn: 3.5 / 12.4041 * 360, phase: 14,
     data: catalogueBody('comet-67p'),
   },
@@ -125,10 +125,16 @@ const matrix = new Matrix4();
  * Show a compressed turn of the visited body. The turn depends only on progress, so every display and every restart
  * agree. Before arrival it is zero, and after leaving it is complete.
  */
-export function turnReachV17Body(stopId: string, targetId: string | undefined, progress: number, sunToBody: Vector3, out: Quaternion): void {
+export function turnReachV17Body(stopId: string, targetId: string | undefined, progress: number, sunToBody: Vector3, out: Quaternion,
+  observationTurnDeg = 0): void {
   const id = bodyOf(stopId);
   if (!id) return;
   const { pole, long, across } = bodyAxes(id, sunToBody, stopId === targetId ? progress : 1);
+  // An approved observation dwell may keep the body turning past the demonstration (recipe revision 2).
+  if (stopId === targetId && observationTurnDeg !== 0) {
+    long.applyAxisAngle(pole, observationTurnDeg * DEG);
+    across.crossVectors(long, pole);
+  }
   out.setFromRotationMatrix(matrix.makeBasis(long, pole, across));
 }
 
