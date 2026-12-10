@@ -10,7 +10,7 @@ uniform float uDiskOuter;   // r_s
 uniform float uDiskTemp;    // K at the inner edge
 uniform float uDiskBright;  // 0 = no disk
 uniform float uRegionAngle; // rays within this angle of the hole are ray-traced; outside: weak-field lens
-uniform float uTime;
+uniform vec3 uDiskClock;   // hours: x = t in [0, period), y = t - period, z = wrap blend (AnimationClock)
 uniform float uSeed;
 uniform float uQuality;     // 1 = full ray march; < 1 = fewer, longer steps (mobile)
 
@@ -43,19 +43,27 @@ vec2 rk4(vec2 s, float h) {
   return s + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
 }
 
+// zero-mean streak pattern at radius r, azimuth phi and bounded clock t (hours)
+float diskStreaks(float r, float phi, float t) {
+  float omega = 0.9 / pow(r, 1.5);
+  // keep trig arguments small: GPU sin/cos lose precision past a few thousand radians
+  float a = phi - mod(t * omega * 25.0, 2.0 * PI);
+  float n = snoise(vec3(cos(a) * r * 0.9, sin(a) * r * 0.9, uSeed + r * 0.35 + t * 0.02));
+  float n2 = snoise(vec3(cos(a * 3.0) * r * 1.7, sin(a * 3.0) * r * 1.7, uSeed * 1.7 + 11.0));
+  return 0.35 * n + 0.2 * n2;
+}
+
 // disk emission at radius r, azimuth phi (disk frame); returns linear RGB
 vec3 diskEmission(float r, float phi) {
   float x = uDiskInner / r;
   // Shakura–Sunyaev-like temperature profile, hot inner edge
   float T = uDiskTemp * pow(x, 0.75);
   float I = pow(x, 1.5) * (1.0 - 0.6 * sqrt(uDiskInner / max(r, uDiskInner)));
-  // turbulent streaks that rotate faster inside (Keplerian shear)
-  float omega = 0.9 / pow(r, 1.5);
-  // keep trig arguments small: GPU sin/cos lose precision past a few thousand radians
-  float a = phi - mod(uTime * omega * 25.0, 2.0 * PI);
-  float n = snoise(vec3(cos(a) * r * 0.9, sin(a) * r * 0.9, uSeed + r * 0.35 + mod(uTime, 50.0) * 0.02));
-  float n2 = snoise(vec3(cos(a * 3.0) * r * 1.7, sin(a * 3.0) * r * 1.7, uSeed * 1.7 + 11.0));
-  float streaks = 0.75 + 0.35 * n + 0.2 * n2;
+  // turbulent streaks that rotate faster inside (Keplerian shear); the bounded clock
+  // hands over to the next period inside its blend window, so the wrap has no seam
+  float streaks = diskStreaks(r, phi, uDiskClock.x);
+  if (uDiskClock.z > 0.0) streaks = ambientBlend(streaks, diskStreaks(r, phi, uDiskClock.y), uDiskClock.z);
+  streaks += 0.75;
   // fade in from the inner edge, soft outer edge
   float edge = smoothstep(uDiskInner, uDiskInner * 1.12, r) * (1.0 - smoothstep(uDiskOuter * 0.72, uDiskOuter, r));
   // blackbody() is a display-referred tint; square it so the oranges survive tone mapping

@@ -1,6 +1,6 @@
 #include <logdepthbuf_pars_fragment>
 
-uniform float uTime;
+uniform vec3 uAmbient;   // noise clock: x = t, y = t - period, z = wrap blend (AnimationClock)
 uniform vec3 uColor;
 uniform float uIntensity;
 uniform float uCoreRadius; // fraction of quad half-size occupied by the star disc
@@ -9,6 +9,15 @@ uniform float uMotionStrength;
 uniform float uColorWarmth;
 
 varying vec2 vUv;
+
+#ifndef WOH_G64_DUST
+// Streamer noise at noise time t.
+vec2 streamers(float ang, float r, float t, vec3 drift) {
+  return vec2(
+    fbm(vec3(ang * 3.0, r * 6.0 - t * 3.0 + drift.x * 0.25, 1.0 + drift.y * 0.15), 4),
+    fbm(vec3(ang * 9.0 + 3.0, r * 14.0 - t * 2.0 + drift.z * 0.2, 7.0 + drift.x * 0.1), 3));
+}
+#endif
 
 void main() {
   #include <logdepthbuf_fragment>
@@ -22,8 +31,13 @@ void main() {
 #ifndef WOH_G64_DUST
   // Streamers
   vec3 drift = uDrift * uMotionStrength;
-  float streaks = fbm(vec3(ang * 3.0, r * 6.0 - uTime * 0.03 + drift.x * 0.25, 1.0 + drift.y * 0.15), 4) * 0.5 + 0.5;
-  float streaks2 = fbm(vec3(ang * 9.0 + 3.0, r * 14.0 - uTime * 0.02 + drift.z * 0.2, 7.0 + drift.x * 0.1), 3) * 0.5 + 0.5;
+  vec2 field = streamers(ang, r, uAmbient.x, drift);
+  if (uAmbient.z > 0.0) {
+    vec2 next = streamers(ang, r, uAmbient.y, drift);
+    field = vec2(ambientBlend(field.x, next.x, uAmbient.z), ambientBlend(field.y, next.y, uAmbient.z));
+  }
+  float streaks = field.x * 0.5 + 0.5;
+  float streaks2 = field.y * 0.5 + 0.5;
 
   // Inner corona: tight bright ring; outer: faint streamers
   float glow = exp(-rr * 16.0) * 0.9 + exp(-rr * 7.0) * 0.05;

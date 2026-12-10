@@ -2,7 +2,7 @@
 
 uniform mat4 modelMatrix;
 uniform float uSeed;
-uniform float uTime;
+uniform float uLavaPhase; // lava shimmer phase, radians in [0, 2pi) (AnimationClock.cyclePhase)
 uniform vec3 uOcean;
 uniform vec3 uLandLow;
 uniform vec3 uLandMid;
@@ -175,7 +175,7 @@ void main() {
   }
 
   if (lavaGlow > 0.0) {
-    color += vec3(1.0, 0.35, 0.05) * lavaGlow * (0.6 + 0.4 * sin(uTime * 0.7 + h * 40.0));
+    color += vec3(1.0, 0.35, 0.05) * lavaGlow * (0.6 + 0.4 * sin(uLavaPhase + h * 40.0));
   }
 
   gl_FragColor = vec4(color * uAlpha, 1.0);

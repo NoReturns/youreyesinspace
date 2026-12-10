@@ -1,7 +1,7 @@
 #include <logdepthbuf_pars_fragment>
 
 uniform float uSeed;
-uniform float uTime;
+uniform vec3 uAmbient;   // noise clock: x = t, y = t - period, z = wrap blend (AnimationClock)
 uniform float uTemperature;
 uniform float uIntensity;
 uniform vec3 uDrift;
@@ -14,6 +14,17 @@ uniform vec3 uConvectionPhase;
 varying vec3 vObjPos;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+
+#if !defined(BETELGEUSE_CONVECTION) && !defined(WOH_G64_CONVECTION)
+// Granulation (x, y, z) and sunspot (w) noise at noise time t.
+vec4 photosphereNoise(vec3 p, float t, vec3 drift) {
+  return vec4(
+    fbm(p * 12.0 + uSeed + vec3(t, -t * 0.7, t * 0.3) + drift, 4),
+    fbm(p * 45.0 - uSeed + vec3(-t * 1.3, t, t * 0.5) - drift * 1.3, 3),
+    snoise(p * 140.0 + vec3(t * 2.0) + drift * 2.0),
+    fbm(p * 5.0 + uSeed * 3.0 + vec3(t * 0.15) + drift * 0.15, 3));
+}
+#endif
 
 void main() {
   #include <logdepthbuf_fragment>
@@ -56,18 +67,23 @@ void main() {
 #endif
 #else
   // Granulation: multi-scale animated noise
-  float t = uTime * 0.05;
   vec3 drift = uDrift * uMotionStrength;
-  float g1 = fbm(p * 12.0 + uSeed + vec3(t, -t * 0.7, t * 0.3) + drift, 4);
-  float g2 = fbm(p * 45.0 - uSeed + vec3(-t * 1.3, t, t * 0.5) - drift * 1.3, 3);
-  float g3 = snoise(p * 140.0 + vec3(t * 2.0) + drift * 2.0);
+  vec4 field = photosphereNoise(p, uAmbient.x, drift);
+  if (uAmbient.z > 0.0) {
+    vec4 next = photosphereNoise(p, uAmbient.y, drift);
+    field = vec4(ambientBlend(field.x, next.x, uAmbient.z), ambientBlend(field.y, next.y, uAmbient.z),
+      ambientBlend(field.z, next.z, uAmbient.z), ambientBlend(field.w, next.w, uAmbient.z));
+  }
+  float g1 = field.x;
+  float g2 = field.y;
+  float g3 = field.z;
   // Granulation cells: bright centres, dark inter-granular lanes
   cells = 1.0 - abs(g2) * 1.6;
   gran = 0.62 + 0.30 * g1 + 0.28 * cells + 0.06 * g3;
   gran = clamp(gran, 0.3, 1.25);
 
   // Sunspots: dark umbra + penumbra that slowly drift
-  float spotField = fbm(p * 5.0 + uSeed * 3.0 + vec3(t * 0.15) + drift * 0.15, 3) * 0.5 + 0.5;
+  float spotField = field.w * 0.5 + 0.5;
   float spots = smoothstep(0.74, 0.86, spotField);
   float penumbra = smoothstep(0.66, 0.76, spotField) - spots;
   gran *= 1.0 - spots * 0.88;

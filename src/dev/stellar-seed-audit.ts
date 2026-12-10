@@ -40,7 +40,7 @@ for (let index = 0; index < rows.length; index++) {
       vertexShader: Shaders.surfaceVert, fragmentShader: Shaders.starFrag,
       defines: 'convection' in row ? { BETELGEUSE_CONVECTION: 1 } : {},
       uniforms: {
-        uSeed: { value: seed }, uTime: { value: 0 }, uTemperature: { value: temperature },
+        uSeed: { value: seed }, uAmbient: { value: new Vector3() }, uTemperature: { value: temperature },
         uIntensity: { value: 0.75 }, uDrift: { value: new Vector3() },
         uMotionStrength: { value: 0 }, uColorWarmth: { value: 0 },
         uConvectionPhase: { value: new Vector3(1, 0, 0) },

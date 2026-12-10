@@ -4,6 +4,7 @@ import { temperatureToRgb } from '../astro/stellar';
 import { stellarSurfaceSeed } from '../gen/StellarSeed';
 import { setStellarConvectionPhase } from '../render/StellarConvection';
 import { Shaders } from '../render/shaders';
+import { AMBIENT_RATE, ambientClock } from '../render/AnimationClock';
 
 // Development-only fixed-view comparison. Production never imports this module.
 const params = new URLSearchParams(location.search);
@@ -38,7 +39,7 @@ for (const star of stars) {
     vertexShader: Shaders.surfaceVert, fragmentShader: Shaders.starFrag,
     defines: star.surfaceDefine ? { [star.surfaceDefine]: 1 } : {},
     uniforms: {
-      uSeed: { value: star.seed }, uTime: { value: seconds }, uTemperature: { value: star.temperature },
+      uSeed: { value: star.seed }, uAmbient: { value: ambientClock(seconds, AMBIENT_RATE.star, new Vector3()) }, uTemperature: { value: star.temperature },
       uIntensity: { value: 0.75 }, uDrift: { value: new Vector3() },
       uMotionStrength: { value: 0 }, uColorWarmth: { value: 0 },
       uConvectionPhase: { value: phase }, uIrregular: { value: 0 }, uFlattening: { value: 0 },
@@ -54,7 +55,7 @@ for (const star of stars) {
     vertexShader: Shaders.billboardVert, fragmentShader: Shaders.coronaFrag,
     defines: star.coronaDefine ? { [star.coronaDefine]: 1 } : {},
     uniforms: {
-      uTime: { value: seconds }, uDrift: { value: new Vector3() },
+      uAmbient: { value: ambientClock(seconds, AMBIENT_RATE.corona, new Vector3()) }, uDrift: { value: new Vector3() },
       uMotionStrength: { value: 0 }, uColorWarmth: { value: 0 },
       uColor: { value: warm }, uIntensity: { value: 0.45 }, uCoreRadius: { value: 0.4 },
     },

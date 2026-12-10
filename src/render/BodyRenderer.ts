@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, Mesh,
+  AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Matrix4, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, Mesh,
   MeshStandardMaterial, NormalBlending, PlaneGeometry, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Sphere, SphereGeometry,
   SRGBColorSpace, TextureLoader, Vector3, Vector4, type Camera, type IUniform, type Quaternion, type Texture, type WebGLRenderer,
 } from 'three';
@@ -18,6 +18,7 @@ import { TileGlobe } from './TileGlobe';
 import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
 import { IRREGULAR_SKINS } from './irregular/skins';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
+import { AMBIENT_RATE, ambientClock, CYCLE_RATE, cyclePhase, spinNeedsIntegration } from './AnimationClock';
 
 export interface RenderSettings {
   atmospheres: boolean;
@@ -38,6 +39,19 @@ export interface RenderSettings {
 
 const _v = new Vector3();
 const _n = new Vector3();
+const _yAxis = new Vector3(0, 1, 0);
+const _m4 = new Matrix4();
+/** Spin phases sampled, evenly over one full rotation, by the rotation-averaged pulsar beam envelope. */
+const BEAM_EXPOSURE_COPIES = 32;
+/**
+ * Display stretch of the integrated envelope. 1 is the plain time average of the instantaneous
+ * beam over a whole rotation; a beam 2 x beamHalfAngle wide sweeping a cone of opening
+ * magneticTilt covers a point only ~1/8 of each turn, so the plain average is too faint to see.
+ * 8 lifts the envelope back to roughly the instantaneous beam's peak brightness, like a
+ * stretched long exposure (an illustrative display gain). It scales the whole envelope uniformly: the swept shape, its
+ * constancy from frame to frame and the claimed spin frequency are unchanged.
+ */
+const BEAM_EXPOSURE_GAIN = 8;
 const _v2 = new Vector3();
 
 type Uniforms = Record<string, IUniform>;
@@ -147,6 +161,12 @@ export class BodyView {
   beamMat?: ShaderMaterial;
   /** pulsar: unit magnetic axis in group-local space */
   private magAxis?: Vector3;
+  /** Spin axes of the beam copies (body frame). One axis when the spin can be sampled, several when integrated. */
+  private beamAxes: Vector3[] = [];
+  /** Rotation too fast for the presentation cadence: show the rotation-averaged beam envelope. */
+  readonly beamIntegrated: boolean;
+  /** Noise-time rate of the surface material (AnimationClock.AMBIENT_RATE). */
+  private surfaceRate = 0;
   occluders: CelestialBody[] = [];
   /** cloud deck visibility 0..1 — eases toward the setting instead of popping (tours strip Venus) */
   private cloudFade = 1;
@@ -175,10 +195,11 @@ export class BodyView {
     const a = d.appearance;
 
     const irregular = d.radius < 50 ? 1.0 : d.radius < 300 && (d.type === 'asteroid' || d.type === 'comet') ? 0.5 : 0;
+    this.beamIntegrated = a.kind === 'pulsar' && spinNeedsIntegration(body.rotationPeriodS);
 
     const baseUniforms: Uniforms = {
       uSeed: { value: a.seed },
-      uTime: { value: 0 },
+      uAmbient: { value: new Vector3() },
       uIrregular: { value: irregular },
       uFlattening: { value: d.flattening ?? 0 },
     };
@@ -197,6 +218,7 @@ export class BodyView {
     if (a.kind === 'star' || a.kind === 'pulsar') {
       // neutron stars: million-kelvin surface → render as a blue-white star
       const T = a.kind === 'star' ? a.temperature : 28_000;
+      this.surfaceRate = AMBIENT_RATE.star;
       const convection = stellarConvection(d.id);
       this.surfaceMat = new ShaderMaterial({
         vertexShader: Shaders.surfaceVert,
@@ -216,7 +238,7 @@ export class BodyView {
         fragmentShader: Shaders.coronaFrag,
         defines: convection === 'woh-g64' ? { WOH_G64_DUST: 1 } : {},
         uniforms: {
-          uTime: { value: 0 },
+          uAmbient: { value: new Vector3() },
           uDrift: { value: new Vector3() },
           uMotionStrength: { value: 0 },
           uColorWarmth: { value: 0 },
@@ -234,6 +256,7 @@ export class BodyView {
       this.corona.frustumCulled = false;
       if (a.kind === 'pulsar' && !a.quiet) this.buildBeams(a.magneticTilt, a.beamHalfAngle, a.beamLength, a.beamColor);
     } else if (a.kind === 'gas') {
+      this.surfaceRate = AMBIENT_RATE.gas;
       const bands = a.bands.slice(0, 6).map(vec3);
       while (bands.length < 6) bands.push(bands[bands.length - 1].clone());
       const lit = lightingUniforms();
@@ -249,6 +272,7 @@ export class BodyView {
           uTurbulence: { value: a.turbulence },
           uStorm: { value: a.storm ? new Vector4(a.storm[0] * DEG, a.storm[1] * DEG, a.storm[2], 1) : new Vector4(0, 0, 0, 0) },
           uStormColor: { value: a.storm ? new Vector3(a.storm[3], a.storm[4], a.storm[5]) : new Vector3() },
+          uStormPhase: { value: 0 },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
           uAtmDensity: { value: d.id === 'jupiter' ? 0 : d.atmosphere ? d.atmosphere.density : 0 },
           uCylindricalMap: { value: null },
@@ -285,6 +309,7 @@ export class BodyView {
           uRoughness: { value: a.roughness ?? 1 },
           uCityLights: { value: a.cityLights ? 1 : 0 },
           uVolcanic: { value: a.volcanic ? 1 : 0 },
+          uLavaPhase: { value: 0 },
           uVariation: { value: a.variation ?? 0.5 },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
           uAtmDensity: { value: d.atmosphere ? d.atmosphere.density : 0 },
@@ -315,7 +340,7 @@ export class BodyView {
         fragmentShader: Shaders.cloudsFrag,
         uniforms: {
           uSeed: { value: d.clouds.seed },
-          uTime: { value: 0 },
+          uAmbient: { value: new Vector3() },
           uIrregular: { value: 0 },
           uFlattening: { value: d.flattening ?? 0 },
           ...lit,
@@ -412,7 +437,12 @@ export class BodyView {
   }
 
   /** Release GPU resources owned by this view (the sphere geometry is shared and kept). */
-  /** Two additive radiation cones along the (tilted) magnetic axis; they spin with `group`. */
+  /**
+   * Two additive radiation cones along the (tilted) magnetic axis; they spin with `group`.
+   * A spin faster than the presentation cadence can sample is shown instead as its
+   * rotation-averaged envelope: BEAM_EXPOSURE_COPIES cones evenly spaced over one full turn,
+   * held in the pole frame, so every frame shows the same time-averaged emission.
+   */
   private buildBeams(tiltDeg: number, halfAngleDeg: number, lengthRadii: number, color: [number, number, number]): void {
     const R = this.body.radius;
     const L = R * lengthRadii;
@@ -420,7 +450,7 @@ export class BodyView {
     this.beamMat = new ShaderMaterial({
       vertexShader: Shaders.beamVert,
       fragmentShader: Shaders.beamFrag,
-      uniforms: { uTime: { value: 0 }, uColor: { value: new Vector3(color[0], color[1], color[2]) }, uIntensity: { value: 1 } },
+      uniforms: { uStreakPhase: { value: 0 }, uColor: { value: new Vector3(color[0], color[1], color[2]) }, uIntensity: { value: 1 } },
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -431,11 +461,19 @@ export class BodyView {
     this.beams = new Group();
     this.magAxis = new Vector3(Math.sin(tiltDeg * DEG), Math.cos(tiltDeg * DEG), 0);
     const tilt = tiltDeg * DEG;
-    const up = new Mesh(geo, this.beamMat);
-    up.rotation.z = -tilt;
-    const down = new Mesh(geo, this.beamMat);
-    down.rotation.z = Math.PI - tilt;
-    for (const m of [up, down]) { m.frustumCulled = false; m.renderOrder = 4; this.beams.add(m); }
+    const copies = this.beamIntegrated ? BEAM_EXPOSURE_COPIES : 1;
+    for (let k = 0; k < copies; k++) {
+      const spin = (2 * Math.PI * k) / copies;
+      const pivot = new Group();
+      pivot.rotation.y = spin;
+      const up = new Mesh(geo, this.beamMat);
+      up.rotation.z = -tilt;
+      const down = new Mesh(geo, this.beamMat);
+      down.rotation.z = Math.PI - tilt;
+      for (const m of [up, down]) { m.frustumCulled = false; m.renderOrder = 4; pivot.add(m); }
+      this.beams.add(pivot);
+      this.beamAxes.push(this.magAxis.clone().applyAxisAngle(_yAxis, spin));
+    }
     this.group.add(this.beams);
   }
 
@@ -470,7 +508,7 @@ export class BodyView {
     if (this.corona) { scene.remove(this.corona); this.corona.geometry.dispose(); }
     if (this.rings) this.rings.geometry.dispose();
     for (const m of [this.surfaceMat, this.cloudsMat, this.atmosphereMat, this.ringsMat, this.coronaMat, this.beamMat]) m?.dispose();
-    if (this.beams) for (const m of this.beams.children) (m as Mesh).geometry.dispose();
+    this.beams?.traverse((m) => { if (m instanceof Mesh) m.geometry.dispose(); });
     if (this.ground) { this.ground.geometry.dispose(); (this.ground.material as MeshStandardMaterial).dispose(); }
     this.tiles?.dispose();
     this.cylindricalTexture?.dispose();
@@ -542,7 +580,9 @@ export class BodyView {
     this.meshVisible = this.apparentRadiusPx > 0.35 || b.data.type === 'star' || b.data.type === 'pulsar';
     this.group.visible = this.meshVisible;
     this.group.position.copy(this.relPos);
-    this.group.quaternion.copy(b.rotation);
+    // An integrated (unsampleable) spin is presented in the pole frame; see buildBeams.
+    if (this.beamIntegrated) this.group.quaternion.setFromRotationMatrix(_m4.setFromMatrix3(b.poleBasis));
+    else this.group.quaternion.copy(b.rotation);
     if (b.data.type === 'spacecraft') {
       if (this.apparentRadiusPx > 0.2) this.requestModel();
       if (this.ground) this.ground.visible = dist < 12; // km
@@ -598,7 +638,10 @@ export class BodyView {
     }
     this.updateIrregular(settings.upcoming, _v);
     if (this.surfaceMat) {
-      this.surfaceMat.uniforms.uTime.value = time;
+      const u = this.surfaceMat.uniforms;
+      ambientClock(time, this.surfaceRate, u.uAmbient.value as Vector3);
+      if (u.uStormPhase) u.uStormPhase.value = cyclePhase(time, CYCLE_RATE.storm);
+      if (u.uLavaPhase) u.uLavaPhase.value = cyclePhase(time, CYCLE_RATE.lava);
       const phase = this.surfaceMat.uniforms.uConvectionPhase;
       if (phase) {
         const seconds = Date.now() * 0.001;
@@ -606,7 +649,7 @@ export class BodyView {
       }
     }
     if (this.cloudsMat && b.data.clouds) {
-      this.cloudsMat.uniforms.uTime.value = time;
+      ambientClock(time, AMBIENT_RATE.clouds, this.cloudsMat.uniforms.uAmbient.value as Vector3);
       // smoothstep on the fade so the deck thins gently at both ends of the transition
       const f = this.cloudFade * this.cloudFade * (3 - 2 * this.cloudFade);
       this.cloudsMat.uniforms.uOpacity.value = b.data.clouds.opacity * f;
@@ -669,16 +712,21 @@ export class BodyView {
     // Pulsar: brightness pulse when a beam sweeps across the line of sight
     let pulse = 0;
     if (this.beams && this.magAxis && this.beamMat && b.data.appearance.kind === 'pulsar') {
-      _n.copy(this.magAxis).applyQuaternion(b.rotation);
-      const cosA = Math.abs(_n.dot(_v2.copy(this.relPos).normalize()));
+      // Line-of-sight pulse, averaged over the beam copies: one instantaneous sample, or the
+      // average over a full turn when the spin is rotation-averaged.
+      _v2.copy(this.relPos).normalize();
       const half = Math.max(1, b.data.appearance.beamHalfAngle) * DEG;
-      const ang = Math.acos(Math.min(1, cosA));
-      pulse = Math.exp(-(ang * ang) / (half * half * 0.5));
+      for (const axis of this.beamAxes) {
+        const cosA = Math.abs(_n.copy(axis).applyQuaternion(this.group.quaternion).dot(_v2));
+        const ang = Math.acos(Math.min(1, cosA));
+        pulse += Math.exp(-(ang * ang) / (half * half * 0.5));
+      }
+      pulse /= this.beamAxes.length;
       // beams are a close-range effect; fade them out as the star shrinks to a point
       const k = Math.min(1, Math.max(0, (this.apparentRadiusPx * 40 - 0.5) / 6));
       this.beams.visible = k > 0.01 && settings.atmospheres;
-      this.beamMat.uniforms.uTime.value = time;
-      this.beamMat.uniforms.uIntensity.value = k;
+      this.beamMat.uniforms.uStreakPhase.value = cyclePhase(time, CYCLE_RATE.beam);
+      this.beamMat.uniforms.uIntensity.value = k * (this.beamIntegrated ? BEAM_EXPOSURE_GAIN / BEAM_EXPOSURE_COPIES : 1);
     }
 
     if (this.corona && this.coronaMat) {
@@ -696,7 +744,7 @@ export class BodyView {
       this.corona.quaternion.copy(camQuat);
       this.corona.scale.setScalar(size);
       this.corona.visible = t < 0.999;
-      this.coronaMat.uniforms.uTime.value = time;
+      ambientClock(time, AMBIENT_RATE.corona, this.coronaMat.uniforms.uAmbient.value as Vector3);
       this.coronaMat.uniforms.uCoreRadius.value = Math.min(0.5, (b.radius / size) * 0.98);
       // Near the star the disc dominates; far away the glow reads as a bright star
       const far = Math.min(1, Math.max(0, (dist / b.radius - 20) / 400));

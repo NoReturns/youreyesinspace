@@ -1,7 +1,8 @@
 #include <logdepthbuf_pars_fragment>
 
 uniform float uSeed;
-uniform float uTime;
+uniform vec3 uAmbient;     // noise clock: x = t, y = t - period, z = wrap blend (AnimationClock)
+uniform float uStormPhase; // storm drift, radians in [0, 2pi) (AnimationClock.cyclePhase)
 uniform vec3 uBands[6];
 uniform int uBandCount;
 uniform float uBandFreq;
@@ -32,6 +33,18 @@ vec3 bandColor(float k) {
   return mix(c0, c1, f);
 }
 
+// Zonal warp (x) and swirl (y) noise for a latitude-scaled drift.
+vec2 zonalFlow(vec3 p, float lat, float lon, float drift) {
+  vec3 q = vec3(p.x, p.y * 4.0, p.z);
+  return vec2(fbm(q * 1.5 + uSeed + vec3(drift, 0.0, 0.0), 4),
+    fbm(vec3(lon * 2.0 + drift * 3.0, lat * 12.0, uSeed), 3));
+}
+
+float bandStreaks(float lat, float lon, float drift, float warp) {
+  return snoise(vec3(lon * 2.0 + drift * 2.0, lat * 60.0 + warp * 6.0, uSeed * 3.0)) * 0.09
+       + snoise(vec3(lon * 6.0 + drift * 4.0, lat * 180.0 + warp * 14.0, uSeed * 5.0)) * 0.03;
+}
+
 void main() {
   #include <logdepthbuf_fragment>
 
@@ -48,17 +61,21 @@ void main() {
     albedo = texture2D(uCylindricalMap, vec2(u, v)).rgb;
   } else {
   // Zonal flow: shear increases with latitude; time-animated drift
-  float drift = uTime * 0.02 * (0.5 + cos(lat * 3.0));
-  vec3 q = vec3(p.x, p.y * 4.0, p.z);
-  float warp = fbm(q * 1.5 + uSeed + vec3(drift, 0.0, 0.0), 4) * uTurbulence;
-  float swirl = fbm(vec3(lon * 2.0 + drift * 3.0, lat * 12.0, uSeed), 3) * uTurbulence * 0.35;
+  float shear = 0.5 + cos(lat * 3.0);
+  vec2 flow = zonalFlow(p, lat, lon, uAmbient.x * shear);
+  if (uAmbient.z > 0.0) {
+    vec2 next = zonalFlow(p, lat, lon, uAmbient.y * shear);
+    flow = vec2(ambientBlend(flow.x, next.x, uAmbient.z), ambientBlend(flow.y, next.y, uAmbient.z));
+  }
+  float warp = flow.x * uTurbulence;
+  float swirl = flow.y * uTurbulence * 0.35;
 
   float k = (p.y * 0.5 + 0.5) * uBandFreq + warp * 0.9 + swirl;
   albedo = bandColor(k);
 
   // Fine streaks stretched along longitude
-  float streak = snoise(vec3(lon * 2.0 + drift * 2.0, lat * 60.0 + warp * 6.0, uSeed * 3.0)) * 0.09
-               + snoise(vec3(lon * 6.0 + drift * 4.0, lat * 180.0 + warp * 14.0, uSeed * 5.0)) * 0.03;
+  float streak = bandStreaks(lat, lon, uAmbient.x * shear, warp);
+  if (uAmbient.z > 0.0) streak = ambientBlend(streak, bandStreaks(lat, lon, uAmbient.y * shear, warp), uAmbient.z);
   albedo *= 1.0 + streak;
   // Contrast & saturation so the palette doesn't wash out under tone mapping
   float lum = dot(albedo, vec3(0.299, 0.587, 0.114));
@@ -67,13 +84,15 @@ void main() {
 
   // Storm (Great Red Spot / Great Dark Spot)
   if (uStorm.w > 0.5) {
-    float stormLon = uStorm.y + uTime * 0.004;
+    float stormLon = uStorm.y + uStormPhase;
     float dLon = mod(lon - stormLon + 3.14159265, 6.2831853) - 3.14159265;
     float dLat = lat - uStorm.x;
     vec2 d = vec2(dLon * cos(uStorm.x) / 1.7, dLat) / uStorm.z;
     float r = length(d);
     float angle = atan(d.y, d.x);
-    float spiral = fbm(vec3(r * 4.0 - uTime * 0.05, angle * 1.5, uSeed * 9.0), 3);
+    float spiral = fbm(vec3(r * 4.0 - uAmbient.x * 2.5, angle * 1.5, uSeed * 9.0), 3);
+    if (uAmbient.z > 0.0)
+      spiral = ambientBlend(spiral, fbm(vec3(r * 4.0 - uAmbient.y * 2.5, angle * 1.5, uSeed * 9.0), 3), uAmbient.z);
     float mask = smoothstep(1.15, 0.7, r + spiral * 0.25);
     vec3 stormCol = uStormColor * (0.85 + 0.3 * spiral);
     // darker collar around the storm, brighter eye

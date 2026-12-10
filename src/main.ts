@@ -261,7 +261,7 @@ class App implements UIHost {
   private readonly arrivalTrace = REACH_TRACE
     ? new ReachArrivalTrace(REACH_NO_CORONA_BLEND, REACH_HIDE_ENCOUNTER_PLANETS) : null;
   private planetPreparation: AbortController | null = null;
-  private readonly previewDuplicateStars = new Map<string, number>();
+  private readonly duplicateCatalogueStars = new Map<string, number>();
   readonly ui: UI;
   selected: CelestialBody | null = null;
   selectedStar: StarId | null = null;
@@ -304,13 +304,15 @@ class App implements UIHost {
 
   constructor(catalog: StarCatalog, diagnosticJourney: ReachJourneyState | null = null,
     timingDevelopment?: ReachTimingDevelopment) {
+    // Catalogue points that duplicate an authored source (V16 visual integrity). Suppress them
+    // on any route that visits the encounter, production included, while its cue is shown.
     const catalogueCues = [
       ['l-v16-red-rectangle', 30089], ['l-v16-r-aquarii', 117054], ['l-v12-ngc404', 5447],
     ] as const;
     for (const [id, hip] of catalogueCues) {
-      if (!REACH_PREVIEW_ROUTE?.stops.some(stop => stop.id === id)) continue;
+      if (!REACH_ROUTE.stops.some(stop => stop.id === id)) continue;
       const index = catalog.hips.indexOf(hip);
-      if (index >= 0) this.previewDuplicateStars.set(id, index);
+      if (index >= 0) this.duplicateCatalogueStars.set(id, index);
     }
     if (this.arrivalTrace) {
       (window as Window & { __reachArrivalReport?: () => string }).__reachArrivalReport =
@@ -1704,6 +1706,7 @@ class App implements UIHost {
         destinationId: countdown.destinationId, phase: countdown.phase, secondsLeft: countdown.secondsLeft,
         compositionShiftX: this.compositionShiftX,
         encounterProgress: this.reach.encounterProgress,
+        cruiseElapsed: this.reach.cruiseElapsed,
       });
     }
     if (this.reach && now - this.lastReachSave >= 30_000) this.checkpointReach();
@@ -1862,7 +1865,7 @@ class App implements UIHost {
           direction: alphaPointDirection(binary, b, this.universe.current.origin, camPos) });
     } else {
       const targetId = shared?.targetId ?? this.reach?.cameraTargetId ?? '';
-      const index = this.previewDuplicateStars.get(targetId);
+      const index = this.duplicateCatalogueStars.get(targetId);
       const progress = (shared ? shared.encounterProgress : this.reach?.encounterProgress) ?? 0;
       const cueVisible = targetId === 'l-v16-red-rectangle'
         || (targetId === 'l-v16-r-aquarii' && (this.developerEncounterView?.opacity ?? 0) > 0.04)
@@ -1907,12 +1910,12 @@ class App implements UIHost {
           eng.pixelRatio, progress, 1, pole, model);
       } else if (ref.kind === 'landmark') {
         const landmark = this.universe.landmark(ref.landmarkId)!;
-        // The Stream starts inside its visibility radius on this preview route.
-        // Use the shared countdown to leave time for the existing shader preparation.
+        // The Stream can start inside its visibility radius. Its fade waits 0.55 s into the
+        // cruise for the existing shader preparation, timed on the authoritative cruise clock
+        // (saved with the journey and shared with followers) in every route.
         let reveal = 1;
         if (developerTarget.developerEncounter === 'magellanic-stream' && visualPhase === 'NEXT') {
-          const remaining = shared?.secondsLeft ?? this.reach!.countdown.secondsLeft;
-          const elapsed = REACH_TEST_CRUISE_SECONDS - remaining;
+          const elapsed = shared ? shared.cruiseElapsed ?? 0 : this.reach!.cruiseElapsed;
           reveal = reachEncounterEase((elapsed - .55) / 1.1);
         }
         // The Sun and the neighbouring stops lie inside the Radcliffe Wave, so distance alone cannot fade it.

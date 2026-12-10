@@ -78,6 +78,12 @@ float fbm(vec3 p, int octaves) {
   return v / sum;
 }
 
+// Ambient clock hand-over (render/AnimationClock.ts). Blends two independent zero-mean
+// noise samples while keeping their variance, so contrast does not dip during the wrap window.
+float ambientBlend(float a, float b, float w) {
+  return mix(a, b, w) * inversesqrt(1.0 - 2.0 * w * (1.0 - w));
+}
+
 float ridged(vec3 p, int octaves) {
   float v = 0.0;
   float a = 0.5;

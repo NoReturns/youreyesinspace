@@ -1,7 +1,7 @@
 #include <logdepthbuf_pars_fragment>
 
 uniform float uSeed;
-uniform float uTime;
+uniform vec3 uAmbient;   // noise clock: x = t, y = t - period, z = wrap blend (AnimationClock)
 uniform vec3 uColor;
 uniform float uCoverage;
 uniform float uOpacity;
@@ -10,16 +10,29 @@ varying vec3 vObjPos;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 
+// Weather (x), detail (y) and swirl (z) noise at noise time t.
+vec3 weather(vec3 p, float t) {
+  // Large-scale weather systems, stretched zonally
+  vec3 q = vec3(p.x, p.y * 1.6, p.z) * 2.2 + uSeed;
+  return vec3(
+    fbm(q + vec3(t, 0.0, -t * 0.4), 5),
+    fbm(p * 9.0 + uSeed * 1.7 + vec3(-t * 2.0, t, 0.0), 4),
+    fbm(p * 4.0 + vec3(0.0, t * 0.5, 0.0), 3));
+}
+
 void main() {
   #include <logdepthbuf_fragment>
 
   vec3 p = normalize(vObjPos);
-  float t = uTime * 0.01;
-  // Large-scale weather systems, stretched zonally
-  vec3 q = vec3(p.x, p.y * 1.6, p.z) * 2.2 + uSeed;
-  float base = fbm(q + vec3(t, 0.0, -t * 0.4), 5) * 0.5 + 0.5;
-  float detail = fbm(p * 9.0 + uSeed * 1.7 + vec3(-t * 2.0, t, 0.0), 4) * 0.5 + 0.5;
-  float swirl = fbm(p * 4.0 + vec3(0.0, t * 0.5, 0.0), 3);
+  vec3 w = weather(p, uAmbient.x);
+  if (uAmbient.z > 0.0) {
+    vec3 next = weather(p, uAmbient.y);
+    w = vec3(ambientBlend(w.x, next.x, uAmbient.z), ambientBlend(w.y, next.y, uAmbient.z),
+      ambientBlend(w.z, next.z, uAmbient.z));
+  }
+  float base = w.x * 0.5 + 0.5;
+  float detail = w.y * 0.5 + 0.5;
+  float swirl = w.z;
   float cloud = base * 0.65 + detail * 0.35 + swirl * 0.12;
   float threshold = 1.0 - uCoverage;
   float alpha = smoothstep(threshold - 0.08, threshold + 0.25, cloud);

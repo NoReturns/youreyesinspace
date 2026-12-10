@@ -2,6 +2,7 @@ import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import type { CelestialBody } from '../core/CelestialBody';
 import { Shaders } from './shaders';
+import { ambientClock, DISK_PERIOD_H, DISK_WINDOW_H } from './AnimationClock';
 
 const _q = new Quaternion();
 
@@ -24,7 +25,7 @@ export class BlackHolePass extends ShaderPass {
         uDiskTemp: { value: 8000 },
         uDiskBright: { value: 0 },
         uRegionAngle: { value: 0 },
-        uTime: { value: 0 },
+        uDiskClock: { value: new Vector3() },
         uSeed: { value: 1 },
         uQuality: { value: 1 },
       },
@@ -61,7 +62,8 @@ export class BlackHolePass extends ShaderPass {
     u.uDiskBright.value = a.disk.brightness;
     (u.uProjection.value as Matrix4).copy(camera.projectionMatrix);
     (u.uProjectionInverse.value as Matrix4).copy(camera.projectionMatrixInverse);
-    u.uTime.value = ((time % 500) + 500) % 500; // hours, wrapped: large arguments would break sin/cos precision in the shader
+    // hours, reduced in double precision; the shader blends across the wrap (see AnimationClock)
+    ambientClock(time, 1, u.uDiskClock.value as Vector3, DISK_PERIOD_H, DISK_WINDOW_H);
     u.uSeed.value = a.seed;
     // ray-traced region: everything the disk and the strong-field shadow could touch
     const outer = a.disk.brightness > 0 ? a.disk.outer : 3;

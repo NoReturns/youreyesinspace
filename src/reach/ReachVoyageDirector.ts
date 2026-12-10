@@ -875,6 +875,11 @@ export class ReachVoyageDirector {
     return { stop: this.stops[this.stop], elapsed, remaining,
       departing: this.route.repeat || this.stop < this.stops.length - 1 };
   }
+  /** Elapsed seconds of the current cruise on its authoritative (saved) flight clock; 0 outside cruise. */
+  get cruiseElapsed(): number {
+    const flight = this.stage === 'cruise' ? this.camera.autopilot : null;
+    return flight ? Math.max(0, flight.t) : 0;
+  }
   get encounterProgress(): number | undefined {
     if (!this.stops[this.stop].developerEncounter) return undefined;
     if (this.stage === 'departure' || this.completedDemonstration > 0) return 1;

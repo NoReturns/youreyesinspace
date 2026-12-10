@@ -32,6 +32,8 @@ export interface ReachPanoramaFrame {
   secondsLeft: number;
   compositionShiftX: number;
   encounterProgress?: number;
+  /** Primary's authoritative cruise clock (ReachVoyageDirector.cruiseElapsed). */
+  cruiseElapsed?: number;
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -109,7 +111,9 @@ function validFrame(value: unknown): value is ReachPanoramaFrame {
     || typeof value.secondsLeft !== 'number' || !Number.isFinite(value.secondsLeft)
     || typeof value.compositionShiftX !== 'number' || !Number.isFinite(value.compositionShiftX)
     || (value.encounterProgress !== undefined && (typeof value.encounterProgress !== 'number'
-      || !Number.isFinite(value.encounterProgress) || value.encounterProgress < 0 || value.encounterProgress > 1))) return false;
+      || !Number.isFinite(value.encounterProgress) || value.encounterProgress < 0 || value.encounterProgress > 1))
+    || (value.cruiseElapsed !== undefined && (typeof value.cruiseElapsed !== 'number'
+      || !Number.isFinite(value.cruiseElapsed) || value.cruiseElapsed < 0))) return false;
   return true;
 }
 
