@@ -1,5 +1,6 @@
 import {
-  ACESFilmicToneMapping, Color, PerspectiveCamera, SRGBColorSpace, Scene, Vector2, WebGLRenderer,
+  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Color, Mesh, OrthographicCamera, PerspectiveCamera,
+  SRGBColorSpace, Scene, Vector2, WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -10,7 +11,20 @@ import { BlackHolePass } from '../render/BlackHolePass';
 import { applyPanoramaView, localPanoramaFovRad, type ReachPanoramaContract } from '../reach/ReachPanorama';
 import { CylindricalRenderer, CylindricalRenderFailure } from '../reach/CylindricalRenderer';
 import { projectCylindricalDirection, validateCylindricalDisplay } from '../reach/CylindricalGeometry';
+import { renderReadiness } from '../render/RenderReadiness';
 import type { Camera, Vector3, Quaternion } from 'three';
+
+/**
+ * Lensing program preparation. `idle`: not requested; `pending`: compiling in parallel;
+ * `ready`: linked without a blocking query; `unsupported`: no parallel compilation (or a
+ * projection without the composer), so first use keeps the previous synchronous behavior.
+ */
+export type LensingPreparationState = 'idle' | 'pending' | 'ready' | 'unsupported';
+
+/** How long an eligible lensing pass may wait for its program before first use falls back to a synchronous link. */
+export const LENSING_DEFER_LIMIT_MS = 1500;
+
+const LENSING_CAMERA = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Renderer + camera + post-processing. Camera stays at the origin (floating origin). */
 export class Engine {
@@ -37,6 +51,16 @@ export class Engine {
       if (this.projectionMode === 'rectilinear') throw error;
       console.error(error);
     }
+  };
+  private lensingState: LensingPreparationState = 'idle';
+  private lensingGeneration = 0;
+  private lensingDeferredSince = 0;
+  private lensingProbe: Mesh | null = null;
+  private readonly onLensingContextChange = (): void => {
+    // Programs die with the context; a restored context prepares again on the next request.
+    this.lensingGeneration++;
+    this.lensingState = 'idle';
+    this.lensingDeferredSince = 0;
   };
   private readonly onContextLost = (event: Event): void => {
     event.preventDefault();
@@ -102,6 +126,8 @@ export class Engine {
       }
       canvas.addEventListener('webglcontextlost', this.onContextLost);
     }
+    canvas.addEventListener('webglcontextlost', this.onLensingContextChange);
+    canvas.addEventListener('webglcontextrestored', this.onLensingContextChange);
     window.addEventListener('resize', this.onWindowResize);
   }
 
@@ -166,20 +192,98 @@ export class Engine {
     this.cylindrical?.setVerticalFov(deg);
   }
 
-  prepareEncounterProgram(probe: Scene): Promise<void> | null {
+  /**
+   * Start compiling `probe`'s programs with KHR_parallel_shader_compile, keyed for `target`
+   * (output color space and tone mapping depend on whether the draw goes to a render target).
+   * Returns null where parallel compilation is unavailable, so callers keep their fallback.
+   */
+  private compileProgramsAsync(probe: Scene, camera: Camera, target: WebGLRenderTarget | null,
+    targetScene: Scene | null): Promise<void> | null {
     const renderer = this.renderer;
-    if (this.projectionMode !== 'rectilinear' || renderer.getContext().isContextLost()
-      || !renderer.extensions.has('KHR_parallel_shader_compile')) return null;
-
-    // RenderPass draws the scene into the composer's read buffer. The target
-    // changes Three's output-color and tone-mapping program parameters.
+    if (renderer.getContext().isContextLost() || !renderer.extensions.has('KHR_parallel_shader_compile')) return null;
     const previous = renderer.getRenderTarget();
     try {
-      renderer.setRenderTarget(this.useComposer ? this.composer!.readBuffer : null);
-      return renderer.compileAsync(probe, this.camera, this.scene).then(() => {});
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(probe, camera, targetScene).then(() => {});
     } finally {
       renderer.setRenderTarget(previous);
     }
+  }
+
+  prepareEncounterProgram(probe: Scene): Promise<void> | null {
+    if (this.projectionMode !== 'rectilinear') return null;
+    // RenderPass draws the scene into the composer's read buffer. The target
+    // changes Three's output-color and tone-mapping program parameters.
+    return this.compileProgramsAsync(probe, this.camera, this.useComposer ? this.composer!.readBuffer : null, this.scene);
+  }
+
+  /**
+   * Compile every program the live scene already holds, before the first frame. A restored
+   * journey otherwise links them synchronously inside its first frames. Null where parallel
+   * compilation is unavailable.
+   */
+  prepareScenePrograms(): Promise<void> | null {
+    if (this.projectionMode !== 'rectilinear') return null;
+    return this.compileProgramsAsync(this.scene, this.camera, this.useComposer ? this.composer!.readBuffer : null, this.scene);
+  }
+
+  /**
+   * Compile the shared lensing program ahead of first use. One program serves every black hole,
+   * so equivalent requests collapse onto one job; `subject` only labels readiness diagnostics.
+   * The ShaderPass draws a full-screen triangle into a composer buffer, so the probe uses the
+   * pass's own material with the same target kind and an orthographic camera.
+   */
+  prepareLensing(subject: string): void {
+    renderReadiness.mark(`lensing:${subject}`, 'requested');
+    if (this.lensingState !== 'idle') return;
+    if (this.projectionMode !== 'rectilinear' || !this.composer) { this.lensingState = 'unsupported'; return; }
+    renderReadiness.mark('lensing-program', 'requested');
+    if (!this.lensingProbe) {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, 3, 0, -1, -1, 0, 3, -1, 0]), 3));
+      geometry.setAttribute('uv', new BufferAttribute(new Float32Array([0, 2, 0, 0, 2, 0]), 2));
+      this.lensingProbe = new Mesh(geometry, this.blackHole.material);
+      this.lensingProbe.frustumCulled = false;
+    }
+    const probe = new Scene();
+    probe.add(this.lensingProbe);
+    const started = performance.now();
+    let job: Promise<void> | null = null;
+    try {
+      job = this.compileProgramsAsync(probe, LENSING_CAMERA, this.composer.writeBuffer, null);
+    } finally {
+      probe.remove(this.lensingProbe);
+    }
+    renderReadiness.note('lensing-program', 'compileCallMs', performance.now() - started);
+    if (!job) { this.lensingState = 'unsupported'; return; }
+    this.lensingState = 'pending';
+    const generation = this.lensingGeneration;
+    job.then(() => {
+      if (generation !== this.lensingGeneration) return;
+      this.lensingState = 'ready';
+      renderReadiness.mark('lensing-program', 'program-ready');
+      renderReadiness.note('lensing-program', 'compileMs', performance.now() - started);
+    }, () => {
+      if (generation === this.lensingGeneration) this.lensingState = 'unsupported';
+    });
+  }
+
+  get lensingPreparation(): LensingPreparationState { return this.lensingState; }
+
+  /**
+   * Whether an eligible lensing pass may draw this frame. While its program is still compiling
+   * the pass waits, at most LENSING_DEFER_LIMIT_MS; then first use links synchronously, exactly
+   * as before preparation existed. Without parallel compilation nothing waits.
+   */
+  lensingUsable(now: number): boolean {
+    if (this.lensingState === 'ready' || this.lensingState === 'unsupported') {
+      this.lensingDeferredSince = 0;
+      return true;
+    }
+    if (this.lensingState === 'idle') this.prepareLensing('first-use');
+    if (this.lensingState !== 'pending') return true;
+    if (!this.lensingDeferredSince) this.lensingDeferredSince = now;
+    return now - this.lensingDeferredSince > LENSING_DEFER_LIMIT_MS;
   }
 
   render(): void {
@@ -210,6 +314,9 @@ export class Engine {
   dispose(): void {
     window.removeEventListener('resize', this.onWindowResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onLensingContextChange);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onLensingContextChange);
+    this.lensingProbe?.geometry.dispose();
     this.cylindrical?.dispose();
     this.composer?.dispose();
     this.bloom.dispose();

@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Matrix4, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, Mesh,
+  AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Matrix4, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, InstancedMesh, Mesh,
   MeshStandardMaterial, NormalBlending, PlaneGeometry, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Sphere, SphereGeometry,
   SRGBColorSpace, TextureLoader, Vector3, Vector4, type Camera, type IUniform, type Quaternion, type Texture, type WebGLRenderer,
 } from 'three';
@@ -17,6 +17,7 @@ import { stellarConvection, setStellarConvectionPhase } from './StellarConvectio
 import { TileGlobe } from './TileGlobe';
 import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
 import { IRREGULAR_SKINS } from './irregular/skins';
+import { renderReadiness } from './RenderReadiness';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
 import { AMBIENT_RATE, ambientClock, CYCLE_RATE, cyclePhase, spinNeedsIntegration } from './AnimationClock';
 
@@ -41,6 +42,8 @@ const _v = new Vector3();
 const _n = new Vector3();
 const _yAxis = new Vector3(0, 1, 0);
 const _m4 = new Matrix4();
+const _pivot = new Matrix4();
+const _cone = new Matrix4();
 /** Spin phases sampled, evenly over one full rotation, by the rotation-averaged pulsar beam envelope. */
 const BEAM_EXPOSURE_COPIES = 32;
 /**
@@ -90,6 +93,61 @@ function ringGapUniforms(body: CelestialBody): Vector4[] {
     out[i].set((g[0] - r.inner) / span, (g[1] / span) * 0.5, 0, 0);
   });
   return out;
+}
+
+/** Stellar photosphere material. Shared by live stars and the program-preparation probe. */
+function starSurfaceMaterial(baseUniforms: Uniforms, temperature: number, intensity: number,
+  convection: ReturnType<typeof stellarConvection>): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: Shaders.surfaceVert,
+    fragmentShader: Shaders.starFrag,
+    defines: convection === 'betelgeuse' ? { BETELGEUSE_CONVECTION: 1 }
+      : convection === 'woh-g64' ? { WOH_G64_CONVECTION: 1 } : {},
+    uniforms: { ...baseUniforms, uTemperature: { value: temperature }, uIntensity: { value: intensity },
+      uDrift: { value: new Vector3() }, uMotionStrength: { value: 0 }, uColorWarmth: { value: 0 },
+      ...(convection ? { uConvectionPhase: { value: new Vector3() } } : {}) },
+  });
+}
+
+/** Corona billboard material, tinted by the photosphere temperature. */
+function coronaMaterial(color: Color, convection: ReturnType<typeof stellarConvection>): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: Shaders.billboardVert,
+    fragmentShader: Shaders.coronaFrag,
+    defines: convection === 'woh-g64' ? { WOH_G64_DUST: 1 } : {},
+    uniforms: {
+      uAmbient: { value: new Vector3() },
+      uDrift: { value: new Vector3() },
+      uMotionStrength: { value: 0 },
+      uColorWarmth: { value: 0 },
+      uColor: { value: color },
+      uIntensity: { value: 1.0 },
+      uCoreRadius: { value: 1 / 7 },
+    },
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+  });
+}
+
+let stellarProbe: Scene | null = null;
+/**
+ * A probe holding the ordinary stellar surface and corona programs (no convection variant), for
+ * preparation before the first stellar system is entered. Its materials stay alive for the page,
+ * so the linked programs remain in Three's cache for the live materials that reuse them.
+ */
+export function stellarProgramProbe(): Scene {
+  if (stellarProbe) return stellarProbe;
+  const base: Uniforms = { uSeed: { value: 1 }, uAmbient: { value: new Vector3() }, uIrregular: { value: 0 },
+    uFlattening: { value: 0 } };
+  stellarProbe = new Scene();
+  for (const mesh of [new Mesh(new SphereGeometry(1, 8, 6), starSurfaceMaterial(base, 5800, 0.75, null)),
+    new Mesh(new PlaneGeometry(2, 2), coronaMaterial(new Color(1, 1, 1), null))]) {
+    mesh.frustumCulled = false;
+    stellarProbe.add(mesh);
+  }
+  return stellarProbe;
 }
 
 /** Renders one celestial body: surface, clouds, atmosphere, rings, corona. */
@@ -220,37 +278,12 @@ export class BodyView {
       const T = a.kind === 'star' ? a.temperature : 28_000;
       this.surfaceRate = AMBIENT_RATE.star;
       const convection = stellarConvection(d.id);
-      this.surfaceMat = new ShaderMaterial({
-        vertexShader: Shaders.surfaceVert,
-        fragmentShader: Shaders.starFrag,
-        defines: convection === 'betelgeuse' ? { BETELGEUSE_CONVECTION: 1 }
-          : convection === 'woh-g64' ? { WOH_G64_CONVECTION: 1 } : {},
-        uniforms: { ...baseUniforms, uTemperature: { value: T }, uIntensity: { value: a.kind === 'pulsar' ? 1.8 : 0.75 },
-          uDrift: { value: new Vector3() }, uMotionStrength: { value: 0 }, uColorWarmth: { value: 0 },
-          ...(convection ? { uConvectionPhase: { value: new Vector3() } } : {}) },
-      });
+      this.surfaceMat = starSurfaceMaterial(baseUniforms, T, a.kind === 'pulsar' ? 1.8 : 0.75, convection);
       // Corona billboard, tinted by the photosphere temperature
       const [cr, cg, cb] = temperatureToRgb(T);
       const warm = new Color(cr, cg, cb).lerp(new Color(1.0, 0.85, 0.6), T > 5000 && T < 6500 ? 0.6 : 0.15);
       if (a.kind === 'pulsar') warm.lerp(new Color(a.beamColor[0], a.beamColor[1], a.beamColor[2]), 0.5);
-      this.coronaMat = new ShaderMaterial({
-        vertexShader: Shaders.billboardVert,
-        fragmentShader: Shaders.coronaFrag,
-        defines: convection === 'woh-g64' ? { WOH_G64_DUST: 1 } : {},
-        uniforms: {
-          uAmbient: { value: new Vector3() },
-          uDrift: { value: new Vector3() },
-          uMotionStrength: { value: 0 },
-          uColorWarmth: { value: 0 },
-          uColor: { value: warm },
-          uIntensity: { value: 1.0 },
-          uCoreRadius: { value: 1 / 7 },
-        },
-        transparent: true,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        depthTest: true,
-      });
+      this.coronaMat = coronaMaterial(warm, convection);
       this.corona = new Mesh(new PlaneGeometry(2, 2), this.coronaMat);
       this.corona.renderOrder = 5;
       this.corona.frustumCulled = false;
@@ -462,6 +495,25 @@ export class BodyView {
     this.magAxis = new Vector3(Math.sin(tiltDeg * DEG), Math.cos(tiltDeg * DEG), 0);
     const tilt = tiltDeg * DEG;
     const copies = this.beamIntegrated ? BEAM_EXPOSURE_COPIES : 1;
+    if (this.beamIntegrated) {
+      // One instanced draw holds every sampled spin phase (up and down cone each). Additive blending
+      // without depth writes sums the copies the same way as separate meshes, at a fraction of the
+      // draw calls; the shared cone geometry and shader are unchanged.
+      const envelope = new InstancedMesh(geo, this.beamMat, copies * 2);
+      let index = 0;
+      for (let k = 0; k < copies; k++) {
+        const spin = (2 * Math.PI * k) / copies;
+        _pivot.makeRotationY(spin);
+        for (const z of [-tilt, Math.PI - tilt])
+          envelope.setMatrixAt(index++, _m4.multiplyMatrices(_pivot, _cone.makeRotationZ(z)));
+        this.beamAxes.push(this.magAxis.clone().applyAxisAngle(_yAxis, spin));
+      }
+      envelope.frustumCulled = false;
+      envelope.renderOrder = 4;
+      this.beams.add(envelope);
+      this.group.add(this.beams);
+      return;
+    }
     for (let k = 0; k < copies; k++) {
       const spin = (2 * Math.PI * k) / copies;
       const pivot = new Group();
@@ -475,6 +527,13 @@ export class BodyView {
       this.beamAxes.push(this.magAxis.clone().applyAxisAngle(_yAxis, spin));
     }
     this.group.add(this.beams);
+  }
+
+  /** Start building the authored shape now (its worker runs off the main thread). */
+  requestIrregular(): void {
+    const shape = this.body.data.shape;
+    if (shape && this.irregularHost && !this.irregular)
+      this.irregular = new IrregularBody(shape, IRREGULAR_SKINS[shape], this.lit[0], this.irregularHost);
   }
 
   /** Build authored geometry on the way in, hand over from the spheroid, and release it on the way out. */
@@ -495,6 +554,14 @@ export class BodyView {
     if (own?.mesh && own.visible && !own.mesh.parent) {
       this.group.add(own.mesh);
       if (near) own.emerge();
+      renderReadiness.mark(`irregular:${shape}`, 'attached');
+      renderReadiness.note(`irregular:${shape}`, 'attachedRadiusPx', this.apparentRadiusPx);
+    }
+    if (renderReadiness.enabled && own?.mesh?.parent && this.meshVisible) {
+      renderReadiness.mark(`irregular:${shape}`, 'first-submit');
+      // Geometric thresholds only: a lit shape of at least 4 px radius, then fully lit at 12 px.
+      if (this.apparentRadiusPx > 4 && own.light01 > 0.05) renderReadiness.mark(`irregular:${shape}`, 'first-visible');
+      if (this.apparentRadiusPx > 12 && own.light01 >= 1) renderReadiness.mark(`irregular:${shape}`, 'recognizable');
     }
     if (own) this.lit[0].uAlpha.value *= own.light01;
     this.surface!.visible = !own?.mesh?.parent && !(own && near);
@@ -508,7 +575,10 @@ export class BodyView {
     if (this.corona) { scene.remove(this.corona); this.corona.geometry.dispose(); }
     if (this.rings) this.rings.geometry.dispose();
     for (const m of [this.surfaceMat, this.cloudsMat, this.atmosphereMat, this.ringsMat, this.coronaMat, this.beamMat]) m?.dispose();
-    this.beams?.traverse((m) => { if (m instanceof Mesh) m.geometry.dispose(); });
+    this.beams?.traverse((m) => {
+      if (m instanceof InstancedMesh) m.dispose();
+      if (m instanceof Mesh) m.geometry.dispose();
+    });
     if (this.ground) { this.ground.geometry.dispose(); (this.ground.material as MeshStandardMaterial).dispose(); }
     this.tiles?.dispose();
     this.cylindricalTexture?.dispose();
@@ -784,6 +854,11 @@ export class BodyRenderer {
       this.byId.set(b.id, v);
     }
     for (const v of this.views) v.computeOccluders();
+  }
+
+  /** Start the shape worker for an upcoming irregular body before its first frame (cold restore). */
+  requestIrregular(id: string | null | undefined): void {
+    if (id) this.byId.get(id)?.requestIrregular();
   }
 
   /** Add a view for a body created at runtime (mission vehicles). */

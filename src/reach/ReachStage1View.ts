@@ -2,6 +2,7 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Matrix3, Matrix4, Mesh, Points,
   Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
+import { renderReadiness } from '../render/RenderReadiness';
 import type { Engine } from '../core/Engine';
 import type { GalaxyModel } from '../galaxy/GalaxyModel';
 import { SKY_RADIUS_KM } from '../core/constants';
@@ -773,6 +774,12 @@ function makePointGeometry(positions: Float32Array<ArrayBuffer>, colors: Float32
   return geometry;
 }
 
+const _forward = new Vector3();
+const _direction = new Vector3();
+
+/** Longest wait for a prepared layer program that is still compiling when the layer becomes eligible. */
+const LAYER_PREPARATION_WAIT_MS = 1000;
+
 export class ReachDeveloperEncounterView {
   private active: ReachDeveloperEncounter | null = null;
   private points: Points<BufferGeometry, ShaderMaterial> | null = null;
@@ -786,7 +793,8 @@ export class ReachDeveloperEncounterView {
 
   private attempted: string | null = null;
   private prepared: { encounter: ReachDeveloperEncounter; material: ShaderMaterial;
-    layers: ShaderMaterial[]; timer: number } | null = null;
+    layers: ShaderMaterial[]; timer: number; ready: boolean; deferredSince: number;
+    settled?: Promise<void> } | null = null;
 
   constructor(private readonly scene: Scene, private readonly engine: Engine) {
     const canvas = engine.renderer.domElement;
@@ -801,6 +809,7 @@ export class ReachDeveloperEncounterView {
     }
     if (!destination || !encounter || !cruising || this.active === encounter || this.attempted === destination) return;
     this.attempted = destination;
+    renderReadiness.mark(`layer:${encounter}`, 'requested');
     const renderer = this.engine.renderer;
     if (this.engine.projectionMode !== 'rectilinear' || renderer.getContext().isContextLost()
       || !renderer.extensions.has('KHR_parallel_shader_compile')) return;
@@ -812,7 +821,7 @@ export class ReachDeveloperEncounterView {
     probe.add(new Points(geometry, material));
     const layers = isReachV17Encounter(encounter) ? makeReachV17Layers(encounter, frameUniforms(material)) : [];
     for (const layer of layers) probe.add(new Mesh(geometry, layer));
-    const attempt = { encounter, material, layers, timer: 0 };
+    const attempt: NonNullable<typeof this.prepared> = { encounter, material, layers, timer: 0, ready: false, deferredSince: 0 };
     this.prepared = attempt;
     attempt.timer = window.setTimeout(() => {
       if (this.prepared === attempt) this.cancelPreparation();
@@ -820,7 +829,7 @@ export class ReachDeveloperEncounterView {
     try {
       const compiled = this.engine.prepareEncounterProgram(probe);
       if (!compiled) { this.cancelPreparation(); return; }
-      void compiled.then(() => {
+      attempt.settled = compiled.then(() => {
         if (this.prepared !== attempt || renderer.getContext().isContextLost()) return;
         for (const entry of [material, ...layers]) {
           const program = (renderer.properties.get(entry) as { currentProgram?: EncounterProgram }).currentProgram;
@@ -830,6 +839,8 @@ export class ReachDeveloperEncounterView {
           program.getAttributes();
         }
         window.clearTimeout(attempt.timer);
+        attempt.ready = true;
+        renderReadiness.mark(`layer:${encounter}`, 'program-ready');
       }).catch(() => {
         if (this.prepared === attempt) this.cancelPreparation();
       });
@@ -838,6 +849,11 @@ export class ReachDeveloperEncounterView {
     } finally {
       geometry.dispose();
     }
+  }
+
+  /** The pending parallel compile of the prepared encounter, if one is still in flight. */
+  get preparation(): Promise<void> | null {
+    return this.prepared && !this.prepared.ready ? this.prepared.settled ?? null : null;
   }
 
   private cancelPreparation(): void {
@@ -866,6 +882,15 @@ export class ReachDeveloperEncounterView {
     const exterior = encounter === 'milky-way-exterior' ? reachEncounterEase((distance - .94) / 1.42) : 1;
     const opacity = exterior * phaseOpacity * (1 - reachEncounterEase((distance - visibleRadius) / 3.0));
     if (opacity <= 0) { this.releaseActive(); return; }
+    renderReadiness.mark(`layer:${encounter}`, 'eligible');
+    // A prepared program that is still compiling is worth a short wait: adopting it now would link
+    // it synchronously on the first draw. The wait is bounded; the layer then fades in as before.
+    const pending = this.prepared?.encounter === encounter && !this.prepared.ready ? this.prepared : null;
+    if (encounter !== this.active && pending) {
+      const now = performance.now();
+      if (!pending.deferredSince) pending.deferredSince = now;
+      if (now - pending.deferredSince < LAYER_PREPARATION_WAIT_MS) { this.opacity = 0; return; }
+    }
     if (encounter !== this.active) this.create(encounter, centerPc, pole, galaxy);
     const uniforms = this.points!.material.uniforms;
     if (encounter === 'halley-coma') {
@@ -902,6 +927,27 @@ export class ReachDeveloperEncounterView {
     uniforms.opacity.value = opacity;
     if (this.donor) this.donor.material.uniforms.opacity.value = opacity;
     this.opacity = opacity;
+    if (renderReadiness.enabled) this.markGeometry(encounter, distance, opacity, pxPerRad);
+  }
+
+  /**
+   * Development framing milestones from geometry alone: the encounter's unit sphere seen from the
+   * camera. 'first-visible' needs some opacity and an on-screen sphere of at least 2 px radius;
+   * 'recognizable' needs near-full opacity, a centre inside the middle half of the view and a
+   * radius of at least 15% of the half-height. Extended or elongated scenes can read earlier or
+   * later than this sphere suggests, so rendered stills remain the visual evidence.
+   */
+  private markGeometry(encounter: ReachDeveloperEncounter, distance: number, opacity: number, pxPerRad: number): void {
+    const subject = `layer:${encounter}`;
+    _forward.set(0, 0, -1).applyQuaternion(this.engine.camera.quaternion);
+    const offAxis = Math.acos(Math.min(1, Math.max(-1, _direction.copy(this.relative).normalize().dot(_forward))));
+    const angular = Math.asin(Math.min(1, 1 / Math.max(distance, 1)));
+    const half = this.engine.localVerticalFovRad / 2;
+    const radiusPx = angular * pxPerRad;
+    renderReadiness.sample(subject, offAxis * 180 / Math.PI, radiusPx, opacity);
+    if (opacity > 0.05 && radiusPx >= 2 && offAxis - angular < half * 1.8) renderReadiness.mark(subject, 'first-visible');
+    if (opacity > 0.9 && offAxis < half * 0.5 && radiusPx >= 0.15 * pxPerRad * Math.tan(half))
+      renderReadiness.mark(subject, 'recognizable');
   }
 
   dispose(): void {
@@ -956,12 +1002,16 @@ export class ReachDeveloperEncounterView {
       this.prepared = null;
       window.clearTimeout(selected.timer);
     } else this.cancelPreparation();
+    renderReadiness.mark(`layer:${encounter}`, 'attached');
+    renderReadiness.note(`layer:${encounter}`, 'material', selected ? (selected.ready ? 'prepared' : 'prepared-pending') : 'unprepared');
     const material = selected?.material ?? this.makePointMaterial(encounter);
     material.uniforms.basis.value.setFromMatrix4(new Matrix4().makeBasis(right, up, direction));
     this.points = new Points(geometry, material);
     this.points.frustumCulled = false;
     this.points.renderOrder = -10;
     this.scene.add(this.points);
+    if (renderReadiness.enabled)
+      this.points.onBeforeRender = () => renderReadiness.mark(`layer:${encounter}`, 'first-submit');
     if (isReachV17Encounter(encounter)) {
       this.layerMaterials = selected?.layers ?? makeReachV17Layers(encounter, frameUniforms(material));
       this.layers = makeReachV17LayerMeshes(encounter, this.layerMaterials);

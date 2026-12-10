@@ -7,7 +7,7 @@ import type { StarSystem } from './core/StarSystem';
 import { CelestialBody } from './core/CelestialBody';
 import { StarCatalog } from './data/StarCatalog';
 import { LightPulse } from './render/TourEffects';
-import { BodyRenderer, initializeSpacecraftModelLoader, type BodyView } from './render/BodyRenderer';
+import { BodyRenderer, initializeSpacecraftModelLoader, stellarProgramProbe, type BodyView } from './render/BodyRenderer';
 import { BodyPoints } from './render/BodyPoints';
 import { OrbitLines } from './render/OrbitLines';
 import { StarPoints } from './render/StarPoints';
@@ -69,6 +69,7 @@ import { suppressProximaPlanetMeshes } from './reach/ReachPlanetMeshIsolation';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID,
   alphaPointDirection, createAlphaCentauriPreviewSystem } from './reach/ReachAlphaCentauri';
 import { preparePlanetResources } from './reach/ReachPlanetResourcePreparation';
+import { renderReadiness } from './render/RenderReadiness';
 import { PerseveranceSurfacePreview, marsPreviewDaylightJd } from './reach/PerseveranceSurfacePreview';
 import { UI, type UIHost } from './ui/UI';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './ui/Settings';
@@ -192,6 +193,8 @@ if (REACH_SURFACE_PREVIEW && (new URLSearchParams(window.location.search).get('p
   || (window as Window & { __reachPanorama?: unknown }).__reachPanorama))
   throw new Error('Perseverance surface preview requires a standalone development browser');
 const REACH_ROUTE = REACH_PREVIEW_ROUTE ?? (REACH_PILOT ? REACH_PROXIMA_PILOT : REACH_PRODUCTION_ROUTE);
+/** Upper bound on waiting for startup program preparation before the first frame. */
+const REACH_STARTUP_PREPARATION_MS = 2500;
 const REACH_SPATIAL_ENCOUNTERS = REACH_MODE && REACH_ROUTE.stops.some(stop => stop.developerEncounter);
 const REACH_SPATIAL_LANDMARKS = REACH_SPATIAL_ENCOUNTERS
   ? [...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS, ...REACH_STAGE3_LANDMARKS,
@@ -294,6 +297,11 @@ class App implements UIHost {
   private starLuminosity = 1;
   private reachInfoSide: ReachInfoSide | null = null;
   private frameCheckAcc = 0;
+  /** Route stops whose system holds a black hole: the lensing program is prepared on the way there. */
+  private lensingStopsCache: ReadonlySet<string> | null = null;
+  private stellarProgramsRequested = false;
+  /** Frames an eligible lensing pass waited for its program (readiness diagnostics only). */
+  private lensingDeferred = 0;
   private readonly sgraFrameIntervals: number[] = [];
   private sgraDiagnostics: HTMLPreElement | null = null;
   private sgraLastDiagnostic = 0;
@@ -585,8 +593,45 @@ class App implements UIHost {
       }),
       configurable: false,
     });
-    if (!REACH_FLICKER) requestAnimationFrame(this.frame);
-    document.getElementById('loader')?.classList.add('done');
+    const start = (): void => {
+      if (!REACH_FLICKER) requestAnimationFrame(this.frame);
+      document.getElementById('loader')?.classList.add('done');
+    };
+    // Reach compiles the restored scene's programs in parallel before its first frame, at most
+    // REACH_STARTUP_PREPARATION_MS, so the first frames are not frozen by synchronous links.
+    // A restart beside an irregular body starts its shape worker before that wait, not after it.
+    // A restart at an authored encounter compiles that encounter's layer programs in the same wait.
+    if (this.reach && this.panorama?.isPrimaryDisplay !== false) {
+      this.bodies.requestIrregular(this.reach.cameraTargetId);
+      const restored = this.developerEncounterTarget(this.reach.cameraTargetId);
+      if (REACH_MODE && !REACH_FLICKER && restored?.developerEncounter)
+        this.developerEncounterView?.prepareUpcoming(restored.id, restored.developerEncounter, true);
+    }
+    const scenePrograms = REACH_MODE && !REACH_FLICKER ? this.engine.prepareScenePrograms() : null;
+    const layerPrograms = this.developerEncounterView?.preparation;
+    const startup = scenePrograms && layerPrograms ? Promise.all([scenePrograms, layerPrograms]) : scenePrograms;
+    if (!startup) start();
+    else {
+      const started = performance.now();
+      renderReadiness.mark('startup-programs', 'requested');
+      let begun = false;
+      const begin = (reason: string): void => {
+        if (begun) return;
+        begun = true;
+        renderReadiness.mark('startup-programs', 'program-ready');
+        renderReadiness.note('startup-programs', 'waitMs', performance.now() - started);
+        renderReadiness.note('startup-programs', 'reason', reason);
+        start();
+      };
+      const timer = window.setTimeout(() => begin('timeout'), REACH_STARTUP_PREPARATION_MS);
+      startup.then(() => { window.clearTimeout(timer); begin('ready'); }, () => { window.clearTimeout(timer); begin('error'); });
+    }
+  }
+
+  private developerEncounterTarget(targetId: string | undefined) {
+    return this.developerEncounterView ? REACH_ROUTE.stops.find(
+      stop => stop.id === targetId && !isReachV17Body(stop.developerEncounter)
+        || stop.developerEncounter === 'eta-homunculus' && targetId === 'l-etacar') : undefined;
   }
 
   private seekReachTimingBoundary(): ReachJourneyState {
@@ -746,6 +791,10 @@ class App implements UIHost {
     this.sunColor.set(r, g, b);
     this.starLuminosity = sys.catalogIndex === 0 ? 1 : this.universe.starInfo(sys.starId).luminosity;
     if (started) this.arrivalTrace!.event('load-system-renderables', performance.now() - started);
+    // A restored or newly entered system with a black hole prepares the shared lensing program now,
+    // so a restart beside the hole does not link it synchronously in its first frames.
+    const hole = this.bodies.views.find((view) => view.body.data.appearance.kind === 'blackhole');
+    if (hole) this.engine.prepareLensing(hole.body.id);
     if (REACH_STAR_ENCOUNTER_ID === sys.starId && !REACH_HIDE_ENCOUNTER_PLANETS) {
       const preparation = new AbortController();
       this.planetPreparation = preparation;
@@ -1796,7 +1845,21 @@ class App implements UIHost {
       suppressProximaPlanetMeshes(this.bodies.views, star.id);
     }
     const bodiesMs = bodiesStarted ? performance.now() - bodiesStarted : 0;
-    this.updateLensing(fovRad);
+    // Primary and followers both read the upcoming destination from the shared voyage state.
+    if (visualDestinationId && this.lensingStops.has(visualDestinationId)) this.engine.prepareLensing(visualDestinationId);
+    // The first stellar system after a start in deep space links the shared star and corona programs
+    // on its first frame; prepare them once while the voyage is heading to another system.
+    if (!this.stellarProgramsRequested && (visualPhase === 'CRUISE' || visualPhase === 'NEXT')
+      && activeStop && destinationSystem(activeStop) !== this.universe.current.starId) {
+      this.stellarProgramsRequested = true;
+      renderReadiness.mark('stellar-programs', 'requested');
+      const started = performance.now();
+      this.engine.prepareEncounterProgram(stellarProgramProbe())?.then(() => {
+        renderReadiness.mark('stellar-programs', 'program-ready');
+        renderReadiness.note('stellar-programs', 'compileMs', performance.now() - started);
+      }, () => {});
+    }
+    this.updateLensing(fovRad, now, visualPhase);
     this.points.setPixelRatio(eng.pixelRatio);
     this.points.update(star.position, camPos, this.starLuminosity, hideGeneratedBodies);
     this.starPoints.setPixelRatio(eng.pixelRatio);
@@ -1895,11 +1958,10 @@ class App implements UIHost {
     }, this.camPc) ?? 0;
 
     const developerTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
-    const developerTarget = this.developerEncounterView && REACH_ROUTE.stops.find(
-      stop => stop.id === developerTargetId && !isReachV17Body(stop.developerEncounter)
-        || stop.developerEncounter === 'eta-homunculus' && developerTargetId === 'l-etacar');
+    const developerTarget = this.developerEncounterTarget(developerTargetId);
+    // Departure ('CRUISE' countdown) already names the next stop, so preparation starts there.
     this.developerEncounterView?.prepareUpcoming(developerTarget?.id ?? null,
-      developerTarget?.developerEncounter ?? null, visualPhase === 'NEXT');
+      developerTarget?.developerEncounter ?? null, visualPhase === 'NEXT' || visualPhase === 'CRUISE');
     if (developerTarget && developerTarget.developerEncounter) {
       const ref = destinationRef(developerTarget);
       const progress = shared ? shared.encounterProgress ?? 0 : this.reach?.encounterProgress ?? 0;
@@ -2180,8 +2242,17 @@ class App implements UIHost {
     }
   };
 
+  private get lensingStops(): ReadonlySet<string> {
+    if (!this.lensingStopsCache) {
+      const systems = new Set(this.universe.blackHoles.map((hole) => hole.systemStarId));
+      this.lensingStopsCache = new Set(REACH_MODE
+        ? REACH_ROUTE.stops.filter((stop) => systems.has(destinationSystem(stop))).map((stop) => stop.id) : []);
+    }
+    return this.lensingStopsCache;
+  }
+
   /** Hand the most prominent black hole in the current system to the lensing pass. */
-  private updateLensing(fovRad: number): void {
+  private updateLensing(fovRad: number, now: number, phase?: string): void {
     const eng = this.engine;
     let best: BodyView | null = null;
     let bestScore = 0;
@@ -2192,7 +2263,31 @@ class App implements UIHost {
       if (score > bestScore) { bestScore = score; best = v; }
     }
     if (!best) { eng.blackHole.enabled = false; return; }
-    eng.blackHole.target(best.body, best.relPos, this.camera.quaternion, eng.camera, fovRad, eng.height, this.time.t / 3600);
+    const eligible = eng.blackHole.target(best.body, best.relPos, this.camera.quaternion, eng.camera, fovRad, eng.height, this.time.t / 3600);
+    // While the prepared program is still compiling, the pass waits a bounded time rather than
+    // freezing the frame on a synchronous link; the scene keeps its cadence meanwhile.
+    if (eligible && !eng.lensingUsable(now)) eng.blackHole.enabled = false;
+    if (renderReadiness.enabled && eligible) this.markLensingReadiness(best, fovRad, phase);
+  }
+
+  /** Development milestones for the lensed subject (geometric thresholds, not visual judgment). */
+  private markLensingReadiness(view: BodyView, fovRad: number, phase?: string): void {
+    const subject = `lensing:${view.body.id}`;
+    renderReadiness.mark(subject, 'eligible');
+    const eng = this.engine;
+    if (!eng.blackHole.enabled) {
+      renderReadiness.note(subject, 'deferredFrames', ++this.lensingDeferred);
+      return;
+    }
+    renderReadiness.mark(subject, 'first-submit');
+    const a = view.body.data.appearance;
+    const pxPerRad = eng.height / 2 / Math.tan(fovRad / 2);
+    const D = Math.max(view.distance / view.body.radius, 1.001);
+    // Einstein ring of at least one pixel; disc (or shadow) spanning at least 12 pixels.
+    if (Math.sqrt(2 / D) * pxPerRad >= 1) renderReadiness.mark(subject, 'first-visible');
+    const extent = a.kind === 'blackhole' && a.disk.brightness > 0 ? a.disk.outer : 2.6;
+    if (extent / D * pxPerRad >= 12) renderReadiness.mark(subject, 'recognizable');
+    if (phase === 'DEPART' && renderReadiness.has(subject, 'recognizable')) renderReadiness.mark(subject, 'stable');
   }
 
   /** Sky markers for black holes that live in other systems (the current one is a body). */

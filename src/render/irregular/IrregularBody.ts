@@ -6,6 +6,7 @@ import { makeIrregularMaterial, type IrregularSkin } from './material';
 import { makeDustJets } from './jets';
 import { meshIrregularShape, type IrregularMeshData } from './mesh';
 import { IRREGULAR_SHAPES, type IrregularShapeId } from './shapes';
+import { renderReadiness } from '../RenderReadiness';
 
 /** What a body view needs from the engine. */
 export interface IrregularHost {
@@ -53,6 +54,8 @@ export class IrregularBody {
     this.light = { toLight: { value: new Matrix4() }, lightStep: { value: 0 }, sunLocal: { value: this.sun },
       shadowDepth: { value: depth }, shadowSize: { value: SHADOW_SIZE } };
     this.shadowCamera.matrixAutoUpdate = false;
+    renderReadiness.reset(`irregular:${id}`);
+    renderReadiness.mark(`irregular:${id}`, 'requested');
     try {
       this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
       this.worker.onmessage = ({ data }: MessageEvent<IrregularMeshData>) => this.adopt(data);
@@ -74,6 +77,7 @@ export class IrregularBody {
   /** Build at once. A last resort, because it stops the picture: only where no worker runs or it never answers. */
   finish(): void {
     if (!this.mesh && !this.disposed) this.adopt(meshIrregularShape(IRREGULAR_SHAPES[this.id]));
+    if (!this.ready) renderReadiness.note(`irregular:${this.id}`, 'programReason', 'finish');
     this.ready = true;
   }
 
@@ -85,6 +89,8 @@ export class IrregularBody {
     this.worker = null;
     if (this.disposed || this.mesh) return;
     this.buildMs = performance.now() - this.started;
+    renderReadiness.mark(`irregular:${this.id}`, 'cpu-ready');
+    renderReadiness.note(`irregular:${this.id}`, 'buildMs', this.buildMs);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(data.position, 3));
     geometry.setAttribute('shape', new BufferAttribute(data.normal, 4, true));
@@ -101,9 +107,17 @@ export class IrregularBody {
     probe.add(mesh);
     const work = this.host.prepareEncounterProgram(probe);
     probe.remove(mesh);
-    if (!work) { this.ready = true; return; }
-    this.timer = window.setTimeout(() => { this.ready = true; }, 4000);
-    void work.catch(() => {}).then(() => { window.clearTimeout(this.timer); this.ready = true; });
+    const adopted = performance.now();
+    const settle = (reason: string): void => {
+      if (this.ready || this.disposed) return;
+      this.ready = true;
+      renderReadiness.mark(`irregular:${this.id}`, 'program-ready');
+      renderReadiness.note(`irregular:${this.id}`, 'programMs', performance.now() - adopted);
+      renderReadiness.note(`irregular:${this.id}`, 'programReason', reason);
+    };
+    if (!work) { settle('synchronous'); return; }
+    this.timer = window.setTimeout(() => settle('timeout'), 4000);
+    void work.catch(() => {}).then(() => { window.clearTimeout(this.timer); settle('compiled'); });
   }
 
   /** Draw the shadow map for the Sun's direction in world axes. Call before the main pass. */
