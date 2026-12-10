@@ -11,7 +11,7 @@ import { LANDMARK_IMAGES } from '../data/landmarkImages';
 import {
   REACH_ITINERARY_ID, REACH_ITINERARY_VERSION,
   nextReachStopId, previousReachStopId, reachStopIdsForVersion, V8_STOP_IDS, V9_STOP_IDS, type ReachDirection,
-  type JourneyPhase, type Quat, type ReachFlightState, type ReachJourneyState, type Vec3,
+  type JourneyPhase, type Quat, type ReachFlightState, type ReachJourneyState, type ReachTimingCheckpoint, type Vec3,
 } from './JourneyState';
 import { ReachTiming } from './ReachTiming';
 import { REACH_MAINTENANCE_IDS_SET, reachLmcClosePose, reachLmcCruiseAim, reachSombreroVantage } from './ReachLegacyMaintenance';
@@ -25,6 +25,8 @@ import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
   type ReachRoute, type ReachStop } from './ReachDestinations';
 import { reachArrivalTraceEnabled } from './ReachArrivalTrace';
+import { isExpeditionTimingRoute, timingRecipe, type ReachExpeditionTiming, type TimingContext,
+  type TimingRecipe, type TimingResolution } from './ReachExpeditionTiming';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 
@@ -798,6 +800,37 @@ export class ReachVoyageDirector {
   private completedDistanceParts: ReachDistanceParts | undefined;
   private completedEstimatedLegs: number | undefined;
   private roundTripCount = 0;
+  private timingSeed = '';
+  private timingCheckpoint: ReachTimingCheckpoint | undefined;
+  private timingResolution: TimingResolution | undefined;
+  private activeRecipe: TimingRecipe | undefined;
+  private completedDemonstration = 0;
+
+  get resolvedTiming(): TimingResolution | undefined { return this.timingResolution; }
+
+  private resolveTiming(phase: TimingContext['phase'], completedDemonstration = 0): number | undefined {
+    if (!this.expeditionTiming) return undefined;
+    const current = this.stops[this.stop];
+    const activeLeg = phase === 'departure' || phase === 'cruise' ? this.leg : null;
+    const inboundVisit = this.stop === this.stops.length - 1 ? false
+      : this.stop === 0 ? this.roundTripCount > 0 : this.direction === 'inbound';
+    const prior = this.stops[this.stop + (inboundVisit ? 1 : -1)];
+    const arriving = !activeLeg && prior !== undefined;
+    const direction = activeLeg ? this.direction : inboundVisit ? 'inbound' : 'outbound';
+    const resolution = this.expeditionTiming.resolve({
+      phase, destinationId: current.id,
+      pair: activeLeg ? activeLeg.fromId + '|' + activeLeg.toId : arriving ? prior.id + '|' + current.id : undefined,
+      scientificKm: activeLeg?.distanceKm,
+      scientificBasis: activeLeg?.snapshot?.basis,
+      event: phase !== 'departure' && (activeLeg || arriving) ? 'arrival' : undefined,
+      encounterId: current.developerEncounter, authoredRecipe: timingRecipe(current.id),
+      direction, seed: this.timingSeed, cycle: this.roundTripCount, completedDemonstration,
+    });
+    this.timingResolution = resolution;
+    this.timingCheckpoint = { contract: 2, configSchemaVersion: resolution.configSchemaVersion,
+      profileId: resolution.profileId, configRevision: resolution.revision, seed: this.timingSeed };
+    return resolution.seconds;
+  }
   private rollQuarterTurns = 0;
   private direction: ReachDirection = 'outbound';
   private cycleItineraryVersion = REACH_ITINERARY_VERSION;
@@ -844,7 +877,7 @@ export class ReachVoyageDirector {
   }
   get encounterProgress(): number | undefined {
     if (!this.stops[this.stop].developerEncounter) return undefined;
-    if (this.stage === 'departure') return 1;
+    if (this.stage === 'departure' || this.completedDemonstration > 0) return 1;
     return this.stage === 'observe' ? (this.observeDuration - this.observeLeft) / this.observeDuration : 0;
   }
 
@@ -932,7 +965,14 @@ export class ReachVoyageDirector {
     saved?: ReachJourneyState | null, private readonly onPhaseChange?: () => void,
     private readonly route: ReachRoute = REACH_PRODUCTION_ROUTE,
     private readonly verticalFovRad = 50 * Math.PI / 180,
+    private readonly expeditionTiming?: ReachExpeditionTiming,
   ) {
+    if (expeditionTiming) {
+      if (!isExpeditionTimingRoute(route.id) || !route.navigation)
+        throw new Error('Expedition timing requires its isolated route and checkpoint namespace');
+      expeditionTiming.assertSelection();
+      this.timingSeed = saved?.timing?.seed ?? (saved ? 'legacy:' + route.id : globalThis.crypto.randomUUID());
+    }
     if (route.navigation) {
       reachDevelopmentJourneyKey(route);
       this.completedDistanceParts = REACH_ZERO_DISTANCE;
@@ -1013,7 +1053,7 @@ export class ReachVoyageDirector {
     camera.placeAt(body, view.multiplyScalar(body.radius * (initial.profile === 'star'
       ? initial.starPresentation?.observationDistanceRadii ?? 40 : 4)));
     camera.autoOrbit = OBSERVATION_ORBIT;
-    this.observeDuration = this.timing.observe(initial);
+    this.observeDuration = this.resolveTiming('dwell') ?? this.timing.observe(initial);
     this.observeLeft = this.observeDuration;
   }
 
@@ -1027,7 +1067,10 @@ export class ReachVoyageDirector {
     if (this.alpha && (this.route.id === REACH_ITINERARY_ID || this.route.preserveV17Presentation)) {
       phase = this.alpha.capture();
     } else if (this.stage === 'observe') {
-      phase = { kind: 'observe', elapsed: this.observeDuration - this.observeLeft, duration: this.observeDuration };
+      const clock = { elapsed: this.observeDuration - this.observeLeft, duration: this.observeDuration };
+      phase = !this.timingCheckpoint ? { kind: 'observe', ...clock }
+        : this.activeRecipe && !this.completedDemonstration ? { kind: 'demonstration', ...clock }
+        : { kind: 'dwell', completedDemonstration: this.completedDemonstration, ...clock };
     } else if (this.stage === 'flyby') {
       const f = this.flyby!;
       phase = { kind: 'flyby', bodyId: f.body.id, offset: vec(f.offset), orientation: quat(f.orientation),
@@ -1050,7 +1093,11 @@ export class ReachVoyageDirector {
       if (ap.rollDelta !== undefined) flight.rollDelta = ap.rollDelta;
     }
     return {
-      schema: 1, itinerary: { id: this.route.id, version: this.route.version },
+      schema: this.timingCheckpoint ? 2 : 1,
+      ...(this.timingCheckpoint ? { timing: { ...this.timingCheckpoint,
+        ...(this.activeRecipe && (phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell')
+          ? { recipe: this.activeRecipe } : {}) } } : {}),
+      itinerary: { id: this.route.id, version: this.route.version },
       ...(this.completedDistanceParts ? { metric: REACH_RECALIBRATED_METRIC } : {}),
       destinationId: current.id, routeIndex: this.stop, direction: this.direction,
       cycleItineraryVersion: this.cycleItineraryVersion, phase,
@@ -1123,12 +1170,15 @@ export class ReachVoyageDirector {
     } : null;
 
     const phase = saved.phase;
-    this.stage = phase.kind === 'binary' ? 'observe' : phase.kind;
-    if (phase.kind === 'observe') {
+    this.timingCheckpoint = saved.timing;
+    this.activeRecipe = saved.timing?.recipe;
+    this.completedDemonstration = phase.kind === 'dwell' ? phase.completedDemonstration : 0;
+    this.stage = phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell' ? 'observe' : phase.kind;
+    if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
       this.observeDuration = phase.duration;
       this.observeLeft = phase.duration - phase.elapsed;
-      if (this.isSagittariusEncounter(current))
-        this.beginSagittariusObservation(this.destination(current), phase.elapsed);
+      if (phase.kind !== 'dwell' && this.isSagittariusEncounter(current))
+        this.beginSagittariusObservation(this.destination(current), phase.elapsed, phase.duration);
     } else if (phase.kind === 'flyby') {
       this.flyby = { body: this.body(phase.bodyId), offset: new Vector3().fromArray(phase.offset),
         orientation: new Quaternion().fromArray(phase.orientation), up: new Vector3().fromArray(phase.up),
@@ -1154,13 +1204,35 @@ export class ReachVoyageDirector {
       && (this.route.id === REACH_ITINERARY_ID || this.route.preserveV17Presentation === true);
   }
 
-  private beginSagittariusObservation(body: CelestialBody, elapsed = 0): void {
+  private beginSagittariusObservation(body: CelestialBody, elapsed = 0, savedDuration?: number): void {
     this.sagittarius = new ReachSagittariusPreview(body, this.camera);
     this.sagittarius.start(elapsed);
     this.stage = 'observe';
-    this.observeDuration = this.sagittarius.duration;
+    this.observeDuration = savedDuration ?? this.sagittarius.duration;
     this.observeLeft = this.observeDuration - elapsed;
     this.rollQuarterTurns = 0;
+  }
+
+  private beginDemonstration(): number | undefined {
+    const recipe = this.expeditionTiming ? timingRecipe(this.stops[this.stop].id) : undefined;
+    if (!recipe) return undefined;
+    this.activeRecipe = { recipeId: recipe.recipeId, revision: recipe.revision };
+    return this.resolveTiming('demonstration');
+  }
+
+  private finishDemonstration(orbitRate = 0): void {
+    // The completed demonstration is charged at its authored recipe duration, never at a frame
+    // overshoot, so the saved dwell matches the pinned recipe exactly.
+    const completed = this.activeRecipe ? timingRecipe(this.stops[this.stop].id)?.seconds : undefined;
+    const seconds = completed ? this.resolveTiming('dwell', completed) : undefined;
+    if (completed && seconds && seconds > 0) {
+      this.completedDemonstration = completed;
+      this.observeLeft = this.observeDuration = seconds;
+      this.camera.autoOrbit = 0;
+      this.onPhaseChange?.();
+    } else {
+      this.beginDeparture(0, orbitRate);
+    }
   }
 
   update(dt: number, paused: boolean): void {
@@ -1175,7 +1247,7 @@ export class ReachVoyageDirector {
         this.observeLeft -= step;
         if (this.observeLeft <= 0) {
           this.sagittarius = null;
-          this.beginDeparture(0, 0);
+          this.finishDemonstration();
         }
       }
       return;
@@ -1191,7 +1263,7 @@ export class ReachVoyageDirector {
       if (this.alpha.terminal && (this.route.repeat
         || this.route.id === 'preview:destination-queue' && this.stop < this.stops.length - 1)) {
         this.alpha = null;
-        this.beginDeparture(0, 0);
+        this.finishDemonstration();
       }
       return;
     }
@@ -1232,6 +1304,7 @@ export class ReachVoyageDirector {
       this.transitionFromVersion = null;
       const stop = this.stops[this.stop];
       if (this.isSagittariusEncounter(stop)) {
+        this.beginDemonstration();
         this.beginSagittariusObservation(this.destination(stop));
         this.onPhaseChange?.();
         return;
@@ -1240,6 +1313,7 @@ export class ReachVoyageDirector {
         || this.route.id === 'preview:alpha-centauri' && stop.id === 'alpha:establish')) {
         // Alpha's authored up vector becomes the new zero reference; its camera
         // orientation is left untouched and its shots remain wholly authored.
+        this.beginDemonstration();
         this.rollQuarterTurns = 0;
         const barycenter = this.body(ALPHA_BARY_ID);
         const a = this.body(`s${ALPHA_A_INDEX}-star`);
@@ -1258,14 +1332,14 @@ export class ReachVoyageDirector {
           body, offset: new Vector3().subVectors(this.camera.position, body.position),
           orientation: this.camera.quaternion.clone(),
           up: new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize(),
-          elapsed: 0, duration: this.timing.observe(stop),
+          elapsed: 0, duration: this.resolveTiming('flyby') ?? this.timing.observe(stop),
         };
         this.stage = 'flyby';
       } else {
         this.stage = 'observe';
         const encounter = stop.developerEncounter;
-        this.observeDuration = encounter && encounter !== 'whirlpool-companion'
-          ? reachSpatialObservationSeconds(encounter) : this.timing.observe(stop);
+        this.observeDuration = this.beginDemonstration() ?? this.resolveTiming('dwell')
+          ?? (encounter && encounter !== 'whirlpool-companion' ? reachSpatialObservationSeconds(encounter) : this.timing.observe(stop));
         this.observeLeft = this.observeDuration;
         if (stop.developerEncounter) this.updateDeveloperPose(stop, 0);
         const lmcPair = stop.legacyMaintenance && stop.blackHolePresentation;
@@ -1279,6 +1353,15 @@ export class ReachVoyageDirector {
     const elapsed = this.observeDuration - this.observeLeft;
     this.observeLeft = Math.max(0, this.observeLeft - dt);
     const observing = this.stops[this.stop];
+    if (this.completedDemonstration === 0) this.updateObservationPose(observing, elapsed);
+    if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1)) {
+      if (this.activeRecipe && this.completedDemonstration === 0)
+        this.finishDemonstration(this.camera.autoOrbit);
+      else this.beginDeparture(0, this.camera.autoOrbit);
+    }
+  }
+
+  private updateObservationPose(observing: Stop, elapsed: number): void {
     if (observing.legacyMaintenance && observing.blackHolePresentation)
       this.updateLmcPair(observing,1-this.observeLeft/this.observeDuration);
     else if (observing.developerEncounter) this.updateDeveloperPose(observing, this.encounterProgress ?? 0);
@@ -1286,8 +1369,6 @@ export class ReachVoyageDirector {
       this.updateLegacyGalaxyObservation(observing, elapsed, this.observeDuration - this.observeLeft);
     else if (Object.hasOwn(LANDMARK_IMAGES, observing.id) || observing.id === NGC1850_STOP.id)
       this.updatePhotographicOrbit(elapsed, this.observeDuration - this.observeLeft);
-    if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1))
-      this.beginDeparture(0, this.camera.autoOrbit);
   }
 
   private updateLmcPair(stop: Stop, progress = 0): void {
@@ -1357,7 +1438,9 @@ export class ReachVoyageDirector {
     this.leg = this.makeLeg(this.stops[this.stop].id, this.stops[next].id);
     const offset = new Vector3().subVectors(this.camera.position, source.position);
     const isMoon = this.stops[this.stop].profile === 'moon';
-    const duration = this.timing.departure(this.stops[this.stop]);
+    this.activeRecipe = undefined;
+    this.completedDemonstration = 0;
+    const duration = this.resolveTiming('departure') ?? this.timing.departure(this.stops[this.stop]);
     this.departure = {
       source, next, offset,
       orientation: this.camera.quaternion.clone(),
@@ -1456,7 +1539,7 @@ export class ReachVoyageDirector {
       : stop.profile === 'probe' ? destination!.radius * 4.5
       : stop.profile === 'moon' ? destination!.radius * 5
       : Math.max(destination!.radius * 3.6, (destination!.data.rings?.outer ?? 0) * 2.2));
-    const flightDuration = this.timing.travel(stop);
+    const flightDuration = this.resolveTiming('cruise') ?? this.timing.travel(stop);
     const binaryDirection = stop.binaryOverview && companion && primary
       ? this.binaryOverviewDirection(approach, companion.position.clone().sub(primary.position)) : null;
     const arrival = blackHoleVantage?.direction ?? pointVantage?.direction ?? sagittariusOffset?.normalize()

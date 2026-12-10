@@ -23,6 +23,8 @@ import { Overlay, type StarSelectionScreen } from './render/Overlay';
 import type { NamedStarScreen } from './render/StarPoints';
 import { Input } from './input/Input';
 import { CameraController } from './camera/CameraController';
+import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
+import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID } from './reach/ReachExpeditionTiming';
 import { ReachVoyageDirector, REACH_ALPHA_DESTINATION_ID, REACH_PRODUCTION_ROUTE,
   reachDestinationQueueRoute, reachDestinationTestRoute, reachPreviewRoute } from './reach/ReachVoyageDirector';
 import { destinationRef, destinationSystem, reachPilotStarAppearance, reachStarVisualDrift, REACH_PROXIMA_PILOT } from './reach/ReachDestinations';
@@ -103,6 +105,12 @@ if (reachParams.has('reachAstronomicalPilot') && !REACH_ASTRONOMICAL_PILOT)
   throw new Error('Astronomical pilot requires the isolated development host and bundle');
 const REACH_LONG_EPHEMERIS = import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1' && REACH_ASTRONOMICAL_PILOT;
 const REACH_AUDIT02_DH = REACH_LONG_EPHEMERIS && import.meta.env.VITE_REACH_AUDIT02_DH === '1';
+const reachTimingProfile = reachParams.get('reachTimingProfile');
+const reachTimingMode = reachParams.get('reachTimingMode') ?? 'screensaver';
+const reachTimingArrival = reachParams.get('reachTimingArrival') === '1';
+if ((reachTimingProfile !== null || reachParams.has('reachTimingMode') || reachTimingArrival)
+  && (!REACH_AUDIT02_DH || !reachTimingProfile || (reachTimingMode !== 'screensaver' && reachTimingMode !== 'game')))
+  throw new Error('Timing selection requires the isolated D-H host, bundle, and a supported mode');
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
@@ -294,7 +302,8 @@ class App implements UIHost {
   private readonly maxPointPx: number;
   private readonly starSel: StarSelectionScreen = { name: '', dir: new Vector3() };
 
-  constructor(catalog: StarCatalog, diagnosticJourney: ReachJourneyState | null = null) {
+  constructor(catalog: StarCatalog, diagnosticJourney: ReachJourneyState | null = null,
+    timingDevelopment?: ReachTimingDevelopment) {
     const catalogueCues = [
       ['l-v16-red-rectangle', 30089], ['l-v16-r-aquarii', 117054], ['l-v12-ngc404', 5447],
     ] as const;
@@ -327,10 +336,12 @@ class App implements UIHost {
       REACH_MODE && REACH_ROUTE.stops.some(stop => stop.id === 'galaxy:' + CARTWHEEL_GALAXY_ID),
       REACH_MODE && REACH_ROUTE.stops.some(stop =>
         stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
-    const route = REACH_ASTRONOMICAL_PILOT
+    const baseRoute = REACH_ASTRONOMICAL_PILOT
       ? reachAstronomicalPilotRoute(this.universe, REACH_AUDIT02_DH ? 'D-H'
         : REACH_LONG_EPHEMERIS ? '4G' : solarEphemeris ? '4F' : '4E', solarEphemeris)
       : REACH_ROUTE;
+    const route = reachTimingProfile ? { ...baseRoute,
+      id: reachTimingMode === 'game' ? REACH_GAME_TIMING_ROUTE_ID : REACH_TIMING_ROUTE_ID } : baseRoute;
     this.reachStore = this.createReachStore(route);
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
@@ -466,11 +477,23 @@ class App implements UIHost {
         new ReachTiming(REACH_TIMING_MODE, Math.random,
           REACH_DESTINATION_TEST ? REACH_TEST_CRUISE_SECONDS : undefined),
         savedJourney, () => this.checkpointReach(), route,
-        this.engine.camera.fov * Math.PI / 180);
+        this.engine.camera.fov * Math.PI / 180, timingDevelopment?.timing);
       if (pilotDestination && !savedJourney && this.reachCheckpointWritable
         && this.panorama?.isPrimaryDisplay !== false) {
         this.reach.startAstronomicalApproach(pilotDestination.id,
           reachParams.get('reachAstronomicalDirection') === 'inbound' ? 'inbound' : 'outbound');
+      }
+      if (timingDevelopment) {
+        Object.defineProperty(window, '__reachTiming', { value: Object.freeze({
+          inspect: () => ({ ...timingDevelopment.status, phase: this.reach!.capture().phase,
+            savedTiming: this.reach!.capture().timing, resolved: this.reach!.resolvedTiming }),
+          reload: () => timingDevelopment.reload(),
+          seekNext: () => this.seekReachTimingBoundary(),
+        }) });
+        if (reachTimingArrival && pilotDestination && !savedJourney && this.reachCheckpointWritable) {
+          this.seekReachTimingBoundary();
+          this.seekReachTimingBoundary();
+        }
       }
       if (REACH_DESTINATION_TEST) {
         if (!savedJourney) this.reach.startDeveloperDeparture();
@@ -562,6 +585,24 @@ class App implements UIHost {
     });
     if (!REACH_FLICKER) requestAnimationFrame(this.frame);
     document.getElementById('loader')?.classList.add('done');
+  }
+
+  private seekReachTimingBoundary(): ReachJourneyState {
+    const reach = this.reach!;
+    const entry = reach.capture().phase;
+    let phase = entry;
+    const { width, height, localVerticalFovRad } = this.engine;
+    for (let steps = 0; steps < 3000; steps++) {
+      const dt = Math.min(30, phase.duration - phase.elapsed);
+      this.time.advance(dt);
+      this.universe.update(this.time.jd, this.time.t);
+      if (!reach.directing) this.camera.update(dt, this.input, width, height, localVerticalFovRad);
+      reach.update(dt, false);
+      const state = reach.capture();
+      phase = state.phase;
+      if (phase.kind !== entry.kind || ('shot' in phase && 'shot' in entry && phase.shot !== entry.shot)) return state;
+    }
+    throw new Error('Timing preview did not reach the next phase boundary');
   }
 
   private checkpointReach(): void {
@@ -2213,7 +2254,10 @@ async function boot(): Promise<void> {
         if (!response.ok) throw new Error(`Diagnostic checkpoint HTTP ${response.status}`);
         return response.json() as Promise<ReachJourneyState>;
       }) : null;
-    const app = new App(catalog, diagnosticJourney);
+    const timingDevelopment = reachTimingProfile && readReachPanorama()?.isPrimaryDisplay !== false
+      ? await ReachTimingDevelopment.open(reachTimingMode === 'game' ? 'game' : 'screensaver',
+        reachTimingProfile === 'default' ? undefined : reachTimingProfile) : undefined;
+    const app = new App(catalog, diagnosticJourney, timingDevelopment);
     if (REACH_FLICKER) void import('./dev/reach-flicker').then(({ runReachFlicker }) => runReachFlicker(app));
     // Keep the interactive debug handle out of passive Reach mode.
     if (!REACH_MODE) (window as unknown as { yeits: App }).yeits = app;

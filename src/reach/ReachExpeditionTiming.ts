@@ -1,0 +1,400 @@
+import defaults from './ReachTimingDefaults.json';
+import catalogue from './ReachTimingCatalogue.json';
+import { reachTimingDraw } from './ReachTimingSeed';
+import type { DurationRange } from './ReachTiming';
+
+export const REACH_TIMING_ROUTE_ID = 'development:v17-timing';
+export const REACH_GAME_TIMING_ROUTE_ID = 'development:v17-timing-game';
+export const isExpeditionTimingRoute = (id: string): boolean =>
+  id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID;
+export const REACH_TIMING_LIMITS = { cruise: 86400, dwell: 3600, legacy: 1000 } as const;
+export type TimingMode = 'screensaver' | 'game';
+type AuditProfile = 'A' | 'B' | 'C' | 'D';
+type Classification = 'local' | 'coincident' | 'ordinary';
+type Source = Record<string, unknown>;
+type Destination = [category: string, holdKind: string, authoredSeconds: number, ...holds: DurationRange[]];
+type Leg = [kind: Classification, ...cruises: DurationRange[]];
+const destinations = catalogue.destinations as unknown as Record<string, Destination>;
+const legs = catalogue.legs as unknown as Record<string, Leg>;
+const categories = new Set(Object.values(destinations).map(row => row[0]));
+
+export interface TimingRecipe { recipeId: string; revision: number }
+export function timingRecipe(destinationId: string): (TimingRecipe & { seconds: number }) | undefined {
+  const seconds = Object.hasOwn(destinations, destinationId) ? destinations[destinationId][2] : 0;
+  if (!seconds) return undefined;
+  const recipeId = destinationId === 'alpha-centauri-ab' ? 'alpha-binary'
+    : destinationId === 'sgra' ? 'sagittarius-a' : destinationId;
+  return { recipeId, revision: 1, seconds };
+}
+
+/**
+ * Approved stable observation endpoints, as `recipeId@revision`. This registry is code-owned and
+ * intentionally empty: Audit 04 owns endpoint approval. External timing data cannot approve an
+ * endpoint, and an existing final frame is not an approval. Automated fixtures may add synthetic
+ * entries to exercise the dwell path; production code never mutates this set.
+ */
+export const REACH_TIMING_APPROVED_ENDPOINTS: ReadonlySet<string> = new Set<string>();
+export function canHoldTimingEndpoint(recipe: TimingRecipe): boolean {
+  return REACH_TIMING_APPROVED_ENDPOINTS.has(recipe.recipeId + '@' + recipe.revision);
+}
+export function remainingObservationSeconds(budget: number, completedDemonstration: number): number {
+  return Math.max(0, budget - completedDemonstration);
+}
+
+interface TravelRule {
+  curve: 'linear' | 'logarithmic' | 'power';
+  referenceKm: DurationRange;
+  boundsSeconds: DurationRange;
+  logKneeKm?: number;
+  powerExponent?: number;
+  variationFraction: number;
+}
+interface Fields {
+  observationSeconds?: DurationRange;
+  travelSeconds?: number;
+  travel?: TravelRule;
+  departureSeconds?: number;
+}
+interface Directed extends Fields { kind: Classification; reason: string }
+interface Sequence extends Fields, TimingRecipe { dwellPolicy: 'hold-final-if-approved' | 'sequence-only' }
+interface Finale extends Fields, TimingRecipe {
+  enabled: boolean; routeId: string; destinationId: string; direction: string; event: string;
+}
+interface Rules {
+  observationSeconds: DurationRange;
+  categoryObservationSeconds: Record<string, DurationRange>;
+  categoryOverrides?: Record<string, Fields>;
+  destinationOverrides: Record<string, Fields>;
+  departureSeconds: { default: number; moon: number };
+  coincidentDefaultSeconds?: number;
+  directedLegOverrides: Record<string, Directed>;
+  sequenceOverrides: Record<string, Sequence>;
+  finaleOverrides: Record<string, Finale>;
+}
+type Profile = { mode: 'audit'; legacyTable: AuditProfile }
+  | { mode: TimingMode; rules: string; travel: TravelRule };
+interface Bundle {
+  configSchemaVersion: 1;
+  revision: string;
+  selection: Record<TimingMode, string>;
+  profiles: Record<string, Profile>;
+  ruleSets: Record<string, Rules>;
+}
+
+function check(ok: unknown, field: string): asserts ok {
+  if (!ok) throw new Error('Invalid timing configuration at ' + field);
+}
+function object(value: unknown, path: string): Source {
+  check(value !== null && typeof value === 'object' && !Array.isArray(value), path + ' (expected object)');
+  return value as Source;
+}
+function keys(value: Source, allowed: string[], path: string): void {
+  for (const key of Object.keys(value)) check(allowed.includes(key), path + '.' + key + ' (unknown field)');
+}
+function finite(value: unknown, lower: number, upper: number, path: string): asserts value is number {
+  check(typeof value === 'number' && Number.isFinite(value) && value >= lower && value <= upper, path + ' (invalid number)');
+}
+function range(value: unknown, lower: number, upper: number, path: string): asserts value is DurationRange {
+  check(Array.isArray(value) && value.length === 2, path + ' (expected two bounds)');
+  finite(value[0], lower, upper, path + '[0]');
+  finite(value[1], value[0], upper, path + '[1]');
+}
+const textId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9._:-]{1,96}$/.test(value);
+const own = <T>(object: Record<string, T> | undefined, key: string): T | undefined =>
+  object && Object.hasOwn(object, key) ? object[key] : undefined;
+const minPositive = Number.MIN_VALUE;
+const fieldNames = ['observationSeconds', 'travelSeconds', 'travel', 'departureSeconds'];
+const auditIds = ['A', 'B', 'C', 'D'];
+const MAX_REFERENCE_KM = 1e30;
+
+function travelRule(value: unknown, path: string): void {
+  const v = object(value, path);
+  const parameter = v.curve === 'logarithmic' ? ['logKneeKm'] : v.curve === 'power' ? ['powerExponent'] : [];
+  keys(v, ['curve', 'referenceKm', 'boundsSeconds', 'variationFraction', ...parameter], path);
+  check(v.curve === 'linear' || v.curve === 'logarithmic' || v.curve === 'power', path + '.curve');
+  range(v.referenceKm, minPositive, MAX_REFERENCE_KM, path + '.referenceKm');
+  check(v.referenceKm[0] < v.referenceKm[1], path + '.referenceKm (references must differ)');
+  range(v.boundsSeconds, minPositive, REACH_TIMING_LIMITS.cruise, path + '.boundsSeconds');
+  finite(v.variationFraction, 0, 1 - Number.EPSILON, path + '.variationFraction');
+  if (v.curve === 'logarithmic') {
+    finite(v.logKneeKm, minPositive, MAX_REFERENCE_KM, path + '.logKneeKm');
+    const [lo, hi] = v.referenceKm.map(distance => Math.log1p(distance / (v.logKneeKm as number)));
+    check(Number.isFinite(hi) && hi > lo, path + ' (indistinguishable logarithmic references)');
+  }
+  if (v.curve === 'power') {
+    finite(v.powerExponent, minPositive, 1, path + '.powerExponent');
+    check((v.referenceKm[0] / v.referenceKm[1]) ** v.powerExponent < 1,
+      path + ' (indistinguishable power references)');
+  }
+}
+
+function fields(v: Source, path: string): void {
+  if (Object.hasOwn(v, 'observationSeconds'))
+    range(v.observationSeconds, minPositive, REACH_TIMING_LIMITS.dwell, path + '.observationSeconds');
+  if (Object.hasOwn(v, 'departureSeconds'))
+    finite(v.departureSeconds, minPositive, REACH_TIMING_LIMITS.legacy, path + '.departureSeconds');
+  if (Object.hasOwn(v, 'travelSeconds'))
+    finite(v.travelSeconds, minPositive, REACH_TIMING_LIMITS.cruise, path + '.travelSeconds');
+  if (Object.hasOwn(v, 'travel')) {
+    check(!Object.hasOwn(v, 'travelSeconds'), path + ' (choose one travel rule)');
+    travelRule(v.travel, path + '.travel');
+  }
+}
+
+function validateBundle(value: unknown): Bundle {
+  const v = object(value, 'root');
+  keys(v, ['configSchemaVersion', 'revision', 'selection', 'profiles', 'ruleSets'], 'root');
+  check(v.configSchemaVersion === 1, 'configSchemaVersion');
+  check(textId(v.revision), 'revision');
+  const ruleSets = object(v.ruleSets, 'ruleSets');
+  for (const [id, data] of Object.entries(ruleSets)) {
+    const path = 'ruleSets.' + id;
+    check(textId(id), path);
+    const rule = object(data, path);
+    keys(rule, ['observationSeconds', 'categoryObservationSeconds', 'categoryOverrides', 'destinationOverrides',
+      'departureSeconds', 'flybyPolicy', 'authoredPolicy', 'coincidentDefaultSeconds', 'directedLegOverrides',
+      'sequenceOverrides', 'finaleOverrides'], path);
+    range(rule.observationSeconds, minPositive, REACH_TIMING_LIMITS.dwell, path + '.observationSeconds');
+    check(rule.flybyPolicy === 'accepted-control-range' && rule.authoredPolicy === 'accepted-fixed-duration', path + ' policies');
+    const departure = object(rule.departureSeconds, path + '.departureSeconds');
+    keys(departure, ['default', 'moon'], path + '.departureSeconds');
+    for (const name of ['default', 'moon']) finite(departure[name], minPositive, REACH_TIMING_LIMITS.legacy, path + '.departureSeconds.' + name);
+    for (const [category, seconds] of Object.entries(object(rule.categoryObservationSeconds, path + '.categoryObservationSeconds'))) {
+      check(categories.has(category), path + '.categoryObservationSeconds.' + category);
+      range(seconds, minPositive, REACH_TIMING_LIMITS.dwell, path + '.categoryObservationSeconds.' + category);
+    }
+    for (const scope of ['categoryOverrides', 'destinationOverrides', 'directedLegOverrides', 'sequenceOverrides', 'finaleOverrides']) {
+      if (scope === 'categoryOverrides' && !Object.hasOwn(rule, scope)) continue;
+      const scoped = object(rule[scope], path + '.' + scope);
+      const activeEvents = new Set<string>();
+      for (const [selector, value] of Object.entries(scoped)) {
+        const at = path + '.' + scope + '.' + selector;
+        const entry = object(value, at);
+        fields(entry, at);
+        if (scope === 'categoryOverrides') {
+          check(categories.has(selector), at + ' (unknown category)');
+          check(!(entry.observationSeconds && Object.hasOwn(rule.categoryObservationSeconds as Source, selector)),
+            at + ' (duplicate category observation)');
+          keys(entry, fieldNames, at);
+        } else if (scope === 'destinationOverrides') {
+          check(own(destinations, selector), at + ' (unknown destination)');
+          keys(entry, fieldNames, at);
+        } else if (scope === 'directedLegOverrides') {
+          keys(entry, [...fieldNames, 'kind', 'reason'], at);
+          check(own(legs, selector)?.[0] === entry.kind && entry.kind !== undefined, at + ' (unknown leg or incorrect classification)');
+          check(typeof entry.reason === 'string' && entry.reason.trim(), at + '.reason');
+          check(entry.kind !== 'coincident' || (!entry.travel && entry.travelSeconds), at + ' (coincident legs require a fixed duration)');
+        } else if (scope === 'sequenceOverrides') {
+          keys(entry, [...fieldNames, 'recipeId', 'revision', 'dwellPolicy'], at);
+          const recipe = own(destinations, selector) && timingRecipe(selector);
+          check(recipe && entry.recipeId === recipe.recipeId && entry.revision === recipe.revision, at + ' (unknown recipe or revision)');
+          check(entry.dwellPolicy === 'hold-final-if-approved' || entry.dwellPolicy === 'sequence-only', at + '.dwellPolicy');
+        } else {
+          keys(entry, [...fieldNames, 'enabled', 'routeId', 'destinationId', 'direction', 'event', 'recipeId', 'revision'], at);
+          check(typeof entry.enabled === 'boolean' && typeof entry.destinationId === 'string'
+            && own(destinations, entry.destinationId) && (entry.direction === 'inbound' || entry.direction === 'outbound')
+            && textId(entry.event) && textId(entry.routeId) && textId(entry.recipeId)
+            && Number.isSafeInteger(entry.revision) && Number(entry.revision) > 0, at + ' (invalid finale)');
+          const future = selector === 'future-homecoming' && entry.routeId === 'future-finale-route'
+            && entry.event === 'final-arrival' && entry.destinationId === 'earth'
+            && entry.direction === 'inbound' && entry.recipeId === 'future-homecoming' && entry.revision === 1;
+          if (!entry.enabled && future) continue;
+          const recipe = timingRecipe(entry.destinationId);
+          check(isExpeditionTimingRoute(entry.routeId) && entry.event === 'arrival'
+            && recipe && recipe.recipeId === entry.recipeId && recipe.revision === entry.revision, at + ' (unknown finale event or recipe)');
+          const event = JSON.stringify([entry.routeId, entry.direction, entry.destinationId, entry.event]);
+          check(!entry.enabled || !activeEvents.has(event), at + ' (ambiguous enabled event)');
+          if (entry.enabled) activeEvents.add(event);
+        }
+      }
+    }
+    if (Object.hasOwn(rule, 'coincidentDefaultSeconds'))
+      finite(rule.coincidentDefaultSeconds, minPositive, REACH_TIMING_LIMITS.cruise, path + '.coincidentDefaultSeconds');
+    else for (const [pair, [kind]] of Object.entries(legs))
+      if (kind === 'coincident') check(Object.hasOwn(rule.directedLegOverrides as Source, pair), path + ' (missing coincident rule ' + pair + ')');
+  }
+  const profiles = object(v.profiles, 'profiles');
+  for (const [id, data] of Object.entries(profiles)) {
+    const path = 'profiles.' + id;
+    check(textId(id), path);
+    const profile = object(data, path);
+    if (profile.mode === 'audit') {
+      keys(profile, ['mode', 'legacyTable'], path);
+      check(auditIds.includes(profile.legacyTable as string), path + '.legacyTable');
+    } else {
+      keys(profile, ['mode', 'travel', 'rules'], path);
+      check(profile.mode === 'screensaver' || profile.mode === 'game', path + '.mode');
+      check(typeof profile.rules === 'string' && Object.hasOwn(ruleSets, profile.rules), path + '.rules');
+      travelRule(profile.travel, path + '.travel');
+    }
+  }
+  const selection = object(v.selection, 'selection');
+  keys(selection, ['screensaver', 'game'], 'selection');
+  for (const mode of ['screensaver', 'game'] as const) {
+    const selected = selection[mode];
+    check(typeof selected === 'string' && (own(profiles, selected) as Profile | undefined)?.mode === mode,
+      'selection.' + mode + ' (unknown or incompatible profile)');
+  }
+  return v as unknown as Bundle;
+}
+
+function parseBundle(raw: string): Bundle {
+  const data: unknown = JSON.parse(raw);
+  const stack: Set<string>[] = [];
+  // JSON.parse accepts duplicate keys. Scan its already validated token stream.
+  for (const token of raw.matchAll(/"(?:\\.|[^"\\])*"(\s*:)?|[{}\[\]]/gs)) {
+    const value = token[0];
+    if (value === '{' || value === '[') stack.push(new Set());
+    else if (value === '}' || value === ']') stack.pop();
+    else if (token[1]) {
+      const name: string = JSON.parse(value.slice(0, -token[1].length));
+      const scope = stack.at(-1)!;
+      check(!scope.has(name), name + ' (duplicate key)');
+      scope.add(name);
+    }
+  }
+  return validateBundle(data);
+}
+
+export function scaledCruiseSeconds(distanceKm: number, travel: TravelRule, draw: number): number {
+  const [lo, hi] = travel.referenceKm, [minimum, maximum] = travel.boundsSeconds;
+  const distance = Math.min(hi, Math.max(lo, distanceKm));
+  let fraction = (distance - lo) / (hi - lo);
+  if (travel.curve === 'logarithmic') {
+    const knee = travel.logKneeKm!;
+    const base = Math.log1p(lo / knee);
+    fraction = (Math.log1p(distance / knee) - base) / (Math.log1p(hi / knee) - base);
+  } else if (travel.curve === 'power') {
+    const base = (lo / hi) ** travel.powerExponent!;
+    fraction = ((distance / hi) ** travel.powerExponent! - base) / (1 - base);
+  }
+  const duration = (minimum + (maximum - minimum) * fraction) * (1 + travel.variationFraction * (2 * draw - 1));
+  return Math.min(maximum, Math.max(minimum, duration));
+}
+
+export interface TimingContext {
+  phase: 'cruise' | 'departure' | 'demonstration' | 'dwell' | 'flyby';
+  destinationId: string;
+  pair?: string;
+  scientificKm?: number;
+  scientificBasis?: string;
+  event?: 'arrival';
+  encounterId?: string;
+  authoredRecipe?: TimingRecipe;
+  direction: 'outbound' | 'inbound';
+  seed: string;
+  cycle: number;
+  completedDemonstration?: number;
+}
+export interface TimingResolution extends TimingContext {
+  configSchemaVersion: 1; revision: string; profileId: string; mode: TimingMode;
+  seconds: number; rule: string; reason?: string; recipe?: TimingRecipe;
+}
+const choose = ([min, max]: DurationRange, draw: number): number => min + (max - min) * draw;
+
+export class ReachExpeditionTiming {
+  private bundle = validateBundle(defaults);
+
+  constructor(readonly mode: TimingMode, readonly explicitProfile?: string) {}
+
+  get revision(): string { return this.bundle.revision; }
+  get profileId(): string { return this.explicitProfile ?? this.bundle.selection[this.mode]; }
+
+  assertSelection(): void {
+    this.profile(this.bundle);
+  }
+
+  replace(raw: string): void {
+    const candidate = parseBundle(raw);
+    this.profile(candidate);
+    this.bundle = candidate;
+  }
+
+  private profile(bundle: Bundle): Profile {
+    const id = this.explicitProfile ?? bundle.selection[this.mode];
+    const profile = own(bundle.profiles, id);
+    check(profile && (profile.mode === this.mode || profile.mode === 'audit' && this.mode === 'screensaver'),
+      'profile ' + id + ' (unknown or incompatible selection)');
+    return profile;
+  }
+
+  resolve(context: TimingContext, sample?: number): TimingResolution {
+    const bundle = this.bundle;
+    const profileId = this.profileId;
+    const profile = this.profile(bundle);
+    const { destinationId, pair, phase } = context;
+    const stop = own(destinations, destinationId);
+    check(stop, 'destination ' + destinationId);
+    const leg = pair === undefined ? undefined : own(legs, pair);
+    check(pair === undefined || leg, 'directed leg ' + pair);
+    const draw = (identity: string) => sample ?? reachTimingDraw(context.seed, context.cycle, identity,
+      context.direction, phase);
+    const result = (seconds: number, rule: string, details?: { reason?: string; recipe?: TimingRecipe }): TimingResolution =>
+      ({ ...context, configSchemaVersion: 1, revision: bundle.revision, profileId,
+        mode: this.mode, seconds, rule, ...details });
+    const recipe = timingRecipe(destinationId);
+    if (context.authoredRecipe)
+      check(recipe && context.authoredRecipe.recipeId === recipe.recipeId && context.authoredRecipe.revision === recipe.revision,
+        'authored recipe ' + destinationId);
+    const encounter = own(catalogue.authoredEncounters as Record<string, string>, destinationId);
+    if (encounter && context.encounterId !== undefined)
+      check(context.encounterId === encounter, 'authored encounter ' + destinationId);
+    const audit = profile.mode === 'audit' ? auditIds.indexOf(profile.legacyTable) : -1;
+    if (phase === 'demonstration') {
+      check(recipe, 'authored destination ' + destinationId);
+      return result(recipe.seconds, 'authored recipe', { recipe });
+    }
+    if (phase === 'flyby') return result(choose(stop[3 + Math.max(0, audit)] as DurationRange, draw(destinationId)),
+      audit < 0 ? 'accepted flyby' : 'legacy flyby');
+    if (phase === 'cruise') {
+      finite(context.scientificKm, 0, MAX_REFERENCE_KM, 'scientificKm');
+      check(leg && (context.scientificKm === 0) === (leg[0] === 'coincident'), 'scientific leg classification ' + pair);
+    }
+    if (profile.mode === 'audit') {
+      if (phase === 'cruise') return result(choose(leg![1 + audit] as DurationRange, draw(pair!)), 'legacy directed table');
+      if (phase === 'departure') return result(stop[1] === 'flyby' ? 7 : 10, 'legacy departure');
+      return (context.completedDemonstration ?? 0) > 0 ? result(0, 'legacy sequence only')
+        : result(choose(stop[3 + audit] as DurationRange, draw(destinationId)), 'legacy observation');
+    }
+    const rules = bundle.ruleSets[profile.rules];
+    const sequence = context.event === 'arrival' ? own(rules.sequenceOverrides, destinationId) : undefined;
+    const finale = Object.entries(rules.finaleOverrides).find(([, entry]) => entry.enabled
+      && entry.routeId === (this.mode === 'game' ? REACH_GAME_TIMING_ROUTE_ID : REACH_TIMING_ROUTE_ID)
+      && entry.event === context.event && entry.destinationId === destinationId && entry.direction === context.direction);
+    const directed = pair ? own(rules.directedLegOverrides, pair) : undefined;
+    const category = own(rules.categoryOverrides, stop[0]);
+    const order: [string, Fields | undefined][] = [
+      [finale ? 'finale ' + finale[0] : 'finale', finale?.[1]], ['sequence ' + destinationId, sequence],
+      ['directed leg ' + pair, directed], ['destination ' + destinationId, own(rules.destinationOverrides, destinationId)],
+      ['category ' + stop[0], category ?? { observationSeconds: own(rules.categoryObservationSeconds, stop[0]) }],
+    ];
+    // A category can supply an independent travel rule and a legacy-form observation window.
+    if (category && !category.observationSeconds)
+      order.push(['category ' + stop[0], { observationSeconds: own(rules.categoryObservationSeconds, stop[0]) }]);
+    if (phase === 'cruise') {
+      const distance = context.scientificKm!;
+      for (const [rule, entry] of order) {
+        if (entry?.travelSeconds !== undefined) return result(entry.travelSeconds, rule, entry === directed ? { reason: directed.reason } : undefined);
+        if (distance > 0 && entry?.travel) return result(scaledCruiseSeconds(distance, entry.travel, draw(pair!)), rule,
+          entry === directed ? { reason: directed.reason } : undefined);
+      }
+      if (distance === 0) return result(rules.coincidentDefaultSeconds!, 'coincident default');
+      return result(scaledCruiseSeconds(distance, profile.travel, draw(pair!)), 'profile curve');
+    }
+    if (phase === 'departure') {
+      const field = order.find(([, entry]) => entry?.departureSeconds !== undefined);
+      return field ? result(field[1]!.departureSeconds!, field[0])
+        : result(stop[1] === 'flyby' ? rules.departureSeconds.moon : rules.departureSeconds.default, 'profile departure');
+    }
+    const field = order.find(([, entry]) => entry?.observationSeconds !== undefined);
+    const budget = choose(field?.[1]?.observationSeconds ?? rules.observationSeconds, draw(destinationId));
+    const completed = context.completedDemonstration ?? 0;
+    const approved = recipe !== undefined && canHoldTimingEndpoint(recipe);
+    const sequenceOnly = completed > 0 && (!approved || sequence?.dwellPolicy === 'sequence-only');
+    const seconds = sequenceOnly ? 0 : remainingObservationSeconds(budget, completed);
+    if (sequenceOnly) return result(0, 'sequence only', { reason: approved
+      ? 'Sequence-only dwell policy.' : 'No approved stable endpoint; sequence-only pending Audit 04.' });
+    return result(seconds, field?.[0] ?? 'profile observation',
+      field?.[1] === directed && directed ? { reason: directed.reason } : undefined);
+  }
+}

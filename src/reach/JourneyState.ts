@@ -132,12 +132,26 @@ export function nextReachStopId(version: number, destinationId: string): string 
 }
 export const REACH_PROXIMA_PILOT_KEY = 'the-reach:journey:pilot-proxima:v4';
 
+import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_TIMING_LIMITS, timingRecipe,
+  type TimingRecipe } from './ReachExpeditionTiming';
+
+export interface ReachTimingCheckpoint {
+  contract: 2;
+  configSchemaVersion: 1;
+  profileId: string;
+  configRevision: string;
+  seed: string;
+  recipe?: TimingRecipe;
+}
+
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
 interface TimedPhase { elapsed: number; duration: number }
 export type JourneyPhase =
   | ({ kind: 'observe' } & TimedPhase)
+  | ({ kind: 'demonstration' } & TimedPhase)
+  | ({ kind: 'dwell'; completedDemonstration: number } & TimedPhase)
   | ({ kind: 'flyby'; bodyId: string; offset: Vec3; orientation: Quat; up: Vec3 } & TimedPhase)
   | ({ kind: 'departure'; sourceId: string; nextId: string; offset: Vec3; orientation: Quat;
        up: Vec3; orbitRate: number; radialSpeed: number; endRadius: number } & TimedPhase)
@@ -162,7 +176,8 @@ export interface ReachFlightState {
 }
 
 export interface ReachJourneyState {
-  schema: 1;
+  schema: 1 | 2;
+  timing?: ReachTimingCheckpoint;
   /** Absent for the V17 and earlier coordinate metric. */
   metric?: typeof REACH_RECALIBRATED_METRIC;
   itinerary: { id: string; version: number };
@@ -204,7 +219,11 @@ export class LocalStorageReachJourneyStore implements ReachJourneyStore {
     return new LocalStorageReachJourneyStore(reachDevelopmentJourneyKey(route));
   }
   read(): string | null { return window.localStorage.getItem(this.key); }
-  write(json: string): void { window.localStorage.setItem(this.key, json); }
+  write(json: string): void {
+    if (this.key === REACH_JOURNEY_KEY && JSON.parse(json).schema === 2)
+      throw new Error('Timing checkpoints require an isolated journey key');
+    window.localStorage.setItem(this.key, json);
+  }
 }
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -218,7 +237,10 @@ const quat = (v: unknown): v is Quat => Array.isArray(v) && v.length === 4 && v.
   && Math.abs(v.reduce((sum: number, n: number) => sum + n * n, 0) - 1) < 1e-3;
 const unit = (v: unknown): v is Vec3 => vec3(v)
   && Math.abs(v.reduce((sum: number, n: number) => sum + n * n, 0) - 1) < 1e-3;
-const duration = (v: unknown): v is number => finite(v) && v > 0 && v <= 1000;
+const duration = (v: unknown, limit: number = REACH_TIMING_LIMITS.legacy): v is number =>
+  finite(v) && v > 0 && v <= limit;
+const timingId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Za-z0-9._:-]{1,96}$/.test(value);
 const progress = (v: unknown, length: number): v is number => finite(v) && v >= 0 && v <= length;
 const MAX_LEG_KM = 1e25;
 /** A round trip has fewer than two legs per stop, so this bound grows with every counted trip. */
@@ -275,7 +297,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     ? reachStopIdsForVersion(sourceVersion as number)! : route.map((stop) => stop.id);
   const destination = record(state) && typeof state.destinationId === 'string'
     ? route.find((stop) => stop.id === state.destinationId) : undefined;
-  if (!record(state) || state.schema !== 1 || !record(state.itinerary)
+  if (!record(state) || (state.schema !== 1 && (state.schema !== 2 || !metricRoute || !isExpeditionTimingRoute(routeId)))
+    || !record(state.itinerary)
     || state.itinerary.id !== routeId || (!migrating && sourceVersion !== routeVersion)
     || typeof state.destinationId !== 'string' || !destination
     || !hasBody(state.destinationId) || !Number.isSafeInteger(state.routeIndex)
@@ -296,10 +319,32 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       && (!Number.isInteger(state.camera.rollQuarterTurns)
         || (state.camera.rollQuarterTurns as number) < 0
         || (state.camera.rollQuarterTurns as number) > 3))
-    || !record(state.phase) || !duration(state.phase.duration)
+    || !record(state.phase) || !duration(state.phase.duration, state.schema === 2
+      ? state.phase.kind === 'cruise' ? REACH_TIMING_LIMITS.cruise
+        : state.phase.kind === 'dwell' ? REACH_TIMING_LIMITS.dwell : REACH_TIMING_LIMITS.legacy
+      : REACH_TIMING_LIMITS.legacy)
     || !progress(state.phase.elapsed, state.phase.duration)) return null;
 
   const phase = state.phase;
+  const recipe = timingRecipe(state.destinationId);
+  if (state.schema === 2) {
+    const timing = state.timing;
+    if (!record(timing) || timing.contract !== 2 || timing.configSchemaVersion !== 1
+      || !timingId(timing.profileId) || !timingId(timing.configRevision) || !timingId(timing.seed)) return null;
+    const hasRecipe = phase.kind === 'binary' || phase.kind === 'demonstration'
+      || (phase.kind === 'dwell' && phase.completedDemonstration !== 0);
+    if (hasRecipe ? !recipe || !record(timing.recipe) || timing.recipe.recipeId !== recipe.recipeId
+      || timing.recipe.revision !== recipe.revision : timing.recipe !== undefined) return null;
+    if (phase.kind === 'observe') return null;
+    if (phase.kind === 'demonstration' && (state.destinationId === 'alpha-centauri-ab'
+      || phase.duration !== recipe?.seconds)) return null;
+    if (phase.kind === 'dwell' && phase.completedDemonstration !== 0
+      && (!recipe || phase.completedDemonstration !== recipe.seconds || !canHoldTimingEndpoint(recipe))) return null;
+    if (phase.kind === 'dwell' && phase.completedDemonstration === 0 && recipe) return null;
+  } else if (Object.hasOwn(state, 'timing') || phase.kind === 'demonstration' || phase.kind === 'dwell') return null;
+  if (phase.kind === 'observe' && state.destinationId === 'sgra'
+    && (productionRoute || (!Array.isArray(routeInput) && (routeInput as ReachRoute).preserveV17Presentation))
+    && phase.duration !== recipe?.seconds) return null;
   const cruiseOffset = (value: unknown): value is Vec3 => metricRoute
     ? isReachBoundedVector(value, REACH_MAX_CRUISE_OFFSET_KM) : interstellarVec3(value, coordinateLimit);
   const active = phase.kind === 'departure' || phase.kind === 'cruise';
@@ -368,8 +413,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || state.camera.referenceId !== (pointDestination ? 'sun' : expectedBodyId)) return null;
   const binaryTargets = [ALPHA_BARY_ID, `s${ALPHA_A_INDEX}-star`, `s${ALPHA_B_INDEX}-star`];
   if (phase.kind !== 'binary' && state.camera.targetId !== expectedBodyId) return null;
-  if (phase.kind !== 'observe' && state.camera.autoOrbit !== 0) return null;
-  if (phase.kind === 'observe') {
+  if (phase.kind !== 'observe' && phase.kind !== 'dwell' && state.camera.autoOrbit !== 0) return null;
+  if (phase.kind === 'observe' || phase.kind === 'dwell' || phase.kind === 'demonstration') {
     if (destination.profile === 'moon' || state.camera.flight !== null) return null;
   } else if (phase.kind === 'flyby') {
     if (destination.profile !== 'moon' || phase.bodyId !== state.destinationId
@@ -395,7 +440,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   } else if (phase.kind === 'cruise') {
     const flight = state.camera.flight;
     if (!record(flight) || flight.targetId !== expectedBodyId
-      || !duration(flight.duration) || !progress(flight.elapsed, flight.duration)
+      || !duration(flight.duration, REACH_TIMING_LIMITS.cruise) || !progress(flight.elapsed, flight.duration)
       || flight.duration !== phase.duration || flight.elapsed !== phase.elapsed
       || !cruiseOffset(flight.startOffset) || flight.startOffset.every(n => n === 0)
       || !unit(flight.endDirection)
@@ -518,5 +563,6 @@ export function inspectReachJourneyStore(store: ReachJourneyStore, route: ReachR
 }
 
 export function saveReachJourney(store: ReachJourneyStore, state: ReachJourneyState): boolean {
+  if (state.schema === 2 && !isExpeditionTimingRoute(state.itinerary.id)) return false;
   try { store.write(JSON.stringify(state)); return true; } catch { return false; }
 }
