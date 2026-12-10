@@ -63,7 +63,7 @@ import { isReachV16Stage2Encounter, REACH_V16_STAGE2_LANDMARKS } from './reach/R
 import { REACH_STAGE2_LANDMARKS } from './reach/ReachStage2';
 import { reachEncounterEase, REACH_STAGE1_LANDMARKS } from './reach/ReachStage1';
 import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
-import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget } from './reach/ReachPanorama';
+import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
 import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, saveReachJourney, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
 import { ReachTiming } from './reach/ReachTiming';
@@ -127,6 +127,11 @@ if ((reachParams.has('reachRecipeChannel') || reachEndpointReview !== null)
     || (reachEndpointReview !== null && !/^[a-z0-9-]+@[1-9]\d*(,[a-z0-9-]+@[1-9]\d*)*$/.test(reachEndpointReview))))
   throw new Error('Recipe review requires the isolated D-H timing host in screensaver mode');
 if (reachEndpointReview !== null) enableSyntheticEndpointReview(reachEndpointReview.split(','));
+// Stage 04A-R isolated candidate: `reachInitialReadiness=1` also waits, at startup only, for the restored
+// scene's essential visible resources (REACH_INITIAL_READINESS_MS). Development only; never set by the host.
+const REACH_INITIAL_READINESS = reachParams.get('reachInitialReadiness') === '1';
+if (REACH_INITIAL_READINESS && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'))
+  throw new Error('The initial readiness candidate requires the isolated D-H timing host in screensaver mode');
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
@@ -210,6 +215,12 @@ if (REACH_SURFACE_PREVIEW && (new URLSearchParams(window.location.search).get('p
 const REACH_ROUTE = REACH_PREVIEW_ROUTE ?? (REACH_PILOT ? REACH_PROXIMA_PILOT : REACH_PRODUCTION_ROUTE);
 /** Upper bound on waiting for startup program preparation before the first frame. */
 const REACH_STARTUP_PREPARATION_MS = 2500;
+/**
+ * Stage 04A-R candidate: upper bound on the whole initial wait when the restored scene's essential
+ * resources (an irregular nucleus, a lensing program) are included. At the bound the first frame starts
+ * anyway and the resources arrive as they do today.
+ */
+const REACH_INITIAL_READINESS_MS = 8000;
 const REACH_SPATIAL_ENCOUNTERS = REACH_MODE && REACH_ROUTE.stops.some(stop => stop.developerEncounter);
 const REACH_SPATIAL_LANDMARKS = REACH_SPATIAL_ENCOUNTERS
   ? [...REACH_STAGE1_LANDMARKS, ...REACH_STAGE2_LANDMARKS, ...REACH_STAGE3_LANDMARKS,
@@ -631,23 +642,64 @@ class App implements UIHost {
     }
     const scenePrograms = REACH_MODE && !REACH_FLICKER ? this.engine.prepareScenePrograms() : null;
     const layerPrograms = this.developerEncounterView?.preparation;
-    const startup = scenePrograms && layerPrograms ? Promise.all([scenePrograms, layerPrograms]) : scenePrograms;
+    const essentials = this.initialSceneEssentials();
+    const programs = scenePrograms && layerPrograms ? Promise.all([scenePrograms, layerPrograms]) : scenePrograms;
+    // Essentials settle false when unavailable (disposed shape, failed or superseded lensing compile).
+    const essentialsReady = essentials.length
+      ? Promise.all(essentials.map(([, ready]) => ready)).then((settled) => settled.every(Boolean)) : null;
+    const startup: Promise<unknown> | null = programs && essentialsReady ? Promise.all([programs, essentialsReady]) : programs;
+    const bound = essentials.length ? REACH_INITIAL_READINESS_MS : REACH_STARTUP_PREPARATION_MS;
+    if (essentials.length) {
+      renderReadiness.mark('initial-scene', 'requested');
+      renderReadiness.note('initial-scene', 'essentials', essentials.map(([name]) => name).join(','));
+      renderReadiness.note('initial-scene', 'boundMs', bound);
+    }
     if (!startup) start();
     else {
       const started = performance.now();
       renderReadiness.mark('startup-programs', 'requested');
       let begun = false;
-      const begin = (reason: string): void => {
+      const begin = (reason: string, essentialsAvailable = false): void => {
         if (begun) return;
         begun = true;
         renderReadiness.mark('startup-programs', 'program-ready');
         renderReadiness.note('startup-programs', 'waitMs', performance.now() - started);
         renderReadiness.note('startup-programs', 'reason', reason);
+        if (essentials.length) {
+          // resource-ready only when every essential is actually drawable. A timeout, an error or an
+          // unavailable essential releases the gate and is recorded by the reason note alone.
+          const ready = reason === 'ready' && essentialsAvailable;
+          if (ready) renderReadiness.mark('initial-scene', 'resource-ready');
+          renderReadiness.note('initial-scene', 'reason', reason === 'ready' && !ready ? 'unavailable' : reason);
+          renderReadiness.note('initial-scene', 'waitMs', performance.now() - started);
+        }
         start();
       };
-      const timer = window.setTimeout(() => begin('timeout'), REACH_STARTUP_PREPARATION_MS);
-      startup.then(() => { window.clearTimeout(timer); begin('ready'); }, () => { window.clearTimeout(timer); begin('error'); });
+      const timer = window.setTimeout(() => begin('timeout'), bound);
+      startup.then((settled) => {
+        window.clearTimeout(timer);
+        begin('ready', essentialsReady !== null && Array.isArray(settled) && settled[1] === true);
+      }, () => { window.clearTimeout(timer); begin('error'); });
     }
+  }
+
+  /**
+   * Stage 04A-R candidate (`reachInitialReadiness=1`, isolated timing host only): essential visible
+   * resources of the restored scene that the first frame should wait for, bounded by
+   * REACH_INITIAL_READINESS_MS. Only at application startup, only on the primary, and only at the
+   * destination (not during cruise, whose subject is far away). Optional resources never block.
+   * Nothing here advances or reads a voyage clock; the director starts with the first frame.
+   */
+  private initialSceneEssentials(): [string, Promise<boolean>][] {
+    if (!REACH_INITIAL_READINESS || !this.reach || this.panorama?.isPrimaryDisplay === false
+      || this.reach.countdown.phase === 'NEXT') return [];
+    const out: [string, Promise<boolean>][] = [];
+    const target = this.reach.cameraTargetId;
+    const irregular = this.bodies.irregularReady(target);
+    if (irregular) out.push(['irregular:' + target, irregular]);
+    const lensing = this.lensingStops.has(this.reach.countdown.destinationId) ? this.engine.lensingReady : null;
+    if (lensing) out.push(['lensing-program', lensing]);
+    return out;
   }
 
   private developerEncounterTarget(targetId: string | undefined) {
@@ -1702,6 +1754,12 @@ class App implements UIHost {
     if (this.reachTestStatus) this.reachTestStatus.textContent = this.reachQueueError;
   }
 
+  /** Panorama frame fields for the primary's body presentation turn; identical to Stage 04A during a dwell. */
+  private panoramaBodyTurn(turn: { bodyId?: string; degrees: number } | null): Pick<ReachPanoramaFrame, 'observationTurn' | 'observationTurnBodyId'> {
+    if (!turn) return {};
+    return turn.bodyId === undefined ? { observationTurn: turn.degrees } : { observationTurn: turn.degrees, observationTurnBodyId: turn.bodyId };
+  }
+
   private frame = (now: number): void => {
     if (!REACH_FLICKER) requestAnimationFrame(this.frame);
     if ((this.developerEncounterView || REACH_ROUTE.stops.some(stop => stop.legacyMaintenance))
@@ -1807,7 +1865,7 @@ class App implements UIHost {
         destinationId: countdown.destinationId, phase: countdown.phase, secondsLeft: countdown.secondsLeft,
         compositionShiftX: this.compositionShiftX,
         encounterProgress: this.reach.encounterProgress,
-        ...(this.reach.encounterObservationTurn ? { observationTurn: this.reach.encounterObservationTurn } : {}),
+        ...this.panoramaBodyTurn(this.reach.bodyPresentationTurn),
         cruiseElapsed: this.reach.cruiseElapsed,
       });
     }
@@ -1870,11 +1928,12 @@ class App implements UIHost {
     this.updateFill(dt);
     const g = this.ghost;
     const bodyTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
+    const bodyTurn = shared ? shared.observationTurn ? { degrees: shared.observationTurn, bodyId: shared.observationTurnBodyId } : null
+      : this.reach?.bodyPresentationTurn ?? null;
     for (const { id } of REACH_ROUTE_BODIES) {
       const body = this.universe.get(id);
       if (body) turnReachV17Body(id, bodyTargetId, shared?.encounterProgress ?? this.reach?.encounterProgress ?? 0,
-        _bodyToSun.copy(body.position).sub(star.position), body.rotation,
-        shared ? shared.observationTurn ?? 0 : this.reach?.encounterObservationTurn ?? 0);
+        _bodyToSun.copy(body.position).sub(star.position), body.rotation, bodyTurn?.degrees ?? 0, bodyTurn?.bodyId);
     }
     const bodiesStarted = this.arrivalTrace ? performance.now() : 0;
     this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height, fovRad, star.position, star.radius, this.sunColor, this.time.t / 3600, {

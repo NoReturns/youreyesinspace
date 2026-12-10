@@ -33,6 +33,7 @@ import { isReachV14Stage3Encounter, REACH_V14_STAGE3_LANDMARKS } from './ReachV1
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS } from './ReachV14Stage4';
 import { isReachV15Encounter, REACH_V15_LANDMARKS } from './ReachV15Preview';
 import { isReachV17Encounter, REACH_V17_LANDMARKS } from './ReachV17';
+import { isReachV17Body } from './ReachV17Stage3';
 import { isReachV16Encounter, REACH_V16_LANDMARKS } from './ReachV16Stage1';
 import { isReachV16Stage2Encounter, REACH_V16_STAGE2_LANDMARKS } from './ReachV16Stage2';
 import { isReachV16Stage3Encounter, REACH_V16_STAGE3_LANDMARKS } from './ReachV16Stage3';
@@ -142,6 +143,11 @@ export interface ReachTimingCheckpoint {
   profileId: string;
   configRevision: string;
   seed: string;
+  /**
+   * The executable recipe of the authored visit in progress (binary, demonstration, dwell) or, on a
+   * departure or cruise, of the incoming visit, pinned when its leg was established (Stage 04A-R). Absent on
+   * a departure or cruise = a legacy unpinned leg, which selects its revision at arrival on the current channel.
+   */
   recipe?: TimingRecipe;
 }
 
@@ -155,7 +161,9 @@ export type JourneyPhase =
   | ({ kind: 'dwell'; completedDemonstration: number } & TimedPhase)
   | ({ kind: 'flyby'; bodyId: string; offset: Vec3; orientation: Quat; up: Vec3 } & TimedPhase)
   | ({ kind: 'departure'; sourceId: string; nextId: string; offset: Vec3; orientation: Quat;
-       up: Vec3; orbitRate: number; radialSpeed: number; endRadius: number } & TimedPhase)
+       up: Vec3; orbitRate: number; radialSpeed: number; endRadius: number;
+       /** Held presentation turn of the departing body, degrees in (-180, 180]; absent = none (Stage 04A-R). */
+       bodyTurn?: number } & TimedPhase)
   | ({ kind: 'cruise' } & TimedPhase)
   | ({ kind: 'binary'; shot: string; entryPosition: Vec3; entryTarget: Vec3;
        side: Vec3; up: Vec3 } & TimedPhase);
@@ -174,6 +182,8 @@ export interface ReachFlightState {
   cinematicCruise?: boolean;
   /** Signed local-view roll added over this cruise; absent in older checkpoints. */
   rollDelta?: number;
+  /** Held presentation turn of the departed body until it is invisible; absent = none (Stage 04A-R). */
+  bodyTurn?: number;
 }
 
 export interface ReachJourneyState {
@@ -336,13 +346,22 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || !timingId(timing.profileId) || !timingId(timing.configRevision) || !timingId(timing.seed)) return null;
     const hasRecipe = phase.kind === 'binary' || phase.kind === 'demonstration'
       || (phase.kind === 'dwell' && phase.completedDemonstration !== 0);
-    // Dispatch on the saved revision. An unknown or unavailable revision fails closed (the caller
-    // protects the original bytes); the newest revision is never substituted.
-    executable = hasRecipe && record(timing.recipe) && timing.recipe.recipeId === recipeIdFor(state.destinationId)
-      ? recipeRevision(timing.recipe as unknown as TimingRecipe, state.destinationId) : undefined;
-    recipe = executable && { recipeId: executable.recipeId, revision: executable.revision,
-      seconds: executable.demonstrationSeconds };
-    if (hasRecipe ? !executable : timing.recipe !== undefined) return null;
+    // Stage 04A-R: a departure or cruise may pin its incoming visit's recipe. The pin must name the recipe
+    // of the stop the leg arrives at and an executable revision of it. Absent: legacy unpinned leg.
+    const pinTarget = phase.kind === 'departure' ? phase.nextId : phase.kind === 'cruise' ? state.destinationId : undefined;
+    if (timing.recipe !== undefined && typeof pinTarget === 'string') {
+      if (!record(timing.recipe) || recipeIdFor(pinTarget) === undefined
+        || timing.recipe.recipeId !== recipeIdFor(pinTarget) || Object.keys(timing.recipe).length !== 2
+        || !recipeRevision(timing.recipe as unknown as TimingRecipe, pinTarget)) return null;
+    } else {
+      // Dispatch on the saved revision. An unknown or unavailable revision fails closed (the caller
+      // protects the original bytes); the newest revision is never substituted.
+      executable = hasRecipe && record(timing.recipe) && timing.recipe.recipeId === recipeIdFor(state.destinationId)
+        ? recipeRevision(timing.recipe as unknown as TimingRecipe, state.destinationId) : undefined;
+      recipe = executable && { recipeId: executable.recipeId, revision: executable.revision,
+        seconds: executable.demonstrationSeconds };
+      if (hasRecipe ? !executable : timing.recipe !== undefined) return null;
+    }
     if (phase.kind === 'observe') return null;
     if (phase.kind === 'demonstration' && (state.destinationId === 'alpha-centauri-ab'
       || phase.duration !== recipe?.seconds)) return null;
@@ -354,6 +373,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   if (phase.kind === 'observe' && state.destinationId === 'sgra'
     && (productionRoute || (!Array.isArray(routeInput) && (routeInput as ReachRoute).preserveV17Presentation))
     && phase.duration !== recipe?.seconds) return null;
+  // Stage 04A-R: a held body turn exists only on timing checkpoints, for a departed irregular encounter body.
+  const bodyTurn = (value: unknown, source: ReachRouteStop | undefined): boolean => state.schema === 2
+    && finite(value) && value !== 0 && value > -180 && value <= 180
+    && source !== undefined && isReachV17Body(source.developerEncounter);
   const cruiseOffset = (value: unknown): value is Vec3 => metricRoute
     ? isReachBoundedVector(value, REACH_MAX_CRUISE_OFFSET_KM) : interstellarVec3(value, coordinateLimit);
   const active = phase.kind === 'departure' || phase.kind === 'cruise';
@@ -445,6 +468,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || (metricRoute ? phase.endRadius > phaseOffsetLimit
         || !duration(phase.duration) || phase.radialSpeed < 0 || phase.radialSpeed * phase.duration > phaseOffsetLimit
         : phase.endRadius >= phaseOffsetLimit)
+      || (Object.hasOwn(phase, 'bodyTurn') && !bodyTurn(phase.bodyTurn, destination))
       || state.camera.flight !== null) return null;
   } else if (phase.kind === 'cruise') {
     const flight = state.camera.flight;
@@ -460,7 +484,9 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || (flight.cinematicCruise !== undefined && typeof flight.cinematicCruise !== 'boolean')
       || (flight.rollDelta !== undefined && (!finite(flight.rollDelta)
         || ![-Math.PI, -Math.PI / 2, 0, Math.PI / 2, Math.PI].some(
-          (angle) => Math.abs(angle - (flight.rollDelta as number)) < 1e-9)))) return null;
+          (angle) => Math.abs(angle - (flight.rollDelta as number)) < 1e-9)))
+      || (Object.hasOwn(flight, 'bodyTurn') && !(record(state.odometer) && record(state.odometer.leg)
+        && bodyTurn(flight.bodyTurn, route.find((stop) => stop.id === (state.odometer as { leg: { fromId: unknown } }).leg.fromId))))) return null;
   } else if (phase.kind === 'binary') {
     if ((metricRoute && !(routeInput as ReachRoute).preserveV17Presentation)
       || state.destinationId !== 'alpha-centauri-ab'

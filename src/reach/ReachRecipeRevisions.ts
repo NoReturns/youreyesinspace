@@ -45,6 +45,10 @@ export interface SagittariusSequenceDefinition {
  *   so the body reaches departure in the orientation the demonstration completed with.
  * - `binary-tour` (Stage 04A, Alpha Centauri revision 3 candidate): a versioned multi-shot tour of the
  *   binary defined in its own frozen module (`tour` names it). Camera only; true radii and separation.
+ * - `body-spin` (Stage 04A-R, 67P revision 3 candidate): like `body-turn`, but the body keeps the nominal
+ *   rate `degreesPerSecond` for the whole dwell, easing in from rest and out to rest over `rampSeconds`.
+ *   The total angle is whatever that rate covers; it is never rounded to whole rotations and the rate is
+ *   never rescaled. The departure keeps the final angle (the optional checkpoint field `bodyTurn`).
  * All are functions of the dwell clock only, so a restore anywhere in a dwell is exact.
  */
 export type ObservationComposition =
@@ -53,6 +57,7 @@ export type ObservationComposition =
       readonly axis: 'camera-up' | 'destination-pole'; readonly degreesPerSecond: number;
       readonly rampSeconds: number; readonly maxDegrees?: number }
   | { readonly kind: 'body-turn'; readonly degreesPerSecond: number; readonly rampSeconds: number }
+  | { readonly kind: 'body-spin'; readonly degreesPerSecond: number; readonly rampSeconds: number }
   | { readonly kind: 'binary-tour'; readonly tour: typeof ALPHA_BINARY_TOUR_R3.id };
 
 interface RevisionBase extends TimingRecipe {
@@ -184,6 +189,13 @@ register({ ...registry.get('alpha-binary')!.get(1)!, revision: 3, status: 'candi
     + '(src/reach/recipes/AlphaBinaryTourR3.ts). Pending owner and Aster visual review.',
   observation: Object.freeze({ kind: 'binary-tour', tour: ALPHA_BINARY_TOUR_R3.id }) } as RecipeRevision);
 
+// Stage 04A-R candidate. Revision 1's demonstration unchanged, then the nucleus keeps the demonstration's
+// held rate (2.2715 deg/s, see revision 2) for the whole dwell. Revision 2 stays registered and executable.
+register({ ...registry.get('comet-67p')!.get(1)!, revision: 3, status: 'candidate',
+  provenance: 'Stage 04A-R candidate: revision 1 demonstration plus a constant nominal-rate turn of the nucleus; '
+    + 'the departure keeps the final angle (checkpoint bodyTurn). Pending owner and Aster visual review.',
+  observation: Object.freeze({ kind: 'body-spin', degreesPerSecond: 2.2715, rampSeconds: 7.28 }) } as RecipeRevision);
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -199,12 +211,14 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r';
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
   // Stage 04A review (development only): the current candidate of each pilot.
   'candidate-04a': Object.freeze({ 'comet-67p': 2, 'alpha-binary': 3, 'sagittarius-a': 2 }),
+  // Stage 04A-R review (development only): 04A plus the constant-rate 67P candidate.
+  'candidate-04a-r': Object.freeze({ 'comet-67p': 3, 'alpha-binary': 3, 'sagittarius-a': 2 }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
@@ -225,6 +239,7 @@ export function observationDegrees(observation: ObservationComposition, elapsed:
   const rate = observation.degreesPerSecond;
   const total = observation.kind === 'body-turn'
     ? 360 * Math.round(Math.abs(rate) * travel / 360) * Math.sign(rate)
+    : observation.kind === 'body-spin' ? rate * travel
     : Math.sign(rate) * Math.min(Math.abs(rate) * travel, observation.maxDegrees ?? Infinity);
   return total * covered / travel;
 }

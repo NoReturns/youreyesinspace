@@ -529,6 +529,9 @@ export class BodyView {
     this.group.add(this.beams);
   }
 
+  /** Settles true when the authored shape can be drawn, false if it is disposed first; null when none is requested. */
+  get irregularReady(): Promise<boolean> | null { return this.irregular?.whenReady ?? null; }
+
   /** Start building the authored shape now (its worker runs off the main thread). */
   requestIrregular(): void {
     const shape = this.body.data.shape;
@@ -857,6 +860,11 @@ export class BodyRenderer {
   }
 
   /** Start the shape worker for an upcoming irregular body before its first frame (cold restore). */
+  /** Settles true when body `id`'s requested authored shape can be drawn, false if disposed first; null when none is requested. */
+  irregularReady(id: string | null | undefined): Promise<boolean> | null {
+    return id ? this.byId.get(id)?.irregularReady ?? null : null;
+  }
+
   requestIrregular(id: string | null | undefined): void {
     if (id) this.byId.get(id)?.requestIrregular();
   }

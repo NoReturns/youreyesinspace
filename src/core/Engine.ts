@@ -53,6 +53,7 @@ export class Engine {
     }
   };
   private lensingState: LensingPreparationState = 'idle';
+  private lensingSettled: Promise<boolean> | null = null;
   private lensingGeneration = 0;
   private lensingDeferredSince = 0;
   private lensingProbe: Mesh | null = null;
@@ -258,6 +259,7 @@ export class Engine {
     if (!job) { this.lensingState = 'unsupported'; return; }
     this.lensingState = 'pending';
     const generation = this.lensingGeneration;
+    this.lensingSettled = job.then(() => generation === this.lensingGeneration, () => false);
     job.then(() => {
       if (generation !== this.lensingGeneration) return;
       this.lensingState = 'ready';
@@ -269,6 +271,11 @@ export class Engine {
   }
 
   get lensingPreparation(): LensingPreparationState { return this.lensingState; }
+  /**
+   * Settles true when a pending lensing program finishes compiling for the current generation, false when it
+   * fails or is superseded; null when nothing is pending.
+   */
+  get lensingReady(): Promise<boolean> | null { return this.lensingState === 'pending' ? this.lensingSettled : null; }
 
   /**
    * Whether an eligible lensing pass may draw this frame. While its program is still compiling

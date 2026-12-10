@@ -126,12 +126,13 @@ const matrix = new Matrix4();
  * agree. Before arrival it is zero, and after leaving it is complete.
  */
 export function turnReachV17Body(stopId: string, targetId: string | undefined, progress: number, sunToBody: Vector3, out: Quaternion,
-  observationTurnDeg = 0): void {
+  observationTurnDeg = 0, observationTurnBodyId?: string): void {
   const id = bodyOf(stopId);
   if (!id) return;
   const { pole, long, across } = bodyAxes(id, sunToBody, stopId === targetId ? progress : 1);
-  // An approved observation dwell may keep the body turning past the demonstration (recipe revision 2).
-  if (stopId === targetId && observationTurnDeg !== 0) {
+  // An approved observation dwell may keep the body turning past the demonstration (recipe revision 2), and a
+  // departed body may hold its final constant-rate angle (revision 3) until it is invisible. Presentation only.
+  if (stopId === (observationTurnBodyId ?? targetId) && observationTurnDeg !== 0) {
     long.applyAxisAngle(pole, observationTurnDeg * DEG);
     across.crossVectors(long, pole);
   }

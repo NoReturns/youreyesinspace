@@ -34,6 +34,8 @@ export interface ReachPanoramaFrame {
   encounterProgress?: number;
   /** Primary's observation-dwell body turn in degrees (ReachVoyageDirector.encounterObservationTurn). */
   observationTurn?: number;
+  /** Body the turn applies to when it is not the camera target (a departed body, Stage 04A-R). */
+  observationTurnBodyId?: string;
   /** Primary's authoritative cruise clock (ReachVoyageDirector.cruiseElapsed). */
   cruiseElapsed?: number;
 }
@@ -116,6 +118,8 @@ function validFrame(value: unknown): value is ReachPanoramaFrame {
       || !Number.isFinite(value.encounterProgress) || value.encounterProgress < 0 || value.encounterProgress > 1))
     || (value.observationTurn !== undefined && (typeof value.observationTurn !== 'number'
       || !Number.isFinite(value.observationTurn) || Math.abs(value.observationTurn) > 1e6))
+    || (value.observationTurnBodyId !== undefined && (typeof value.observationTurnBodyId !== 'string'
+      || value.observationTurn === undefined))
     || (value.cruiseElapsed !== undefined && (typeof value.cruiseElapsed !== 'number'
       || !Number.isFinite(value.cruiseElapsed) || value.cruiseElapsed < 0))) return false;
   return true;

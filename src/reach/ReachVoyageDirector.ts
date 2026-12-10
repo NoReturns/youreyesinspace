@@ -778,6 +778,18 @@ function smoothstep(t: number): number {
   return u * u * (3 - 2 * u);
 }
 const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
+/**
+ * A departed body's held presentation turn is released once its apparent radius, taken generously as
+ * REACH_BODY_TURN_EXTENT catalogue radii for an irregular shape, is below REACH_BODY_TURN_RESET_RADIANS:
+ * 0.05 px on a 2160-pixel-high 50 degree view, so the release cannot be seen.
+ */
+export const REACH_BODY_TURN_EXTENT = 2;
+export const REACH_BODY_TURN_RESET_RADIANS = 2e-5;
+/** A turn in degrees reduced to (-180, 180]; the body's orientation is unchanged. */
+export const reachNormalizedTurn = (degrees: number): number => {
+  const r = ((degrees % 360) + 360) % 360;
+  return r > 180 ? r - 360 : r;
+};
 const quat = (q: Quaternion): Quat => [q.x, q.y, q.z, q.w];
 
 /** A stable, evenly distributed choice for each directed leg and completed journey. */
@@ -806,8 +818,20 @@ export class ReachVoyageDirector {
   private timingSeed = '';
   private timingCheckpoint: ReachTimingCheckpoint | undefined;
   private timingResolution: TimingResolution | undefined;
+  /**
+   * The authored recipe of the current visit, or, during a departure and the cruise that follows, of the
+   * incoming visit (Stage 04A-R pinning). Selected once when the incoming leg is established and
+   * authoritative through departure, cruise, arrival, demonstration and observation. Undefined for
+   * unauthored stops and for legacy unpinned legs, which select at arrival on the current channel.
+   */
   private activeRecipe: TimingRecipe | undefined;
   private completedDemonstration = 0;
+  /**
+   * Presentation-only orientation the departing body keeps after a constant-rate observation (`body-spin`):
+   * its final observation angle, held through the departure and early cruise until the body is far below a
+   * pixel. Independent of the body's scientific rotation and ephemeris. Null otherwise (historical).
+   */
+  private sourceTurn: { bodyId: string; degrees: number } | null = null;
 
   get resolvedTiming(): TimingResolution | undefined { return this.timingResolution; }
 
@@ -827,7 +851,7 @@ export class ReachVoyageDirector {
       scientificBasis: activeLeg?.snapshot?.basis,
       event: phase !== 'departure' && (activeLeg || arriving) ? 'arrival' : undefined,
       encounterId: current.developerEncounter,
-      authoredRecipe: this.activeRecipe ?? this.expeditionTiming.selectRecipe(current.id),
+      authoredRecipe: this.recipeFor(current),
       direction, seed: this.timingSeed, cycle: this.roundTripCount, completedDemonstration,
       routeId: this.route.id,
     });
@@ -906,8 +930,20 @@ export class ReachVoyageDirector {
   get encounterObservationTurn(): number {
     const observation = this.stage === 'observe' && this.completedDemonstration > 0
       ? this.activeRevision?.observation : undefined;
-    return observation?.kind === 'body-turn'
+    return observation?.kind === 'body-turn' || observation?.kind === 'body-spin'
       ? observationDegrees(observation, this.observeDuration - this.observeLeft, this.observeDuration) : 0;
+  }
+  /**
+   * The presentation turn to apply to a visited body this frame. During an observation dwell it is the
+   * dwell turn, applied to the camera target as before (`bodyId` absent). During the departure and early
+   * cruise after a `body-spin` observation it is the held final angle of the departed body.
+   */
+  get bodyPresentationTurn(): { bodyId?: string; degrees: number } | null {
+    if (this.stage === 'observe') {
+      const degrees = this.encounterObservationTurn;
+      return degrees ? { degrees } : null;
+    }
+    return (this.stage === 'departure' || this.stage === 'cruise') && this.sourceTurn ? { ...this.sourceTurn } : null;
   }
   get encounterProgress(): number | undefined {
     if (!this.stops[this.stop].developerEncounter) return undefined;
@@ -1139,7 +1175,8 @@ export class ReachVoyageDirector {
       phase = { kind: 'departure', sourceId: d.source.id, nextId: this.stops[d.next].id,
         offset: vec(d.offset), orientation: quat(d.orientation), up: vec(d.up),
         orbitRate: d.orbitRate, radialSpeed: d.radialSpeed, endRadius: d.endRadius,
-        elapsed: d.elapsed, duration: d.duration };
+        elapsed: d.elapsed, duration: d.duration,
+        ...(this.sourceTurn ? { bodyTurn: this.sourceTurn.degrees } : {}) };
     } else {
       const ap = c.autopilot;
       if (!ap || (ap.kind !== 'goto' && ap.kind !== 'gotoPoint')
@@ -1150,11 +1187,14 @@ export class ReachVoyageDirector {
         startOrientation: quat(ap.q0), up: ap.up1 ? vec(ap.up1) : null,
         gentleStart: ap.gentleStart ?? false, cinematicCruise: ap.cinematicCruise ?? false };
       if (ap.rollDelta !== undefined) flight.rollDelta = ap.rollDelta;
+      if (this.sourceTurn) flight.bodyTurn = this.sourceTurn.degrees;
     }
     return {
       schema: this.timingCheckpoint ? 2 : 1,
       ...(this.timingCheckpoint ? { timing: { ...this.timingCheckpoint,
-        ...(this.activeRecipe && (phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell')
+        // The visit's recipe, or during departure and cruise the pinned recipe of the incoming visit.
+        ...(this.activeRecipe && (phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell'
+          || phase.kind === 'departure' || phase.kind === 'cruise')
           ? { recipe: this.activeRecipe } : {}) } } : {}),
       itinerary: { id: this.route.id, version: this.route.version },
       ...(this.completedDistanceParts ? { metric: REACH_RECALIBRATED_METRIC } : {}),
@@ -1201,6 +1241,14 @@ export class ReachVoyageDirector {
     c.quaternion.fromArray(saved.camera.orientation);
     c.setReference(this.body(saved.camera.referenceId));
     const current = this.stops[this.stop];
+    this.timingCheckpoint = saved.timing;
+    this.activeRecipe = saved.timing?.recipe;
+    // Fail closed: a saved visit (or a pinned incoming visit) runs only its own executable revision, never
+    // a substitute. A departure's pin belongs to the stop it is leaving for. Set before the cruise flight is
+    // rebuilt below, because its aim comes from the pinned revision's opening pose.
+    const recipeTarget = saved.phase.kind === 'departure' ? saved.phase.nextId : current.id;
+    if (this.activeRecipe && !recipeRevision(this.activeRecipe, recipeTarget))
+      throw new Error('Unavailable recipe revision ' + this.activeRecipe.recipeId + '@' + this.activeRecipe.revision);
     const point = this.point(current);
     c.target = point ? null : this.body(saved.camera.targetId);
     c.anchor = point && saved.phase.kind !== 'cruise'
@@ -1229,11 +1277,10 @@ export class ReachVoyageDirector {
     } : null;
 
     const phase = saved.phase;
-    this.timingCheckpoint = saved.timing;
-    this.activeRecipe = saved.timing?.recipe;
-    // Fail closed: a saved visit runs only its own executable revision, never a substitute.
-    if (this.activeRecipe && !recipeRevision(this.activeRecipe, current.id))
-      throw new Error('Unavailable recipe revision ' + this.activeRecipe.recipeId + '@' + this.activeRecipe.revision);
+    this.sourceTurn = phase.kind === 'departure' && phase.bodyTurn !== undefined
+      ? { bodyId: phase.sourceId, degrees: phase.bodyTurn }
+      : phase.kind === 'cruise' && flight?.bodyTurn !== undefined && this.leg
+        ? { bodyId: this.leg.fromId, degrees: flight.bodyTurn } : null;
     this.completedDemonstration = phase.kind === 'dwell' ? phase.completedDemonstration : 0;
     this.stage = phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell' ? 'observe' : phase.kind;
     if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
@@ -1285,8 +1332,18 @@ export class ReachVoyageDirector {
     this.rollQuarterTurns = 0;
   }
 
+  /**
+   * The recipe a visit to `stop` runs: the pinned recipe when it names this stop's recipe, otherwise the
+   * channel's choice for a new visit. The second case is the historical behavior of legacy unpinned legs.
+   * A pinned recipe is returned even when unavailable, so its consumers fail closed instead of substituting.
+   */
+  private recipeFor(stop: ReachStop): TimingRecipe | undefined {
+    if (this.activeRecipe && this.activeRecipe.recipeId === recipeIdFor(stop.id)) return this.activeRecipe;
+    return this.expeditionTiming?.selectRecipe(stop.id);
+  }
+
   private beginDemonstration(): number | undefined {
-    const recipe = this.expeditionTiming?.selectRecipe(this.stops[this.stop].id);
+    const recipe = this.expeditionTiming ? this.recipeFor(this.stops[this.stop]) : undefined;
     if (!recipe) return undefined;
     this.activeRecipe = { recipeId: recipe.recipeId, revision: recipe.revision };
     return this.resolveTiming('demonstration');
@@ -1342,7 +1399,9 @@ export class ReachVoyageDirector {
     if (this.stage === 'departure') { this.updateDeparture(dt); return; }
     if (this.stage === 'flyby') { this.updateFlyby(dt); return; }
     if (this.stage === 'cruise') {
+      if (this.sourceTurn && !this.sourceTurnVisible()) this.sourceTurn = null;
       if (this.camera.autopilot) return;
+      this.sourceTurn = null;
       if (this.point(this.stops[this.stop])) this.camera.setReference(this.universe.star);
       if (this.leg && this.leg.toId === this.stops[this.stop].id) {
         if (this.completedEstimatedLegs !== undefined && this.leg.snapshot?.basis !== 'evaluated') {
@@ -1399,6 +1458,8 @@ export class ReachVoyageDirector {
         return;
       }
       if (stop.profile === 'moon') {
+        // A flyby has no demonstration; a pin cannot apply to it.
+        this.activeRecipe = undefined;
         const body = this.body(stop.id);
         this.flyby = {
           body, offset: new Vector3().subVectors(this.camera.position, body.position),
@@ -1541,9 +1602,15 @@ export class ReachVoyageDirector {
     this.leg = this.makeLeg(this.stops[this.stop].id, this.stops[next].id);
     const offset = new Vector3().subVectors(this.camera.position, source.position);
     const isMoon = this.stops[this.stop].profile === 'moon';
+    // A constant-rate observation leaves the body at its final angle; the departure keeps it.
+    const spin = this.stage === 'observe' && this.activeRevision?.observation.kind === 'body-spin'
+      ? reachNormalizedTurn(this.encounterObservationTurn) : 0;
+    this.sourceTurn = spin ? { bodyId: source.id, degrees: spin } : null;
     this.activeRecipe = undefined;
     this.completedDemonstration = 0;
     const duration = this.resolveTiming('departure') ?? this.timing.departure(this.stops[this.stop]);
+    // Pin the incoming visit's recipe now that its leg is established (Stage 04A-R).
+    this.activeRecipe = this.expeditionTiming?.selectRecipe(this.stops[next].id);
     this.departure = {
       source, next, offset,
       orientation: this.camera.quaternion.clone(),
@@ -1625,7 +1692,7 @@ export class ReachVoyageDirector {
     const binarySeparation = companion && primary ? companion.position.distanceTo(primary.position) : 0;
     const sagittarius = this.isSagittariusEncounter(stop)
       ? new ReachSagittariusPreview(destination!, this.camera,
-        this.sagittariusSequence(this.expeditionTiming?.selectRecipe(stop.id))) : null;
+        this.sagittariusSequence(this.recipeFor(stop))) : null;
     const sagittariusOffset = sagittarius?.entryOffset;
     const pointVantage = point || stop.developerEncounter ? this.pointVantage(stop, fromDestination) : null;
     const pair = stop.legacyMaintenance && stop.blackHolePresentation
@@ -1803,10 +1870,16 @@ export class ReachVoyageDirector {
    * Undefined for revision 1, which runs the accepted encounter pose code.
    */
   private spatialCamera(stop: Stop): SpatialCameraDefinition | undefined {
-    const visiting = this.stops[this.stop] === stop && this.activeRecipe !== undefined;
-    const revision = visiting ? this.activeRevision
-      : recipeRevision(this.expeditionTiming?.selectRecipe(stop.id), stop.id);
+    const revision = recipeRevision(this.recipeFor(stop), stop.id);
     return revision?.kind === 'spatial' ? revision.camera : undefined;
+  }
+
+  /** Whether the departed body could still cover any visible fraction of a pixel (see sourceTurn). */
+  private sourceTurnVisible(): boolean {
+    const body = this.sourceTurn && this.universe.get(this.sourceTurn.bodyId);
+    if (!body) return false;
+    const distance = this.camera.position.distanceTo(body.position);
+    return distance <= 0 || REACH_BODY_TURN_EXTENT * body.radius / distance >= REACH_BODY_TURN_RESET_RADIANS;
   }
 
   private updateDeveloperPose(stop: Stop, progress: number): void {

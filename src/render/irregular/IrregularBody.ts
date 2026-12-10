@@ -32,6 +32,12 @@ export class IrregularBody {
   private readonly started = performance.now();
   private emerging = 0;
   private ready = false;
+  private settleReady!: (drawable: boolean) => void;
+  /**
+   * Settles once the surface can be drawn (true), or with false when the body is disposed first, so a
+   * waiter is released without mistaking an unavailable shape for a ready one (Stage 04A-R initial readiness).
+   */
+  readonly whenReady = new Promise<boolean>((resolve) => { this.settleReady = resolve; });
   private disposed = false;
   private readonly half: Vector3;
   private readonly shadowScene = new Scene();
@@ -77,8 +83,14 @@ export class IrregularBody {
   /** Build at once. A last resort, because it stops the picture: only where no worker runs or it never answers. */
   finish(): void {
     if (!this.mesh && !this.disposed) this.adopt(meshIrregularShape(IRREGULAR_SHAPES[this.id]));
-    if (!this.ready) renderReadiness.note(`irregular:${this.id}`, 'programReason', 'finish');
+    if (!this.ready && !this.disposed) {
+      // The synchronous fallback is drawable now: record it like the other settle reasons, so observation
+      // readiness (which needs program-ready) is not left unestablished on the missing-worker path.
+      renderReadiness.mark(`irregular:${this.id}`, 'program-ready');
+      renderReadiness.note(`irregular:${this.id}`, 'programReason', 'finish');
+    }
     this.ready = true;
+    this.settleReady(!this.disposed);
   }
 
   /** The surface is compiled and can be drawn. */
@@ -111,6 +123,7 @@ export class IrregularBody {
     const settle = (reason: string): void => {
       if (this.ready || this.disposed) return;
       this.ready = true;
+      this.settleReady(true);
       renderReadiness.mark(`irregular:${this.id}`, 'program-ready');
       renderReadiness.note(`irregular:${this.id}`, 'programMs', performance.now() - adopted);
       renderReadiness.note(`irregular:${this.id}`, 'programReason', reason);
@@ -150,6 +163,7 @@ export class IrregularBody {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.settleReady(false);
     this.worker?.terminate();
     this.worker = null;
     window.clearTimeout(this.timer);
