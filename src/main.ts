@@ -30,6 +30,8 @@ import { ReachVoyageDirector, REACH_ALPHA_DESTINATION_ID, REACH_PRODUCTION_ROUTE
   reachDestinationQueueRoute, reachDestinationTestRoute, reachPreviewRoute } from './reach/ReachVoyageDirector';
 import { destinationRef, destinationSystem, reachPilotStarAppearance, reachStarVisualDrift, REACH_PROXIMA_PILOT } from './reach/ReachDestinations';
 import { ReachCountdownOverlay, readCountdownContract } from './reach/ReachCountdownOverlay';
+import { observationMilestones, observationResources } from './reach/ReachObservationReadiness';
+import { RECIPE_CHANNELS, recipeRevision, type RecipeChannel } from './reach/ReachRecipeRevisions';
 import { ReachScaleComparison, scalePreviewEnabled } from './reach/ReachScaleComparison';
 import { ReachOdometerOverlay, readOdometerContract } from './reach/ReachOdometer';
 import { LANDMARK_IMAGES, NGC1850_IMAGE } from './data/landmarkImages';
@@ -121,7 +123,7 @@ const reachRecipeChannel = reachParams.get('reachRecipeChannel') ?? 'accepted';
 const reachEndpointReview = reachParams.get('reachEndpointReview');
 if ((reachParams.has('reachRecipeChannel') || reachEndpointReview !== null)
   && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'
-    || (reachRecipeChannel !== 'accepted' && reachRecipeChannel !== 'candidate')
+    || !(RECIPE_CHANNELS as readonly string[]).includes(reachRecipeChannel)
     || (reachEndpointReview !== null && !/^[a-z0-9-]+@[1-9]\d*(,[a-z0-9-]+@[1-9]\d*)*$/.test(reachEndpointReview))))
   throw new Error('Recipe review requires the isolated D-H timing host in screensaver mode');
 if (reachEndpointReview !== null) enableSyntheticEndpointReview(reachEndpointReview.split(','));
@@ -512,6 +514,7 @@ class App implements UIHost {
           inspect: () => ({ ...timingDevelopment.status, phase: this.reach!.capture().phase,
             savedTiming: this.reach!.capture().timing, resolved: this.reach!.resolvedTiming,
             recipe: this.reach!.activeRecipeKey, observationTurn: this.reach!.encounterObservationTurn,
+            observationSegment: this.reach!.observationSegment, hud: document.getElementById('reach-countdown')?.textContent ?? null,
             route: route.id }),
           reload: () => timingDevelopment.reload(),
           seekNext: () => this.seekReachTimingBoundary(),
@@ -2322,32 +2325,44 @@ class App implements UIHost {
     if (renderReadiness.enabled && eligible) this.markLensingReadiness(best, fovRad, phase);
   }
 
-  /** Development milestones for the lensed subject (geometric thresholds, not visual judgment). */
   /**
-   * Stage 03 development instrumentation for an approved observation dwell: measured screen geometry
-   * of the observed subject (off-axis angle and apparent extent), sampled once per second. Observes only.
+   * Development instrumentation for an approved observation dwell (Stage 03; milestones renamed and
+   * resource readiness added in Stage 04A). Measures the observed subject's screen geometry (off-axis
+   * angle and apparent extent, sampled once per second) and reads the existing resource subjects, so
+   * `framed` (geometry) can never stand in for `resource-ready` or `visible` (renderer state).
+   * Observes only: it requests nothing and never moves voyage time.
    */
   private markObservationReadiness(fovRad: number): void {
     const dwell = this.reach!.observationDwell;
     if (!dwell) return;
     const subject = 'observation:' + dwell.key;
-    renderReadiness.mark(subject, 'eligible');
     const target = this.universe.get(this.reach!.cameraTargetId);
-    if (!target) return;
-    const a = this.universe.get(`s${ALPHA_A_INDEX}-star`), b = this.universe.get(`s${ALPHA_B_INDEX}-star`);
-    // A barycenter has no extent; the observed system is the pair it frames. A black hole is seen as
-    // its disc or shadow, measured as in markLensingReadiness.
-    const look = target.data.appearance;
-    const extent = look.kind === 'blackhole' ? target.radius * (look.disk.brightness > 0 ? look.disk.outer : 2.6)
-      : target.radius > 0 ? target.radius : a && b ? a.position.distanceTo(b.position) / 2 : 0;
-    const toTarget = target.position.clone().sub(this.camera.position);
-    const distance = toTarget.length();
-    const offAxis = toTarget.angleTo(new Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion)) / DEG;
-    const pxPerRad = this.engine.height / 2 / Math.tan(fovRad / 2);
-    const extentPx = Math.atan2(extent, distance) * pxPerRad;
-    renderReadiness.sample(subject, offAxis, extentPx, dwell.elapsed / dwell.duration);
-    if (offAxis < 30 && extentPx >= 12) renderReadiness.mark(subject, 'recognizable');
-    if (dwell.elapsed / dwell.duration >= 0.5 && renderReadiness.has(subject, 'recognizable')) renderReadiness.mark(subject, 'stable');
+    const [recipeId, revisionText] = dwell.key.split('@');
+    const revision = recipeRevision({ recipeId, revision: Number(revisionText) });
+    const extentPx = (() => {
+      if (!target) return { offAxis: 180, px: 0 };
+      const a = this.universe.get(`s${ALPHA_A_INDEX}-star`), b = this.universe.get(`s${ALPHA_B_INDEX}-star`);
+      // A barycenter has no extent; the observed system is the pair it frames. A black hole is seen as
+      // its disc or shadow, measured as in markLensingReadiness.
+      const look = target.data.appearance;
+      const extent = look.kind === 'blackhole' ? target.radius * (look.disk.brightness > 0 ? look.disk.outer : 2.6)
+        : target.radius > 0 ? target.radius : a && b ? a.position.distanceTo(b.position) / 2 : 0;
+      const toTarget = target.position.clone().sub(this.camera.position);
+      const offAxis = toTarget.angleTo(new Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion)) / DEG;
+      const pxPerRad = this.engine.height / 2 / Math.tan(fovRad / 2);
+      return { offAxis, px: Math.atan2(extent, toTarget.length()) * pxPerRad };
+    })();
+    const fraction = dwell.elapsed / dwell.duration;
+    renderReadiness.sample(subject, extentPx.offAxis, extentPx.px, fraction);
+    const encounter = revision?.kind === 'spatial' ? revision.encounterId : undefined;
+    const resources = revision ? observationResources({ kind: revision.kind, destinationId: revision.destinationId,
+      irregularShape: target?.data.shape,
+      layerEncounter: encounter && renderReadiness.has(`layer:${encounter}`, 'requested') ? encounter : undefined }) : [];
+    const { reached, unestablished } = observationMilestones(resources,
+      (name, milestone) => renderReadiness.has(name, milestone), extentPx.offAxis < 30 && extentPx.px >= 12, fraction);
+    for (const milestone of reached) renderReadiness.mark(subject, milestone);
+    if (unestablished.length) renderReadiness.note(subject, 'unestablished', unestablished.join(','));
+    renderReadiness.note(subject, 'resources', resources.map((r) => r.anyOf.join('|')).join(',') || 'none');
   }
 
   private markLensingReadiness(view: BodyView, fovRad: number, phase?: string): void {
@@ -2434,7 +2449,7 @@ async function boot(): Promise<void> {
     const timingDevelopment = reachTimingProfile && readReachPanorama()?.isPrimaryDisplay !== false
       ? await ReachTimingDevelopment.open(reachTimingMode === 'game' ? 'game' : 'screensaver',
         reachTimingProfile === 'default' ? undefined : reachTimingProfile,
-        reachRecipeChannel === 'candidate' ? 'candidate' : 'accepted') : undefined;
+        reachRecipeChannel as RecipeChannel) : undefined;
     const app = new App(catalog, diagnosticJourney, timingDevelopment);
     if (REACH_FLICKER) void import('./dev/reach-flicker').then(({ runReachFlicker }) => runReachFlicker(app));
     // Keep the interactive debug handle out of passive Reach mode.

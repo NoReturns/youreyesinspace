@@ -31,6 +31,22 @@ export function formatCountdown(seconds: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:${sec}`;
 }
 
+type HudPresentation = ReachVoyageDirector['hudPresentation'];
+
+/**
+ * Countdown text (Stage 04A). `phase` and `seconds` are the director's countdown, unchanged: the
+ * number always counts toward the countdown's own event. Authored encounters read OBSERVING with
+ * the event named (`DEPARTS IN`, or `SEQUENCE ENDS IN` when an approved observation dwell follows);
+ * every other stop and phase keeps the accepted `PHASE: NAME mm:ss` wording.
+ */
+export function reachCountdownText(phase: string, name: string, seconds: number, terminal: boolean,
+  presentation: HudPresentation): string {
+  if (terminal) return seconds > 0 ? `OBSERVE: ${name} ${formatCountdown(seconds)}` : `ARRIVED: ${name}`;
+  if (presentation.activity === 'OBSERVING')
+    return `OBSERVING: ${name} · ${presentation.until === 'SEQUENCE-END' ? 'SEQUENCE ENDS' : 'DEPARTS'} IN ${formatCountdown(seconds)}`;
+  return `${phase}: ${name} ${formatCountdown(seconds)}`;
+}
+
 export class ReachCountdownOverlay {
   private readonly element = document.createElement('div');
   private lastUpdate = -Infinity;
@@ -68,10 +84,8 @@ export class ReachCountdownOverlay {
       return;
     }
     const name = this.director.countdownLabel.replace(/([a-z])(\d)/g, '$1 $2').toUpperCase();
-    const phase = this.director.terminalObservation
-      ? countdown.secondsLeft > 0 ? 'OBSERVE' : 'ARRIVED' : countdown.phase;
-    const text = phase === 'ARRIVED' ? `ARRIVED: ${name}`
-      : `${phase}: ${name} ${formatCountdown(countdown.secondsLeft)}`;
+    const text = reachCountdownText(countdown.phase, name, countdown.secondsLeft,
+      this.director.terminalObservation, this.director.hudPresentation);
     if (this.element.textContent !== text) this.element.textContent = text;
   }
 }

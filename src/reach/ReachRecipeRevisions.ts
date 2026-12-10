@@ -1,5 +1,6 @@
 import type { Matrix4, Vector3 } from 'three';
 import catalogue from './ReachTimingCatalogue.json';
+import { ALPHA_BINARY_TOUR_R3 } from './recipes/AlphaBinaryTourR3';
 
 /**
  * Executable authored-recipe revisions (Remediation 04 Stage 03, Gate A).
@@ -42,14 +43,17 @@ export interface SagittariusSequenceDefinition {
  * - `body-turn`: the camera stays where the demonstration left it while the visited body keeps
  *   turning on the demonstration's own presentation clock. The turn is a whole number of rotations,
  *   so the body reaches departure in the orientation the demonstration completed with.
- * All three are functions of the dwell clock only, so a restore anywhere in a dwell is exact.
+ * - `binary-tour` (Stage 04A, Alpha Centauri revision 3 candidate): a versioned multi-shot tour of the
+ *   binary defined in its own frozen module (`tour` names it). Camera only; true radii and separation.
+ * All are functions of the dwell clock only, so a restore anywhere in a dwell is exact.
  */
 export type ObservationComposition =
   | { readonly kind: 'hold' }
   | { readonly kind: 'orbit'; readonly center: 'camera-target' | 'destination';
       readonly axis: 'camera-up' | 'destination-pole'; readonly degreesPerSecond: number;
       readonly rampSeconds: number; readonly maxDegrees?: number }
-  | { readonly kind: 'body-turn'; readonly degreesPerSecond: number; readonly rampSeconds: number };
+  | { readonly kind: 'body-turn'; readonly degreesPerSecond: number; readonly rampSeconds: number }
+  | { readonly kind: 'binary-tour'; readonly tour: typeof ALPHA_BINARY_TOUR_R3.id };
 
 interface RevisionBase extends TimingRecipe {
   readonly destinationId: string;
@@ -173,6 +177,13 @@ register({ ...registry.get('sagittarius-a')!.get(1)!, revision: 2, status: 'cand
   observation: Object.freeze({ kind: 'orbit', center: 'destination', axis: 'destination-pole',
     degreesPerSecond: -0.2, rampSeconds: 12 }) } as RecipeRevision);
 
+// Stage 04A candidate. Revision 1's nine shots unchanged (the same frozen table, 88 s), then a tour of
+// the binary from its own versioned module. Revision 2 stays registered and executable.
+register({ ...registry.get('alpha-binary')!.get(1)!, revision: 3, status: 'candidate',
+  provenance: 'Stage 04A candidate: revision 1 demonstration plus a constant-rate tour of both stars '
+    + '(src/reach/recipes/AlphaBinaryTourR3.ts). Pending owner and Aster visual review.',
+  observation: Object.freeze({ kind: 'binary-tour', tour: ALPHA_BINARY_TOUR_R3.id }) } as RecipeRevision);
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -188,11 +199,14 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a';
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
+  // Stage 04A review (development only): the current candidate of each pilot.
+  'candidate-04a': Object.freeze({ 'comet-67p': 2, 'alpha-binary': 3, 'sagittarius-a': 2 }),
 };
+export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
   const recipeId = recipeIdFor(destinationId);
   if (!recipeId) return undefined;
@@ -201,7 +215,7 @@ export function selectRecipe(destinationId: string, channel: RecipeChannel = 'ac
 
 /** Absolute observation angle in degrees at `elapsed` of a dwell lasting `duration`. */
 export function observationDegrees(observation: ObservationComposition, elapsed: number, duration: number): number {
-  if (observation.kind === 'hold' || !(duration > 0)) return 0;
+  if (observation.kind === 'hold' || observation.kind === 'binary-tour' || !(duration > 0)) return 0;
   const ramp = Math.min(observation.rampSeconds, duration / 2);
   const travel = duration - ramp;
   if (travel <= 0) return 0;

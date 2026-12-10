@@ -25,11 +25,12 @@ import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
   type ReachRoute, type ReachStop } from './ReachDestinations';
 import { reachArrivalTraceEnabled } from './ReachArrivalTrace';
-import { isExpeditionTimingRoute, type ReachExpeditionTiming, type TimingContext,
+import { canHoldTimingEndpoint, isExpeditionTimingRoute, type ReachExpeditionTiming, type TimingContext,
   type TimingRecipe, type TimingResolution } from './ReachExpeditionTiming';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
-import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
+import { ALPHA_BINARY_TOUR_R3, alphaTourSegment, stepAlphaTour } from './recipes/AlphaBinaryTourR3';
+import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
 
 import { isReachStage3Encounter, reachStage3BodyRadiusKm, reachStage3Stops } from './ReachStage3';
@@ -974,6 +975,31 @@ export class ReachVoyageDirector {
   }
   get odometerStationary(): boolean { return this.stage === 'observe' && !this.alpha; }
 
+  /**
+   * Presentation-only HUD reading of the authoritative director state (Stage 04A). The countdown
+   * enum, its values and the panorama sync contract are unchanged; this only names what is happening
+   * now. Authored encounters (any destination with a recipe identity) read OBSERVING while the camera
+   * is at the destination, distinguished from the departure that follows. Other stops keep the
+   * accepted wording. `until` names the event that `countdown.secondsLeft` counts toward.
+   */
+  get hudPresentation(): { activity: 'OBSERVING' | null; subjectId: string;
+    until: 'DEPARTURE' | 'SEQUENCE-END' | null } {
+    const id = this.stops[this.stop].id;
+    if (this.stage !== 'observe' || !recipeIdFor(id) || this.terminalObservation) return { activity: null, subjectId: id, until: null };
+    // During a demonstration whose endpoint is approved, the countdown ends at the sequence end, not
+    // at departure (a dwell follows). In production no endpoint is approved, so it is the departure.
+    const recipe = this.activeRecipe;
+    const sequenceEnd = !!recipe && this.completedDemonstration === 0
+      && canHoldTimingEndpoint(recipe, this.route.id);
+    return { activity: 'OBSERVING', subjectId: id, until: sequenceEnd ? 'SEQUENCE-END' : 'DEPARTURE' };
+  }
+
+  /** Stage 04A diagnostics: the Alpha tour segment of the current dwell, or null. */
+  get observationSegment(): string | null {
+    const o = this.stage === 'observe' && this.completedDemonstration > 0 ? this.activeRevision?.observation : undefined;
+    return o?.kind === 'binary-tour' ? alphaTourSegment(this.observeDuration - this.observeLeft, this.observeDuration) : null;
+  }
+
   get countdown(): { phase: 'NEXT' | 'DEPART' | 'CRUISE'; destinationId: string; routeIndex: number; secondsLeft: number } {
     if (this.alpha) return { phase: 'DEPART', destinationId: this.stops[this.stop].id,
       routeIndex: this.stop, secondsLeft: this.alpha.secondsLeft };
@@ -1426,6 +1452,14 @@ export class ReachVoyageDirector {
    */
   private updateObservationComposition(from: number, to: number): void {
     const observation = this.activeRevision?.observation;
+    if (observation?.kind === 'binary-tour') {
+      // Stage 04A: the versioned Alpha tour recovers its rig from the pose it left at `from`.
+      if (observation.tour !== ALPHA_BINARY_TOUR_R3.id || to === from) return;
+      stepAlphaTour({ a: this.body(`s${ALPHA_A_INDEX}-star`).position, b: this.body(`s${ALPHA_B_INDEX}-star`).position,
+        barycenter: this.body(ALPHA_BARY_ID).position, radiusA: this.body(`s${ALPHA_A_INDEX}-star`).radius },
+      from, to, this.observeDuration, this.camera.position, this.camera.quaternion);
+      return;
+    }
     if (observation?.kind !== 'orbit') return;
     const angle = (observationDegrees(observation, to, this.observeDuration)
       - observationDegrees(observation, from, this.observeDuration)) * Math.PI / 180;

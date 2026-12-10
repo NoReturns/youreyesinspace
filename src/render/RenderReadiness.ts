@@ -18,7 +18,9 @@ export type ReadinessMilestone =
   | 'eligible' // geometric visibility rules first allow it
   | 'first-visible' // first frame with a geometrically visible subject (at least 1 px)
   | 'recognizable' // deterministic geometric framing threshold; not a visual judgment
-  | 'stable'; // observation phase reached with the subject ready
+  | 'stable' // Stage 02 lensing only: departure countdown reached with the subject recognizable (a phase mark)
+  // Stage 04A observation subjects (`observation:<recipe@revision>`); see ReachObservationReadiness.
+  | 'resource-requested' | 'resource-ready' | 'resource-attached' | 'framed' | 'visible' | 'midpoint';
 
 const MAX_SUBJECTS = 64;
 
