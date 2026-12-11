@@ -280,8 +280,8 @@ export class UI {
       else if (stage1 !== 'fireworks-history' && motionRow) rows.push([...motionRow]);
       else if (stage1 === 'sn1993j-radio')
         rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);
-      if (stage1 === 'at2022tsd-flares') rows.push(['Optical epoch', reachV14FlareCue(encounterProgress).label]);
-      if (stage1 === 'gw170817-kilonova') rows.push(['Optical epoch', reachV14KilonovaCue(encounterProgress).label]);
+      if (!motionRow && stage1 === 'at2022tsd-flares') rows.push(['Optical epoch', reachV14FlareCue(encounterProgress).label]);
+      if (!motionRow && stage1 === 'gw170817-kilonova') rows.push(['Optical epoch', reachV14KilonovaCue(encounterProgress).label]);
       if (stage1 === 'sn1885-absorption')
         rows.push(['Absorption band', reachSn1885Band(encounterProgress)]);
       if (stage1 === 'mirach-depth') {

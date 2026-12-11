@@ -3,6 +3,7 @@ import catalogue from './ReachTimingCatalogue.json';
 import { ALPHA_BINARY_TOUR_R3 } from './recipes/AlphaBinaryTourR3';
 import { V17_SUBJECT_MOTION_R2 } from './recipes/V17SubjectMotionR2';
 import { PERIODIC_OBSERVATIONS } from './recipes/PeriodicObservation04B4';
+import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
 import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
 
@@ -258,6 +259,16 @@ for (const [recipeId, motion] of Object.entries(PERIODIC_OBSERVATIONS)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
 }
 
+// Finite reconstructions and the static radio scene keep their accepted demonstration clocks.
+for (const [recipeId, motion] of Object.entries(SPECIALIZED_OBSERVATIONS)) {
+  const accepted = registry.get(recipeId)?.get(1);
+  if (accepted?.kind !== 'spatial' || accepted.encounterId !== motion.encounter || registry.get(recipeId)?.has(2))
+    throw new Error('Stage 04B-5 observation does not match the accepted demonstration of ' + recipeId);
+  register({ ...accepted, revision: 2, status: 'candidate',
+    provenance: 'Stage 04B-5 candidate: held reconstruction with a revision-specific observation composition.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -273,7 +284,7 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5';
 const PRIOR_CHANNELS = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
@@ -291,11 +302,14 @@ const PRIOR_CHANNELS = {
 };
 const CANDIDATE_04B3 = Object.freeze({ ...PRIOR_CHANNELS['candidate-04b-2'],
   ...Object.fromEntries(Object.keys(TRANSIENT_OBSERVATIONS).map(id => [id, 2])) });
+const CANDIDATE_04B4 = Object.freeze({ ...CANDIDATE_04B3,
+  ...Object.fromEntries(Object.keys(PERIODIC_OBSERVATIONS).map(id => [id, 2])) });
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   ...PRIOR_CHANNELS,
   'candidate-04b-3': CANDIDATE_04B3,
-  'candidate-04b-4': Object.freeze({ ...CANDIDATE_04B3,
-    ...Object.fromEntries(Object.keys(PERIODIC_OBSERVATIONS).map(id => [id, 2])) }),
+  'candidate-04b-4': CANDIDATE_04B4,
+  'candidate-04b-5': Object.freeze({ ...CANDIDATE_04B4,
+    ...Object.fromEntries(Object.keys(SPECIALIZED_OBSERVATIONS).map(id => [id, 2])) }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {

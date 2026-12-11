@@ -25,6 +25,10 @@ export const ORC1_STOP: ReachStop = {
 
 export const ORC1_HOLD_SECONDS = 44;
 
+// Revision 2 looks across the schematic radio map without moving its samples.
+export const ORC1_OBSERVATION_CAMERA = Object.freeze({ axis: Object.freeze([0, 1, 0] as const),
+  degreesPerSecond: 0.05, rampSeconds: 18, maxDegrees: 8 });
+
 const shots: readonly ReachV14Shot[] = [
   [0, -0.45, 0.08, 4.65, -0.87, 0.68],
   [0.24, -0.35, 0.13, 3.78, -0.77, 0.54],
