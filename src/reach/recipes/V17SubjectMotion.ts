@@ -6,6 +6,7 @@ import { reachDeveloperAxes } from '../ReachStage1';
 import { periodicObservation, type PeriodicObservation } from './PeriodicObservation04B4';
 import { cameraObservation04C2, type CameraObservation04C2 } from './CameraObservation04C2';
 import { cameraObservation04C3, type CameraObservation04C3 } from './CameraObservation04C3';
+import { cameraObservation04C4, type CameraObservation04C4 } from './CameraObservation04C4';
 import { cameraObservation04C1, type CameraObservation04C1 } from './CameraObservation04C1';
 import { specializedObservation, type SpecializedObservation } from './SpecializedObservation04B5';
 import { transientObservation, type TransientObservation } from './TransientObservation04B3';
@@ -17,9 +18,9 @@ import { updateV17SubjectMotion04B2Layers } from './V17SubjectMotion04B2Layers';
  * own layer update and camera axis. Stage 04B-1 ids resolve and behave exactly as before.
  */
 type V17LayerMotion = V17SubjectMotion | V17SubjectMotion04B2;
-export type SubjectMotion = V17LayerMotion | TransientObservation | PeriodicObservation | SpecializedObservation | CameraObservation04C1 | CameraObservation04C2 | CameraObservation04C3;
+export type SubjectMotion = V17LayerMotion | TransientObservation | PeriodicObservation | SpecializedObservation | CameraObservation04C1 | CameraObservation04C2 | CameraObservation04C3 | CameraObservation04C4;
 export const subjectMotion = (id: string | undefined): SubjectMotion | undefined =>
-  v17SubjectMotion(id) ?? v17SubjectMotion04B2(id) ?? transientObservation(id) ?? periodicObservation(id) ?? specializedObservation(id) ?? cameraObservation04C1(id) ?? cameraObservation04C2(id) ?? cameraObservation04C3(id);
+  v17SubjectMotion(id) ?? v17SubjectMotion04B2(id) ?? transientObservation(id) ?? periodicObservation(id) ?? specializedObservation(id) ?? cameraObservation04C1(id) ?? cameraObservation04C2(id) ?? cameraObservation04C3(id) ?? cameraObservation04C4(id);
 const is04B2 = (motion: SubjectMotion): motion is V17SubjectMotion04B2 => 'subject' in motion;
 
 export function updateSubjectMotionLayers(motion: V17LayerMotion, materials: readonly ShaderMaterial[], seconds: number): void {

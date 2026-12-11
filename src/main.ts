@@ -2308,9 +2308,11 @@ class App implements UIHost {
         if (motionCard && (spatial === 'sn1993j-radio' || spatial === 'vfts352-contact'
           || spatial === 'mira' || spatial === 'taffy'
           || spatial === 'snr0509' || spatial === 'magellanic-stream'
-          || spatial === 'ngc4622' || spatial === 'virgo-bridge')) {
+          || spatial === 'ngc4622' || spatial === 'virgo-bridge'
+          || spatial === 'rbh1-wake' || spatial === 'ngc4214-cavities' || spatial === 'infinity-rings')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
-          return { ...card, side: 'right' as const, width: Math.min(card.width, eng.width / 4) };
+          const widthLimit = eng.width / (spatial === 'infinity-rings' ? 5 : 4);
+          return { ...card, side: 'right' as const, width: Math.min(card.width, widthLimit) };
         }
         // A landmark radius expands as the camera closes in. These authored views reserve a fixed card area.
         if (observation?.stop.legacyMaintenance || spatial && (isReachV17Encounter(spatial) || isReachV16Stage4Encounter(spatial) || isReachV16Stage3Encounter(spatial) || isReachV16Stage2Encounter(spatial) || isReachV16Encounter(spatial) || isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
