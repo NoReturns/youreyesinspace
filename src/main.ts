@@ -58,6 +58,7 @@ import { isReachV17Encounter, REACH_V17_LANDMARKS, reachV17Quiet } from './reach
 import { isReachV17Body, REACH_V17_BODIES, turnReachV17Body } from './reach/ReachV17Stage3';
 import { MIRA_CAMERA_MOTION } from './reach/recipes/CameraObservation04C1';
 import { M60_UCD1_CAMERA_MOTION } from './reach/recipes/CameraObservation04C5';
+import { M49_CAMERA_MOTION } from './reach/recipes/CameraObservation04C6';
 import { isReachV16Encounter, REACH_V16_LANDMARKS } from './reach/ReachV16Stage1';
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_LANDMARKS } from './reach/ReachV16Stage4';
 import { isReachV16Stage3Encounter, REACH_V16_STAGE3_LANDMARKS } from './reach/ReachV16Stage3';
@@ -2148,7 +2149,12 @@ class App implements UIHost {
     const m60 = treatment === 'm60-ucd1' && effectOpacity > 0.04
       && (shared ? shared.encounterMotion : this.reach?.encounterSubject?.motion) === M60_UCD1_CAMERA_MOTION
       ? reachGalaxyIndex(this.universe.galaxies, 'g27') : -1;
-    const replacedGalaxy = m86 >= 0 ? m86 : ngc55 >= 0 ? ngc55 : m60;
+    // At the V13 landmark distance, the displaced M49 catalogue core shows inside
+    // the shell field. The cloud fade alone does not suppress that distant sprite.
+    const m49 = treatment === 'm49-shells' && effectOpacity > 0.04
+      && (shared ? shared.encounterMotion : this.reach?.encounterSubject?.motion) === M49_CAMERA_MOTION
+      ? reachGalaxyIndex(this.universe.galaxies, 'g26') : -1;
+    const replacedGalaxy = Math.max(m86, ngc55, m60, m49);
     this.galaxySprites.update(this.camPc, pxPerRad, eng.pixelRatio, this.galaxyBoost,
       replacedGalaxy >= 0 ? replacedGalaxy : this.universe.currentGalaxy ?? -1);
     const binary = (treatment === 'smcx1-warp' || treatment === 'vfts352-contact'
@@ -2316,14 +2322,15 @@ class App implements UIHost {
           || spatial === 'snr0509' || spatial === 'magellanic-stream'
           || spatial === 'ngc4622' || spatial === 'virgo-bridge'
           || spatial === 'rbh1-wake' || spatial === 'ngc4214-cavities' || spatial === 'infinity-rings'
-          || spatial === 'n44-superbubble')) {
+          || spatial === 'n44-superbubble' || spatial === 'snr0540-wind'
+          || spatial === 'hh1177-disc' || spatial === 'ngc4522-stripping')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
           const widthLimit = eng.width / (spatial === 'infinity-rings' ? 5 : 4);
           return { ...card, side: 'right' as const, width: Math.min(card.width, widthLimit) };
         }
-        if (motionCard && spatial === 'ngc5474-offset') {
+        if (motionCard && (spatial === 'ngc5474-offset' || spatial === 'ngc247-void')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
-          return { ...card, width: Math.min(card.width, eng.width / 4) };
+          return { ...card, width: Math.min(card.width, eng.width / (spatial === 'ngc247-void' ? 5 : 4)) };
         }
         // A landmark radius expands as the camera closes in. These authored views reserve a fixed card area.
         if (observation?.stop.legacyMaintenance || spatial && (isReachV17Encounter(spatial) || isReachV16Stage4Encounter(spatial) || isReachV16Stage3Encounter(spatial) || isReachV16Stage2Encounter(spatial) || isReachV16Encounter(spatial) || isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)

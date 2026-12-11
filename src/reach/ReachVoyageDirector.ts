@@ -33,6 +33,7 @@ import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 import { ALPHA_BINARY_TOUR_R3, alphaTourSegment, stepAlphaTour } from './recipes/AlphaBinaryTourR3';
 import { MIRA_CAMERA_MOTION } from './recipes/CameraObservation04C1';
 import { M60_UCD1_CAMERA_MOTION } from './recipes/CameraObservation04C5';
+import { M49_CAMERA_MOTION } from './recipes/CameraObservation04C6';
 import { subjectCameraAxis, subjectCameraDegrees, subjectMotion, subjectReframeDegrees, type SubjectMotion } from './recipes/V17SubjectMotion';
 import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
@@ -989,7 +990,8 @@ export class ReachVoyageDirector {
     // The existing motion id lets followers apply the same masks without another clock.
     const targetId = this.cameraTargetId;
     const catalogueMotion = targetId === 'l-v16-mira' ? MIRA_CAMERA_MOTION
-      : targetId === 'l-v12-m60ucd1' ? M60_UCD1_CAMERA_MOTION : undefined;
+      : targetId === 'l-v12-m60ucd1' ? M60_UCD1_CAMERA_MOTION
+      : targetId === 'l-v13-m49' ? M49_CAMERA_MOTION : undefined;
     if (catalogueMotion && (this.stage === 'cruise' || this.stage === 'observe')) {
       const observation = recipeRevision(this.activeRecipe, targetId)?.observation;
       if (observation?.kind === 'encounter-motion' && observation.motion === catalogueMotion)
