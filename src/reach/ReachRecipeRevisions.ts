@@ -6,6 +6,7 @@ import { PERIODIC_OBSERVATIONS } from './recipes/PeriodicObservation04B4';
 import { CAMERA_OBSERVATIONS_04C2 } from './recipes/CameraObservation04C2';
 import { CAMERA_OBSERVATIONS_04C3 } from './recipes/CameraObservation04C3';
 import { CAMERA_OBSERVATIONS_04C4 } from './recipes/CameraObservation04C4';
+import { CAMERA_OBSERVATIONS_04C5 } from './recipes/CameraObservation04C5';
 import { CAMERA_OBSERVATIONS_04C1 } from './recipes/CameraObservation04C1';
 import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
@@ -313,6 +314,16 @@ for (const [recipeId, motion] of Object.entries(CAMERA_OBSERVATIONS_04C4)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
 }
 
+// V12 landmarks use the authored camera endpoint and the existing scene visibility envelope.
+for (const [recipeId, motion] of Object.entries(CAMERA_OBSERVATIONS_04C5)) {
+  const accepted = registry.get(recipeId)?.get(1);
+  if (accepted?.kind !== 'spatial' || accepted.encounterId !== motion.encounter || registry.get(recipeId)?.has(2))
+    throw new Error('Stage 04C-5 observation does not match the accepted demonstration of ' + recipeId);
+  register({ ...accepted, revision: 2, status: 'candidate',
+    provenance: 'Stage 04C-5 candidate: bounded observation arc on the established V12 landmark scene.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -328,7 +339,7 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5' | 'candidate-04c-1' | 'candidate-04c-2' | 'candidate-04c-3' | 'candidate-04c-4';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5' | 'candidate-04c-1' | 'candidate-04c-2' | 'candidate-04c-3' | 'candidate-04c-4' | 'candidate-04c-5';
 const PRIOR_CHANNELS = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
@@ -356,6 +367,8 @@ const CANDIDATE_04C2 = Object.freeze({ ...CANDIDATE_04C1,
   ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C2).map(id => [id, 2])) });
 const CANDIDATE_04C3 = Object.freeze({ ...CANDIDATE_04C2,
   ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C3).map(id => [id, 2])) });
+const CANDIDATE_04C4 = Object.freeze({ ...CANDIDATE_04C3,
+  ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C4).map(id => [id, 2])) });
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   ...PRIOR_CHANNELS,
   'candidate-04b-3': CANDIDATE_04B3,
@@ -364,8 +377,9 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   'candidate-04c-1': CANDIDATE_04C1,
   'candidate-04c-2': CANDIDATE_04C2,
   'candidate-04c-3': CANDIDATE_04C3,
-  'candidate-04c-4': Object.freeze({ ...CANDIDATE_04C3,
-    ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C4).map(id => [id, 2])) }),
+  'candidate-04c-4': CANDIDATE_04C4,
+  'candidate-04c-5': Object.freeze({ ...CANDIDATE_04C4,
+    ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C5).map(id => [id, 2])) }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {

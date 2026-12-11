@@ -32,6 +32,7 @@ import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlph
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 import { ALPHA_BINARY_TOUR_R3, alphaTourSegment, stepAlphaTour } from './recipes/AlphaBinaryTourR3';
 import { MIRA_CAMERA_MOTION } from './recipes/CameraObservation04C1';
+import { M60_UCD1_CAMERA_MOTION } from './recipes/CameraObservation04C5';
 import { subjectCameraAxis, subjectCameraDegrees, subjectMotion, subjectReframeDegrees, type SubjectMotion } from './recipes/V17SubjectMotion';
 import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
@@ -984,12 +985,15 @@ export class ReachVoyageDirector {
     }
     if (this.stage === 'departure' && this.sourceMotion && this.departure)
       return { motion: this.sourceMotion.motion, seconds: this.sourceMotion.seconds + this.departure.elapsed };
-    // Mira's candidate identifies the authored wake-head source before dwell as well. The same
-    // motion id lets followers apply the catalogue mask with the primary, without another clock.
-    if ((this.stage === 'cruise' || this.stage === 'observe') && this.cameraTargetId === 'l-v16-mira') {
-      const observation = recipeRevision(this.activeRecipe, this.cameraTargetId)?.observation;
-      if (observation?.kind === 'encounter-motion' && observation.motion === MIRA_CAMERA_MOTION)
-        return { motion: observation.motion, seconds: 0 };
+    // These candidates need their authored-source masks during approach and demonstration.
+    // The existing motion id lets followers apply the same masks without another clock.
+    const targetId = this.cameraTargetId;
+    const catalogueMotion = targetId === 'l-v16-mira' ? MIRA_CAMERA_MOTION
+      : targetId === 'l-v12-m60ucd1' ? M60_UCD1_CAMERA_MOTION : undefined;
+    if (catalogueMotion && (this.stage === 'cruise' || this.stage === 'observe')) {
+      const observation = recipeRevision(this.activeRecipe, targetId)?.observation;
+      if (observation?.kind === 'encounter-motion' && observation.motion === catalogueMotion)
+        return { motion: catalogueMotion, seconds: 0 };
     }
     return null;
   }
