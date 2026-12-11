@@ -38,6 +38,7 @@ import { reachV16Stage1Samples } from './ReachV16Stage1Samples';
 import { reachWhirlpoolCompanion } from './ReachLegacyMaintenance';
 import { isReachV17Encounter, reachV17Visibility } from './ReachV17';
 import { makeReachV17Layers, makeReachV17LayerMeshes, reachV17Samples, updateReachV17Layers } from './ReachV17Layers';
+import { periodicObservation, periodicProgress } from './recipes/PeriodicObservation04B4';
 import { subjectMotion, updateSubjectMotionLayers } from './recipes/V17SubjectMotion';
 import { isReachV17Stage1Encounter, reachV17BandMix } from './ReachV17Stage1';
 import { isReachV16Stage4Encounter, reachV16Stage4Visibility } from './ReachV16Stage4';
@@ -362,6 +363,7 @@ uniform float pxPerRad;
 uniform float skyRadius;
 uniform float maxPx;
 uniform float progress;
+uniform float motionProgress;
 uniform float opacity;
 uniform int effect;
 varying vec3 vColor;
@@ -422,7 +424,7 @@ void main() {
   if (effect == 7) {
     vec3 observer = -(transpose(basis) * center);
     if (channel >= 0.0) {
-      float phase = (progress - 0.5) * 4.0;
+      float phase = (motionProgress - 0.5) * 4.0;
       point += vec3(0.80 * sin(phase), 0.085 * cos(phase), -0.72 * cos(phase));
       vec3 ray = point - observer;
       float along = clamp(-dot(observer, ray) / dot(ray, ray), 0.0, 1.0);
@@ -491,7 +493,7 @@ void main() {
       gain = 0.23 * smoothstep(0.03, 0.70, limb);
       point *= 1.004;
     } else {
-      float phase = (progress - 0.40) * 4.3;
+      float phase = (motionProgress - 0.40) * 4.3;
       point += vec3(1.03*sin(phase), 0.015 + 0.05*cos(phase), -0.73*cos(phase));
       vec3 ray = point-observer;
       float along = clamp(-dot(observer,ray)/dot(ray,ray),0.0,1.0);
@@ -534,7 +536,8 @@ void main() {
   if (effect == 29 && channel >= 0.0) {
     float signOfMotion = mod(channel,2.0)<0.5 ? -1.0 : 1.0;
     float reveal = smoothstep(0.14,0.45,progress);
-    float angle = signOfMotion * (1.7*progress) / (0.62+0.44*length(point.xz));
+    float angle = signOfMotion * (1.7*motionProgress) / (0.62+0.44*length(point.xz));
+    if (motionProgress > 1.0) angle = mod(angle, 6.2831853);
     point.xz = mat2(cos(angle),sin(angle),-sin(angle),cos(angle)) * point.xz;
     gain = channel > 2.5 ? reveal : 0.39+0.61*reveal;
   }
@@ -544,7 +547,7 @@ void main() {
     gain = channel < 0.0 ? mix(1.0,0.56,gas) : channel < 0.5 ? gas * mix(1.0,0.80,mass) : mass;
   }
   if (effect == 31 && channel >= 0.0) gain = mix(0.27,1.0,smoothstep(0.22,0.58,progress));
-  if (effect == 32) point = contactRotation(point,progress);
+  if (effect == 32) point = contactRotation(point,motionProgress);
   if (effect == 33) {
     float echo = smoothstep(0.16,0.42,progress);
     gain = channel < 0.0 ? mix(1.0,0.56,echo) : mix(0.055,1.0,echo);
@@ -687,14 +690,14 @@ void main() {
     float eccentricity = 0.08778;
     float minorAxis = sqrt(1.0 - eccentricity * eccentricity);
     float conjunction = acos(eccentricity) - eccentricity * minorAxis;
-    float mean = 6.2831853 * (progress - 0.58) + conjunction;
+    float mean = 6.2831853 * (motionProgress - 0.58) + conjunction;
     float anomaly = mean + eccentricity * sin(mean + eccentricity * sin(mean));
     anomaly -= (anomaly - eccentricity * sin(anomaly) - mean) / (1.0 - eccentricity * cos(anomaly));
     vec2 orbit = vec2(cos(anomaly) - eccentricity, minorAxis * sin(anomaly));
     point += vec3(orbit.x, 0.02286*orbit.y, 0.99974*orbit.y)
       * (channel < 0.5 ? -0.48273 : 0.51727);
     // Stretch the brief conjunction envelope for readability. A alone dips.
-    if (channel < 0.5) gain = mix(0.12, 1.0, smoothstep(0.009, 0.036, abs(progress - 0.58)));
+    if (channel < 0.5) gain = mix(0.12, 1.0, smoothstep(0.009, 0.036, abs(motionProgress - 0.58)));
   }
   // Barnard 68 uses transientCue.x for its infrared share. Channel 1 is invisible in visible light.
   if (effect == 61) gain = transientCue.x * (channel > 0.5 ? 2.6 : 0.7) + (channel > 0.5 ? 0.0 : 1.0);
@@ -909,7 +912,7 @@ export class ReachDeveloperEncounterView {
     if (isReachV17Encounter(encounter)) {
       // Stage 04B-1/04B-2: a revision 2 subject clock replaces the accepted timeline only for its own encounter.
       const motion = subjectMotion(subject?.motion);
-      if (motion && !('historicalEndpoint' in motion) && motion.encounter === encounter) updateSubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
+      if (motion && !('historicalEndpoint' in motion) && !('radiansPerDemo' in motion) && motion.encounter === encounter) updateSubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
       else updateReachV17Layers(encounter, this.layerMaterials, progress,
         this.relative.dot(centerPc) / (distance * centerPc.length()));
     }
@@ -927,7 +930,10 @@ export class ReachDeveloperEncounterView {
       uniforms.transientCue.value.set(blue, red);
     }
     uniforms.pxPerRad.value = pxPerRad * pixelRatio;
+    const periodic = periodicObservation(subject?.motion);
     uniforms.progress.value = progress;
+    uniforms.motionProgress.value = subject && periodic?.encounter === encounter
+      ? periodicProgress(periodic, subject.seconds) : progress;
     uniforms.opacity.value = opacity;
     if (this.donor) this.donor.material.uniforms.opacity.value = opacity;
     this.opacity = opacity;
@@ -1048,6 +1054,7 @@ export class ReachDeveloperEncounterView {
         foreground: { value: new Vector3() }, transientCue: { value: new Vector2(-1, 0) },
         pxPerRad: { value: 1 }, skyRadius: { value: SKY_RADIUS_KM * 0.980 },
         maxPx: { value: encounter === 'sagittarius-stream' ? 38 : encounter === 'at2019qiz' ? 136 : 56 }, progress: { value: 0 }, opacity: { value: 0 },
+        motionProgress: { value: 0 },
         effect: { value: effectByEncounter[encounter] ?? 0 },
         uSoftness: { value: 1 }, uTint: { value: [0, 0, 0, 0] },
       },

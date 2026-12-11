@@ -59,7 +59,7 @@ function contactGeometry(): SphereGeometry {
 }
 
 export function makeReachContactSurface(points: ShaderMaterial, depthProjection: string) {
-  const { basis, center, skyRadius, progress, opacity } = points.uniforms;
+  const { basis, center, skyRadius, motionProgress: progress, opacity } = points.uniforms;
   const material = new ShaderMaterial({
     uniforms: { basis, center, skyRadius, progress, opacity },
     vertexShader: `

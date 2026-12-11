@@ -2301,8 +2301,8 @@ class App implements UIHost {
       const spatial = this.developerEncounterView ? observation?.stop.developerEncounter : undefined;
       const motionCard = this.reach.encounterMotionCard;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
-        // Keep the complete radio shell and its earlier outlines clear of the candidate card.
-        if (spatial === 'sn1993j-radio' && motionCard) {
+        // Let the radio shell and the rotating contact lobes clear the candidate card.
+        if (motionCard && (spatial === 'sn1993j-radio' || spatial === 'vfts352-contact')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
           return { ...card, side: 'right' as const, width: Math.min(card.width, eng.width / 4) };
         }
