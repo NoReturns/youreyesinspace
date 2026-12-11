@@ -525,7 +525,7 @@ class App implements UIHost {
           inspect: () => ({ ...timingDevelopment.status, phase: this.reach!.capture().phase,
             savedTiming: this.reach!.capture().timing, resolved: this.reach!.resolvedTiming,
             recipe: this.reach!.activeRecipeKey, observationTurn: this.reach!.encounterObservationTurn,
-            observationSegment: this.reach!.observationSegment, hud: document.getElementById('reach-countdown')?.textContent ?? null,
+            observationSegment: this.reach!.observationSegment, encounterSubject: this.reach!.encounterSubject, hud: document.getElementById('reach-countdown')?.textContent ?? null,
             route: route.id }),
           reload: () => timingDevelopment.reload(),
           seekNext: () => this.seekReachTimingBoundary(),
@@ -1755,6 +1755,11 @@ class App implements UIHost {
   }
 
   /** Panorama frame fields for the primary's body presentation turn; identical to Stage 04A during a dwell. */
+  private panoramaEncounterSubject(subject: { motion: string; seconds: number } | null):
+    Pick<ReachPanoramaFrame, 'encounterMotion' | 'encounterSeconds'> {
+    return subject ? { encounterMotion: subject.motion, encounterSeconds: subject.seconds } : {};
+  }
+
   private panoramaBodyTurn(turn: { bodyId?: string; degrees: number } | null): Pick<ReachPanoramaFrame, 'observationTurn' | 'observationTurnBodyId'> {
     if (!turn) return {};
     return turn.bodyId === undefined ? { observationTurn: turn.degrees } : { observationTurn: turn.degrees, observationTurnBodyId: turn.bodyId };
@@ -1867,6 +1872,7 @@ class App implements UIHost {
         encounterProgress: this.reach.encounterProgress,
         ...this.panoramaBodyTurn(this.reach.bodyPresentationTurn),
         cruiseElapsed: this.reach.cruiseElapsed,
+        ...this.panoramaEncounterSubject(this.reach.encounterSubject),
       });
     }
     if (renderReadiness.enabled && this.reach) this.markObservationReadiness(fovRad);
@@ -2100,8 +2106,12 @@ class App implements UIHost {
           if (visualPhase === 'NEXT') reveal = reachEncounterEase((8 - remaining) / 4);
           if (visualPhase === 'CRUISE') reveal = reachEncounterEase(remaining / 2.5);
         }
+        // Stage 04B-1: a continued subject clock from the primary's director (absent = accepted timeline).
+        const subject = shared ? shared.encounterMotion !== undefined
+          ? { motion: shared.encounterMotion, seconds: shared.encounterSeconds ?? 0 } : null
+          : this.reach?.encounterSubject ?? null;
         this.developerEncounterView!.update(developerTarget.developerEncounter, landmark.positionPc, landmark.def.radiusPc,
-          this.camPc, pxPerRad, eng.pixelRatio, progress, reveal);
+          this.camPc, pxPerRad, eng.pixelRatio, progress, reveal, undefined, undefined, subject ?? undefined);
       } else if (isReachStage3Encounter(developerTarget.developerEncounter)) {
         const body = this.universe.get(developerTargetId!);
         if (body) {
@@ -2316,7 +2326,7 @@ class App implements UIHost {
         this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
         solarRanges ?? (REACH_ASTRONOMICAL_PILOT && observation
           ? (REACH_LONG_EPHEMERIS ? reachConsolidatedDistanceRows : reachExtendedDistanceRows)(observation.stop.id) : undefined),
-        solarRanges !== undefined);
+        solarRanges !== undefined, this.reach.encounterMotionCard ?? undefined);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

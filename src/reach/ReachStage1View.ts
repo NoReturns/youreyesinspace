@@ -38,6 +38,8 @@ import { reachV16Stage1Samples } from './ReachV16Stage1Samples';
 import { reachWhirlpoolCompanion } from './ReachLegacyMaintenance';
 import { isReachV17Encounter, reachV17Visibility } from './ReachV17';
 import { makeReachV17Layers, makeReachV17LayerMeshes, reachV17Samples, updateReachV17Layers } from './ReachV17Layers';
+import { v17SubjectMotion } from './recipes/V17SubjectMotionR2';
+import { updateV17SubjectMotionLayers } from './recipes/V17SubjectMotionR2Layers';
 import { isReachV17Stage1Encounter, reachV17BandMix } from './ReachV17Stage1';
 import { isReachV16Stage4Encounter, reachV16Stage4Visibility } from './ReachV16Stage4';
 import { reachV16Stage4Samples } from './ReachV16Stage4Samples';
@@ -869,7 +871,7 @@ export class ReachDeveloperEncounterView {
 
   update(encounter: ReachDeveloperEncounter, centerPc: Vector3, radiusPc: number,
     cameraPc: Vector3, pxPerRad: number, pixelRatio: number, progress: number, phaseOpacity = 1,
-    pole?: Vector3, galaxy?: GalaxyModel): void {
+    pole?: Vector3, galaxy?: GalaxyModel, subject?: { motion: string; seconds: number }): void {
     this.relative.copy(centerPc).sub(cameraPc).divideScalar(radiusPc);
     const visibleRadius = isReachV17Encounter(encounter) ? reachV17Visibility(encounter)
       : isReachV16Stage4Encounter(encounter) ? reachV16Stage4Visibility(encounter)
@@ -906,7 +908,10 @@ export class ReachDeveloperEncounterView {
     }
     if (isReachV17Stage1Encounter(encounter)) uniforms.transientCue.value.set(reachV17BandMix(encounter, progress), 0);
     if (isReachV17Encounter(encounter)) {
-      updateReachV17Layers(encounter, this.layerMaterials, progress,
+      // Stage 04B-1: a revision 2 subject clock replaces the accepted timeline only for its own encounter.
+      const motion = v17SubjectMotion(subject?.motion);
+      if (motion && motion.encounter === encounter) updateV17SubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
+      else updateReachV17Layers(encounter, this.layerMaterials, progress,
         this.relative.dot(centerPc) / (distance * centerPc.length()));
     }
     if (encounter === 'sn1993j-radio') {

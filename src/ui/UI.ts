@@ -215,7 +215,7 @@ export class UI {
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
     encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
     earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows,
-    solarRanges = false): void {
+    solarRanges = false, motionRow?: readonly [string, string]): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
@@ -270,7 +270,8 @@ export class UI {
       }
       if (isReachV17Encounter(stage1)) {
         const { observed, reconstructed, artistic } = REACH_V17_INFO[stage1];
-        const view = reachV17Label(stage1, encounterProgress);
+        // Stage 04B-1: a candidate revision's single motion entry replaces the accepted "Time shown" row.
+        const view = motionRow ? [...motionRow] as [string, string] : reachV17Label(stage1, encounterProgress);
         this.infoParent.textContent = 'Illustrative encounter';
         if (view) rows.push(view);
         if ('scale' in REACH_V17_INFO[stage1]) rows.push(['Scale', String(REACH_V17_INFO[stage1].scale)]);

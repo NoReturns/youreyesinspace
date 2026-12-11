@@ -25,6 +25,9 @@ const vec3 NEAR = ${vec(HH211.near)};
 const vec3 FAR = ${vec(HH211.far)};
 const vec3 UP = ${vec(new Vector3(0, 1, 0))};
 const float SHIFT = ${(HH211.speed * HH211.years).toFixed(5)};
+// Advance of the large bow shocks, in demonstration progress. Equal to 'clock' on the accepted timeline; kept
+// separate so a Stage 04B-1 observation can bring the shocks to rest while the knots keep flowing.
+uniform float shock;
 // A curved shock: its nose leads at 'at' and its wings sweep back. Returns light at this point.
 float bow(float a, float rad, float at, float curve, float span, float thick, float tear) {
   float behind = at - a - curve * rad * rad + tear;
@@ -91,7 +94,7 @@ void trace(vec3 eye, vec3 ray) {
       vec3 glow = vec3(0.0);
       // Larger shocks where fast gas catches slower gas, then the ends of both jets.
       float tear = 0.050 * puff + 0.030 * torn, light0 = 0.0, light1 = 0.0;
-      float drift = clock * SHIFT * 0.45;
+      float drift = shock * SHIFT * 0.45;
       if (nearSide) {
         light0 = bow(a, rad, 0.46 + drift, 6.5, 0.11, 0.012, tear * 0.5) * 0.8;
         light1 = bow(a, rad, 0.74 + drift, 4.2, 0.17, 0.016, tear) + 1.25 * bow(a, length(side - UP * 0.045), 0.93 + drift, 3.2, 0.23, 0.019, tear * 1.2)
@@ -327,7 +330,7 @@ void trace(vec3 eye, vec3 ray) {
 
 // ------------------------------------------------------------------------------------------------ Scene assembly
 const shaders: Record<ReachV17Stage3Scene, { fragment: string; radius: number; uniforms(): Record<string, IUniform> }> = {
-  hh211: { fragment: hhShader, radius: 1.56, uniforms: () => ({}) },
+  hh211: { fragment: hhShader, radius: 1.56, uniforms: () => ({ shock: { value: 0 } }) },
   ss433: { fragment: ssShader, radius: 4.6, uniforms: () => ({ span: { value: 1 } }) },
   epsaur: { fragment: epsShader, radius: 4.7, uniforms: () => ({ disc: { value: new Vector3() }, bared: { value: 1 } }) },
 };
@@ -355,6 +358,7 @@ export function makeReachV17Stage3Meshes(id: ReachV17Stage3Scene, materials: rea
 /** Everything that moves is a function of progress, so every display and every restart agree. */
 export function updateReachV17Stage3Materials(id: ReachV17Stage3Scene, [{ uniforms }]: readonly ShaderMaterial[], progress: number): void {
   uniforms.clock.value = progress;
+  if (id === 'hh211') uniforms.shock.value = progress;
   if (id === 'ss433') uniforms.span.value = ss433Span(progress);
   if (id === 'epsaur') { epsAurDisc(progress, uniforms.disc.value as Vector3); uniforms.bared.value = epsAurBared(progress); }
 }

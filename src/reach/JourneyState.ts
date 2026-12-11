@@ -136,6 +136,8 @@ export const REACH_PROXIMA_PILOT_KEY = 'the-reach:journey:pilot-proxima:v4';
 import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_TIMING_LIMITS, timingRecipe,
   type TimingRecipe } from './ReachExpeditionTiming';
 import { recipeRevision, recipeIdFor, type RecipeRevision } from './ReachRecipeRevisions';
+/** Upper bound of a held subject clock (Stage 04B-1): far beyond any configurable observation budget. */
+export const REACH_ENCOUNTER_MOTION_MAX_SECONDS = 86_400;
 
 export interface ReachTimingCheckpoint {
   contract: 2;
@@ -163,7 +165,13 @@ export type JourneyPhase =
   | ({ kind: 'departure'; sourceId: string; nextId: string; offset: Vec3; orientation: Quat;
        up: Vec3; orbitRate: number; radialSpeed: number; endRadius: number;
        /** Held presentation turn of the departing body, degrees in (-180, 180]; absent = none (Stage 04A-R). */
-       bodyTurn?: number } & TimedPhase)
+       bodyTurn?: number;
+       /**
+        * Continued subject clock of the departing layer encounter after an `encounter-motion` observation:
+        * the source visit's revision and the dwell length, in seconds, the clock continues from. Absent =
+        * none (historical). Stage 04B-1.
+        */
+       encounterMotion?: { revision: number; seconds: number } } & TimedPhase)
   | ({ kind: 'cruise' } & TimedPhase)
   | ({ kind: 'binary'; shot: string; entryPosition: Vec3; entryTarget: Vec3;
        side: Vec3; up: Vec3 } & TimedPhase);
@@ -377,6 +385,16 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const bodyTurn = (value: unknown, source: ReachRouteStop | undefined): boolean => state.schema === 2
     && finite(value) && value !== 0 && value > -180 && value <= 180
     && source !== undefined && isReachV17Body(source.developerEncounter);
+  // Stage 04B-1: a continued subject clock exists only on timing checkpoints, for a departing layer encounter
+  // whose saved revision is an executable `encounter-motion` revision of that encounter.
+  const encounterMotion = (value: unknown, source: ReachRouteStop | undefined): boolean => {
+    if (state.schema !== 2 || !record(value) || Object.keys(value).length !== 2 || !source) return false;
+    const { revision, seconds } = value as { revision: unknown; seconds: unknown };
+    const recipeId = recipeIdFor(source.id);
+    return Number.isSafeInteger(revision) && finite(seconds) && (seconds as number) >= 0
+      && (seconds as number) <= REACH_ENCOUNTER_MOTION_MAX_SECONDS && recipeId !== undefined
+      && recipeRevision({ recipeId, revision: revision as number }, source.id)?.observation.kind === 'encounter-motion';
+  };
   const cruiseOffset = (value: unknown): value is Vec3 => metricRoute
     ? isReachBoundedVector(value, REACH_MAX_CRUISE_OFFSET_KM) : interstellarVec3(value, coordinateLimit);
   const active = phase.kind === 'departure' || phase.kind === 'cruise';
@@ -469,6 +487,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         || !duration(phase.duration) || phase.radialSpeed < 0 || phase.radialSpeed * phase.duration > phaseOffsetLimit
         : phase.endRadius >= phaseOffsetLimit)
       || (Object.hasOwn(phase, 'bodyTurn') && !bodyTurn(phase.bodyTurn, destination))
+      || (Object.hasOwn(phase, 'encounterMotion') && !encounterMotion(phase.encounterMotion, destination))
       || state.camera.flight !== null) return null;
   } else if (phase.kind === 'cruise') {
     const flight = state.camera.flight;

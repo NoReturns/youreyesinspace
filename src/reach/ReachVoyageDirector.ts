@@ -30,6 +30,7 @@ import { canHoldTimingEndpoint, isExpeditionTimingRoute, type ReachExpeditionTim
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 import { ALPHA_BINARY_TOUR_R3, alphaTourSegment, stepAlphaTour } from './recipes/AlphaBinaryTourR3';
+import { v17CameraAxis, v17CameraDegrees, v17ReframeDegrees, v17SubjectMotion, type V17SubjectMotion } from './recipes/V17SubjectMotionR2';
 import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
 
@@ -832,6 +833,12 @@ export class ReachVoyageDirector {
    * pixel. Independent of the body's scientific rotation and ephemeris. Null otherwise (historical).
    */
   private sourceTurn: { bodyId: string; degrees: number } | null = null;
+  /**
+   * Stage 04B-1: the departing layer encounter's continued subject clock after an `encounter-motion`
+   * observation. `seconds` is the dwell length it continues from; the departure clock adds to it, so the
+   * subject keeps its motion through the departure. Presentation only. Null otherwise (historical).
+   */
+  private sourceMotion: { revision: number; motion: string; seconds: number } | null = null;
 
   get resolvedTiming(): TimingResolution | undefined { return this.timingResolution; }
 
@@ -901,8 +908,16 @@ export class ReachVoyageDirector {
     if (this.stage !== 'observe') return null;
     const remaining = this.alpha ? this.alpha.observationRemaining : this.observeLeft;
     const elapsed = this.alpha ? this.alpha.observationElapsed : Math.max(0, this.observeDuration - remaining);
-    return { stop: this.stops[this.stop], elapsed, remaining,
-      departing: this.route.repeat || this.stop < this.stops.length - 1 };
+    const departing = this.route.repeat || this.stop < this.stops.length - 1;
+    // Stage 04B-1: an `encounter-motion` visit is one observation across its demonstration and dwell, so the
+    // card neither fades out at the demonstration's end when a dwell follows nor fades in again at the join.
+    if (this.visitMotion && this.activeRecipe) {
+      if (this.completedDemonstration > 0)
+        return { stop: this.stops[this.stop], elapsed: elapsed + this.completedDemonstration, remaining, departing };
+      if (canHoldTimingEndpoint(this.activeRecipe, this.route.id))
+        return { stop: this.stops[this.stop], elapsed, remaining, departing: false };
+    }
+    return { stop: this.stops[this.stop], elapsed, remaining, departing };
   }
   /** Elapsed seconds of the current cruise on its authoritative (saved) flight clock; 0 outside cruise. */
   get cruiseElapsed(): number {
@@ -944,6 +959,29 @@ export class ReachVoyageDirector {
       return degrees ? { degrees } : null;
     }
     return (this.stage === 'departure' || this.stage === 'cruise') && this.sourceTurn ? { ...this.sourceTurn } : null;
+  }
+  /** The active revision's `encounter-motion` definition during its visit, if any (Stage 04B-1). */
+  private get visitMotion(): V17SubjectMotion | undefined {
+    const o = this.stage === 'observe' ? this.activeRevision?.observation : undefined;
+    return o?.kind === 'encounter-motion' ? v17SubjectMotion(o.motion) : undefined;
+  }
+  /**
+   * Stage 04B-1 subject clock to apply to the visited (or, in departure, the departing) layer encounter:
+   * seconds since its demonstration ended. Null when the accepted timeline applies (revision 1, the
+   * demonstration itself, and every other encounter), so historical presentation is unchanged.
+   */
+  get encounterSubject(): { motion: string; seconds: number } | null {
+    if (this.stage === 'observe' && this.completedDemonstration > 0) {
+      const motion = this.visitMotion;
+      return motion ? { motion: motion.id, seconds: Math.max(0, this.observeDuration - this.observeLeft) } : null;
+    }
+    if (this.stage === 'departure' && this.sourceMotion && this.departure)
+      return { motion: this.sourceMotion.motion, seconds: this.sourceMotion.seconds + this.departure.elapsed };
+    return null;
+  }
+  /** Stage 04B-1 card entry for the motion shown, replacing the accepted "Time shown" row of the visit. */
+  get encounterMotionCard(): readonly [string, string] | null {
+    return this.visitMotion?.card ?? null;
   }
   get encounterProgress(): number | undefined {
     if (!this.stops[this.stop].developerEncounter) return undefined;
@@ -1176,7 +1214,8 @@ export class ReachVoyageDirector {
         offset: vec(d.offset), orientation: quat(d.orientation), up: vec(d.up),
         orbitRate: d.orbitRate, radialSpeed: d.radialSpeed, endRadius: d.endRadius,
         elapsed: d.elapsed, duration: d.duration,
-        ...(this.sourceTurn ? { bodyTurn: this.sourceTurn.degrees } : {}) };
+        ...(this.sourceTurn ? { bodyTurn: this.sourceTurn.degrees } : {}),
+        ...(this.sourceMotion ? { encounterMotion: { revision: this.sourceMotion.revision, seconds: this.sourceMotion.seconds } } : {}) };
     } else {
       const ap = c.autopilot;
       if (!ap || (ap.kind !== 'goto' && ap.kind !== 'gotoPoint')
@@ -1281,6 +1320,12 @@ export class ReachVoyageDirector {
       ? { bodyId: phase.sourceId, degrees: phase.bodyTurn }
       : phase.kind === 'cruise' && flight?.bodyTurn !== undefined && this.leg
         ? { bodyId: this.leg.fromId, degrees: flight.bodyTurn } : null;
+    const heldMotion = phase.kind === 'departure' && phase.encounterMotion ? recipeRevision(
+      { recipeId: recipeIdFor(phase.sourceId) ?? '', revision: phase.encounterMotion.revision }, phase.sourceId)?.observation : undefined;
+    this.sourceMotion = phase.kind === 'departure' && phase.encounterMotion && heldMotion?.kind === 'encounter-motion'
+      ? { revision: phase.encounterMotion.revision, motion: heldMotion.motion, seconds: phase.encounterMotion.seconds } : null;
+    if (phase.kind === 'departure' && phase.encounterMotion && !this.sourceMotion)
+      throw new Error('Unavailable recipe revision');
     this.completedDemonstration = phase.kind === 'dwell' ? phase.completedDemonstration : 0;
     this.stage = phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell' ? 'observe' : phase.kind;
     if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
@@ -1521,6 +1566,31 @@ export class ReachVoyageDirector {
       from, to, this.observeDuration, this.camera.position, this.camera.quaternion);
       return;
     }
+    if (observation?.kind === 'encounter-motion') {
+      // Stage 04B-1: an optional slow camera orbit about the scene centre, applied incrementally like `orbit`.
+      const motion = v17SubjectMotion(observation.motion);
+      const stop = this.stops[this.stop];
+      const center = this.point(stop);
+      if (!motion || (!motion.camera && !motion.reframe) || !center || to === from) return;
+      const d = this.observeDuration;
+      const turn = (v17CameraDegrees(motion, to, d) - v17CameraDegrees(motion, from, d)) * Math.PI / 180;
+      const pan = (v17ReframeDegrees(motion, to, d) - v17ReframeDegrees(motion, from, d)) * Math.PI / 180;
+      if (turn === 0 && pan === 0) return;
+      const absolute = center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
+      // One scene-fixed axis for both: rotations about it commute, so the pose is a function of the dwell clock.
+      const axis = v17CameraAxis(motion, absolute);
+      if (turn !== 0) {
+        const q = new Quaternion().setFromAxisAngle(axis, turn);
+        this.camera.position.sub(center).applyQuaternion(q).add(center);
+        this.camera.quaternion.premultiply(q).normalize();
+      }
+      if (pan !== 0) {
+        // Turn in place toward the camera's own left (positive about its up), so the subject moves right.
+        const up = new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+        this.camera.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, Math.sign(up.dot(axis) || 1) * pan)).normalize();
+      }
+      return;
+    }
     if (observation?.kind !== 'orbit') return;
     const angle = (observationDegrees(observation, to, this.observeDuration)
       - observationDegrees(observation, from, this.observeDuration)) * Math.PI / 180;
@@ -1606,6 +1676,10 @@ export class ReachVoyageDirector {
     const spin = this.stage === 'observe' && this.activeRevision?.observation.kind === 'body-spin'
       ? reachNormalizedTurn(this.encounterObservationTurn) : 0;
     this.sourceTurn = spin ? { bodyId: source.id, degrees: spin } : null;
+    // A continued subject clock keeps running through the departure from where the observation left it.
+    const motion = this.visitMotion;
+    this.sourceMotion = motion && this.activeRecipe ? { revision: this.activeRecipe.revision, motion: motion.id,
+      seconds: this.completedDemonstration > 0 ? this.observeDuration : 0 } : null;
     this.activeRecipe = undefined;
     this.completedDemonstration = 0;
     const duration = this.resolveTiming('departure') ?? this.timing.departure(this.stops[this.stop]);
@@ -1751,6 +1825,8 @@ export class ReachVoyageDirector {
       this.camera.autopilot!.rollDelta = steps * Math.PI / 2;
       this.rollQuarterTurns = targetRoll;
     }
+    // The departing layer encounter is no longer drawn once the cruise begins (Stage 04B-1).
+    this.sourceMotion = null;
     this.stage = 'cruise';
     this.onPhaseChange?.();
   }

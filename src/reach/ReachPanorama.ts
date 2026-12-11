@@ -38,6 +38,9 @@ export interface ReachPanoramaFrame {
   observationTurnBodyId?: string;
   /** Primary's authoritative cruise clock (ReachVoyageDirector.cruiseElapsed). */
   cruiseElapsed?: number;
+  /** Primary's continued layer-encounter subject clock (ReachVoyageDirector.encounterSubject, Stage 04B-1). */
+  encounterMotion?: string;
+  encounterSeconds?: number;
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -100,7 +103,7 @@ export function localPanoramaFovRad(fullFovDeg: number, view: ReachPanoramaContr
     * view.viewportHeight / view.totalPanoramaHeight);
 }
 
-function validFrame(value: unknown): value is ReachPanoramaFrame {
+export function validFrame(value: unknown): value is ReachPanoramaFrame {
   if (!record(value) || !integer(value.sequence) || value.sequence < 0
     || typeof value.jd !== 'number' || !Number.isFinite(value.jd)
     || !positive(value.rate) || typeof value.paused !== 'boolean'
@@ -121,7 +124,11 @@ function validFrame(value: unknown): value is ReachPanoramaFrame {
     || (value.observationTurnBodyId !== undefined && (typeof value.observationTurnBodyId !== 'string'
       || value.observationTurn === undefined))
     || (value.cruiseElapsed !== undefined && (typeof value.cruiseElapsed !== 'number'
-      || !Number.isFinite(value.cruiseElapsed) || value.cruiseElapsed < 0))) return false;
+      || !Number.isFinite(value.cruiseElapsed) || value.cruiseElapsed < 0))
+    || ((value.encounterMotion === undefined) !== (value.encounterSeconds === undefined))
+    || (value.encounterMotion !== undefined && (typeof value.encounterMotion !== 'string'
+      || !/^[a-z0-9:-]{1,64}$/.test(value.encounterMotion) || typeof value.encounterSeconds !== 'number'
+      || !Number.isFinite(value.encounterSeconds) || value.encounterSeconds < 0 || value.encounterSeconds > 1e6))) return false;
   return true;
 }
 

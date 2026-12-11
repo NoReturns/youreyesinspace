@@ -1,6 +1,7 @@
 import type { Matrix4, Vector3 } from 'three';
 import catalogue from './ReachTimingCatalogue.json';
 import { ALPHA_BINARY_TOUR_R3 } from './recipes/AlphaBinaryTourR3';
+import { V17_SUBJECT_MOTION_R2 } from './recipes/V17SubjectMotionR2';
 
 /**
  * Executable authored-recipe revisions (Remediation 04 Stage 03, Gate A).
@@ -49,6 +50,11 @@ export interface SagittariusSequenceDefinition {
  *   rate `degreesPerSecond` for the whole dwell, easing in from rest and out to rest over `rampSeconds`.
  *   The total angle is whatever that rate covers; it is never rounded to whole rotations and the rate is
  *   never rescaled. The departure keeps the final angle (the optional checkpoint field `bodyTurn`).
+ * - `encounter-motion` (Stage 04B-1, six V17 layer encounters, revision 2 candidates): the encounter's own
+ *   subject clock keeps running at the demonstration's rate through the dwell and the departure, with an
+ *   optional slow camera orbit. Defined per encounter in its own frozen module (`motion` names it,
+ *   src/reach/recipes/V17SubjectMotionR2.ts). The departure keeps the dwell length it continues from (the
+ *   optional checkpoint field `encounterMotion`).
  * All are functions of the dwell clock only, so a restore anywhere in a dwell is exact.
  */
 export type ObservationComposition =
@@ -58,7 +64,8 @@ export type ObservationComposition =
       readonly rampSeconds: number; readonly maxDegrees?: number }
   | { readonly kind: 'body-turn'; readonly degreesPerSecond: number; readonly rampSeconds: number }
   | { readonly kind: 'body-spin'; readonly degreesPerSecond: number; readonly rampSeconds: number }
-  | { readonly kind: 'binary-tour'; readonly tour: typeof ALPHA_BINARY_TOUR_R3.id };
+  | { readonly kind: 'binary-tour'; readonly tour: typeof ALPHA_BINARY_TOUR_R3.id }
+  | { readonly kind: 'encounter-motion'; readonly motion: string };
 
 interface RevisionBase extends TimingRecipe {
   readonly destinationId: string;
@@ -196,6 +203,21 @@ register({ ...registry.get('comet-67p')!.get(1)!, revision: 3, status: 'candidat
     + 'the departure keeps the final angle (checkpoint bodyTurn). Pending owner and Aster visual review.',
   observation: Object.freeze({ kind: 'body-spin', degreesPerSecond: 2.2715, rampSeconds: 7.28 }) } as RecipeRevision);
 
+// Stage 04B-1 candidates. Revision 1's demonstration unchanged (the same definition object, duration and
+// cues), then the encounter's subject clock keeps running through the observation and departure. Revision 1
+// stays the accepted, executable behaviour.
+for (const motion of Object.values(V17_SUBJECT_MOTION_R2)) {
+  const recipeId = 'l-v17-' + motion.encounter;
+  const accepted = registry.get(recipeId)!.get(1)!;
+  if (accepted.kind !== 'spatial' || accepted.encounterId !== motion.encounter
+    || accepted.demonstrationSeconds !== motion.demonstrationSeconds)
+    throw new Error('Stage 04B-1 motion does not match the accepted demonstration of ' + recipeId);
+  register({ ...accepted, revision: 2, status: 'candidate',
+    provenance: 'Stage 04B-1 candidate: revision 1 demonstration plus a continued subject clock '
+      + '(src/reach/recipes/V17SubjectMotionR2.ts). Pending owner and Aster visual review.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) } as RecipeRevision);
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -211,7 +233,7 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1';
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
@@ -219,6 +241,9 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   'candidate-04a': Object.freeze({ 'comet-67p': 2, 'alpha-binary': 3, 'sagittarius-a': 2 }),
   // Stage 04A-R review (development only): 04A plus the constant-rate 67P candidate.
   'candidate-04a-r': Object.freeze({ 'comet-67p': 3, 'alpha-binary': 3, 'sagittarius-a': 2 }),
+  // Stage 04B-1 review (development only): 04A-R plus the six revision 2 layer-encounter candidates.
+  'candidate-04b-1': Object.freeze({ 'comet-67p': 3, 'alpha-binary': 3, 'sagittarius-a': 2,
+    ...Object.fromEntries(Object.keys(V17_SUBJECT_MOTION_R2).map(id => ['l-v17-' + id, 2])) }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
@@ -229,7 +254,8 @@ export function selectRecipe(destinationId: string, channel: RecipeChannel = 'ac
 
 /** Absolute observation angle in degrees at `elapsed` of a dwell lasting `duration`. */
 export function observationDegrees(observation: ObservationComposition, elapsed: number, duration: number): number {
-  if (observation.kind === 'hold' || observation.kind === 'binary-tour' || !(duration > 0)) return 0;
+  if (observation.kind === 'hold' || observation.kind === 'binary-tour' || observation.kind === 'encounter-motion'
+    || !(duration > 0)) return 0;
   const ramp = Math.min(observation.rampSeconds, duration / 2);
   const travel = duration - ramp;
   if (travel <= 0) return 0;
