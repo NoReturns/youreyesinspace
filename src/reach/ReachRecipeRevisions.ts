@@ -2,6 +2,7 @@ import type { Matrix4, Vector3 } from 'three';
 import catalogue from './ReachTimingCatalogue.json';
 import { ALPHA_BINARY_TOUR_R3 } from './recipes/AlphaBinaryTourR3';
 import { V17_SUBJECT_MOTION_R2 } from './recipes/V17SubjectMotionR2';
+import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
 import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
 
 /**
@@ -235,6 +236,16 @@ for (const motion of Object.values(V17_SUBJECT_MOTION_04B2)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) } as RecipeRevision);
 }
 
+// Dated transients hold the existing finite subject endpoint, with their own observation framing and card.
+for (const [recipeId, motion] of Object.entries(TRANSIENT_OBSERVATIONS)) {
+  const accepted = registry.get(recipeId)?.get(1);
+  if (accepted?.kind !== 'spatial' || accepted.encounterId !== motion.encounter || registry.get(recipeId)?.has(2))
+    throw new Error('Stage 04B-3 observation does not match the accepted demonstration of ' + recipeId);
+  register({ ...accepted, revision: 2, status: 'candidate',
+    provenance: 'Stage 04B-3 candidate: held historical endpoint and authored observation composition.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -250,8 +261,8 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2';
-const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3';
+const PRIOR_CHANNELS = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
   // Stage 04A review (development only): the current candidate of each pilot.
@@ -265,6 +276,11 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   'candidate-04b-2': Object.freeze({ 'comet-67p': 3, 'alpha-binary': 3, 'sagittarius-a': 2,
     ...Object.fromEntries([...Object.keys(V17_SUBJECT_MOTION_R2), ...Object.keys(V17_SUBJECT_MOTION_04B2)]
       .map(id => ['l-v17-' + id, 2])) }),
+};
+const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
+  ...PRIOR_CHANNELS,
+  'candidate-04b-3': Object.freeze({ ...PRIOR_CHANNELS['candidate-04b-2'],
+    ...Object.fromEntries(Object.keys(TRANSIENT_OBSERVATIONS).map(id => [id, 2])) }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {

@@ -2299,7 +2299,13 @@ class App implements UIHost {
         : null;
       const galaxyIndex = target?.kind === 'galaxy' ? reachGalaxyIndex(this.universe.galaxies, target.galaxyId) : null;
       const spatial = this.developerEncounterView ? observation?.stop.developerEncounter : undefined;
+      const motionCard = this.reach.encounterMotionCard;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
+        // Keep the complete radio shell and its earlier outlines clear of the candidate card.
+        if (spatial === 'sn1993j-radio' && motionCard) {
+          const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
+          return { ...card, side: 'right' as const, width: Math.min(card.width, eng.width / 4) };
+        }
         // A landmark radius expands as the camera closes in. These authored views reserve a fixed card area.
         if (observation?.stop.legacyMaintenance || spatial && (isReachV17Encounter(spatial) || isReachV16Stage4Encounter(spatial) || isReachV16Stage3Encounter(spatial) || isReachV16Stage2Encounter(spatial) || isReachV16Encounter(spatial) || isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
           || isReachV13Stage3Encounter(spatial) || isReachV13Stage4Encounter(spatial)
@@ -2333,7 +2339,7 @@ class App implements UIHost {
         this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
         solarRanges ?? (REACH_ASTRONOMICAL_PILOT && observation
           ? (REACH_LONG_EPHEMERIS ? reachConsolidatedDistanceRows : reachExtendedDistanceRows)(observation.stop.id) : undefined),
-        solarRanges !== undefined, this.reach.encounterMotionCard ?? undefined, this.reach.encounterArtisticText);
+        solarRanges !== undefined, motionCard ?? undefined, this.reach.encounterArtisticText);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

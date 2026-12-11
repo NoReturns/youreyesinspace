@@ -987,7 +987,8 @@ export class ReachVoyageDirector {
   }
   /** Stage 04B-1 card entry for the motion shown, replacing the accepted "Time shown" row of the visit. */
   get encounterMotionCard(): readonly [string, string] | null {
-    return this.visitMotion?.card ?? null;
+    const card = this.visitMotion?.card;
+    return typeof card === 'function' ? card(this.encounterProgress ?? 0) : card ?? null;
   }
   /** Optional override for the existing Artistic row of a pinned visit. */
   get encounterArtisticText(): string | undefined {

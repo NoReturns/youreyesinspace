@@ -909,7 +909,7 @@ export class ReachDeveloperEncounterView {
     if (isReachV17Encounter(encounter)) {
       // Stage 04B-1/04B-2: a revision 2 subject clock replaces the accepted timeline only for its own encounter.
       const motion = subjectMotion(subject?.motion);
-      if (motion && motion.encounter === encounter) updateSubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
+      if (motion && !('historicalEndpoint' in motion) && motion.encounter === encounter) updateSubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
       else updateReachV17Layers(encounter, this.layerMaterials, progress,
         this.relative.dot(centerPc) / (distance * centerPc.length()));
     }

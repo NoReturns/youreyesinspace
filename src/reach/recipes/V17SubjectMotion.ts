@@ -2,6 +2,8 @@ import type { ShaderMaterial, Vector3 } from 'three';
 import { v17CameraAxis, v17CameraDegrees, v17ReframeDegrees, v17SubjectMotion, type V17SubjectMotion } from './V17SubjectMotionR2';
 import { updateV17SubjectMotionLayers } from './V17SubjectMotionR2Layers';
 import { v17CameraAxis04B2, v17SubjectMotion04B2, type V17SubjectMotion04B2 } from './V17SubjectMotion04B2';
+import { reachDeveloperAxes } from '../ReachStage1';
+import { transientObservation, type TransientObservation } from './TransientObservation04B3';
 import { updateV17SubjectMotion04B2Layers } from './V17SubjectMotion04B2Layers';
 
 /**
@@ -9,11 +11,13 @@ import { updateV17SubjectMotion04B2Layers } from './V17SubjectMotion04B2Layers';
  * module stay separate and frozen; this resolves an id to whichever defines it and dispatches to that module's
  * own layer update and camera axis. Stage 04B-1 ids resolve and behave exactly as before.
  */
-export type SubjectMotion = V17SubjectMotion | V17SubjectMotion04B2;
-export const subjectMotion = (id: string | undefined): SubjectMotion | undefined => v17SubjectMotion(id) ?? v17SubjectMotion04B2(id);
+type V17LayerMotion = V17SubjectMotion | V17SubjectMotion04B2;
+export type SubjectMotion = V17LayerMotion | TransientObservation;
+export const subjectMotion = (id: string | undefined): SubjectMotion | undefined =>
+  v17SubjectMotion(id) ?? v17SubjectMotion04B2(id) ?? transientObservation(id);
 const is04B2 = (motion: SubjectMotion): motion is V17SubjectMotion04B2 => 'subject' in motion;
 
-export function updateSubjectMotionLayers(motion: SubjectMotion, materials: readonly ShaderMaterial[], seconds: number): void {
+export function updateSubjectMotionLayers(motion: V17LayerMotion, materials: readonly ShaderMaterial[], seconds: number): void {
   if (is04B2(motion)) updateV17SubjectMotion04B2Layers(motion, materials, seconds);
   else updateV17SubjectMotionLayers(motion, materials, seconds);
 }
@@ -25,4 +29,5 @@ export const subjectCameraDegrees = (motion: SubjectMotion, elapsed: number, dur
 export const subjectReframeDegrees = (motion: SubjectMotion, elapsed: number, duration: number): number =>
   v17ReframeDegrees(timing(motion), elapsed, duration);
 export const subjectCameraAxis = (motion: SubjectMotion, centerPc: Vector3): Vector3 =>
-  is04B2(motion) ? v17CameraAxis04B2(motion, centerPc) : v17CameraAxis(motion, centerPc);
+  'historicalEndpoint' in motion ? reachDeveloperAxes(motion.encounter, centerPc).up
+    : is04B2(motion) ? v17CameraAxis04B2(motion, centerPc) : v17CameraAxis(motion, centerPc);

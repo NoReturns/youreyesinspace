@@ -266,7 +266,7 @@ export class UI {
         ? reachSolarEarthDistance(body.position.distanceTo(home.position)) : info.distance));
       if (stage1 === 'fireworks-history') {
         this.infoParent.textContent = 'Compressed historical time';
-        rows.push(['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
+        rows.push(motionRow ? [...motionRow] : ['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
       }
       if (isReachV17Encounter(stage1)) {
         const { observed, reconstructed, artistic } = REACH_V17_INFO[stage1];
@@ -277,7 +277,8 @@ export class UI {
         if ('scale' in REACH_V17_INFO[stage1]) rows.push(['Scale', String(REACH_V17_INFO[stage1].scale)]);
         rows.push(['Observed', observed], ['Reconstructed', reconstructed], ['Artistic', artisticText ?? artistic]);
       }
-      if (stage1 === 'sn1993j-radio')
+      else if (stage1 !== 'fireworks-history' && motionRow) rows.push([...motionRow]);
+      else if (stage1 === 'sn1993j-radio')
         rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);
       if (stage1 === 'at2022tsd-flares') rows.push(['Optical epoch', reachV14FlareCue(encounterProgress).label]);
       if (stage1 === 'gw170817-kilonova') rows.push(['Optical epoch', reachV14KilonovaCue(encounterProgress).label]);
