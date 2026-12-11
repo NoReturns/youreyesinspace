@@ -56,6 +56,7 @@ import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS, reachV14Transien
 import { isReachV15Encounter, REACH_V15_LANDMARKS } from './reach/ReachV15Preview';
 import { isReachV17Encounter, REACH_V17_LANDMARKS, reachV17Quiet } from './reach/ReachV17';
 import { isReachV17Body, REACH_V17_BODIES, turnReachV17Body } from './reach/ReachV17Stage3';
+import { MIRA_CAMERA_MOTION } from './reach/recipes/CameraObservation04C1';
 import { isReachV16Encounter, REACH_V16_LANDMARKS } from './reach/ReachV16Stage1';
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_LANDMARKS } from './reach/ReachV16Stage4';
 import { isReachV16Stage3Encounter, REACH_V16_STAGE3_LANDMARKS } from './reach/ReachV16Stage3';
@@ -348,7 +349,7 @@ class App implements UIHost {
     // Catalogue points that duplicate an authored source (V16 visual integrity). Suppress them
     // on any route that visits the encounter, production included, while its cue is shown.
     const catalogueCues = [
-      ['l-v16-red-rectangle', 30089], ['l-v16-r-aquarii', 117054], ['l-v12-ngc404', 5447],
+      ['l-v16-mira', 10826], ['l-v16-red-rectangle', 30089], ['l-v16-r-aquarii', 117054], ['l-v12-ngc404', 5447],
     ] as const;
     for (const [id, hip] of catalogueCues) {
       if (!REACH_ROUTE.stops.some(stop => stop.id === id)) continue;
@@ -2057,7 +2058,9 @@ class App implements UIHost {
       const targetId = shared?.targetId ?? this.reach?.cameraTargetId ?? '';
       const index = this.duplicateCatalogueStars.get(targetId);
       const progress = (shared ? shared.encounterProgress : this.reach?.encounterProgress) ?? 0;
-      const cueVisible = targetId === 'l-v16-red-rectangle'
+      const miraCandidate = targetId === 'l-v16-mira'
+        && (shared ? shared.encounterMotion : this.reach?.encounterSubject?.motion) === MIRA_CAMERA_MOTION;
+      const cueVisible = miraCandidate || targetId === 'l-v16-red-rectangle'
         || (targetId === 'l-v16-r-aquarii' && (this.developerEncounterView?.opacity ?? 0) > 0.04)
         || (targetId === 'l-v12-ngc404' && progress < 0.255
           && this.camPc.distanceTo(MIRACH_PC) < 120);
@@ -2302,7 +2305,8 @@ class App implements UIHost {
       const motionCard = this.reach.encounterMotionCard;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
         // Let the radio shell and the rotating contact lobes clear the candidate card.
-        if (motionCard && (spatial === 'sn1993j-radio' || spatial === 'vfts352-contact')) {
+        if (motionCard && (spatial === 'sn1993j-radio' || spatial === 'vfts352-contact'
+          || spatial === 'mira' || spatial === 'taffy')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
           return { ...card, side: 'right' as const, width: Math.min(card.width, eng.width / 4) };
         }

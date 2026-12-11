@@ -31,6 +31,7 @@ import { canHoldTimingEndpoint, isExpeditionTimingRoute, type ReachExpeditionTim
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 import { ALPHA_BINARY_TOUR_R3, alphaTourSegment, stepAlphaTour } from './recipes/AlphaBinaryTourR3';
+import { MIRA_CAMERA_MOTION } from './recipes/CameraObservation04C1';
 import { subjectCameraAxis, subjectCameraDegrees, subjectMotion, subjectReframeDegrees, type SubjectMotion } from './recipes/V17SubjectMotion';
 import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
@@ -974,7 +975,7 @@ export class ReachVoyageDirector {
   /**
    * Stage 04B-1 subject clock to apply to the visited (or, in departure, the departing) layer encounter:
    * seconds since its demonstration ended. Null when the accepted timeline applies (revision 1, the
-   * demonstration itself, and every other encounter), so historical presentation is unchanged.
+   * demonstration itself except when a candidate needs its presentation identity before dwell).
    */
   get encounterSubject(): { motion: string; seconds: number } | null {
     if (this.stage === 'observe' && this.completedDemonstration > 0) {
@@ -983,6 +984,13 @@ export class ReachVoyageDirector {
     }
     if (this.stage === 'departure' && this.sourceMotion && this.departure)
       return { motion: this.sourceMotion.motion, seconds: this.sourceMotion.seconds + this.departure.elapsed };
+    // Mira's candidate identifies the authored wake-head source before dwell as well. The same
+    // motion id lets followers apply the catalogue mask with the primary, without another clock.
+    if ((this.stage === 'cruise' || this.stage === 'observe') && this.cameraTargetId === 'l-v16-mira') {
+      const observation = recipeRevision(this.activeRecipe, this.cameraTargetId)?.observation;
+      if (observation?.kind === 'encounter-motion' && observation.motion === MIRA_CAMERA_MOTION)
+        return { motion: observation.motion, seconds: 0 };
+    }
     return null;
   }
   /** Stage 04B-1 card entry for the motion shown, replacing the accepted "Time shown" row of the visit. */
