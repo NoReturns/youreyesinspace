@@ -31,7 +31,7 @@ import { ReachVoyageDirector, REACH_ALPHA_DESTINATION_ID, REACH_PRODUCTION_ROUTE
 import { destinationRef, destinationSystem, reachPilotStarAppearance, reachStarVisualDrift, REACH_PROXIMA_PILOT } from './reach/ReachDestinations';
 import { ReachCountdownOverlay, readCountdownContract } from './reach/ReachCountdownOverlay';
 import { observationMilestones, observationResources } from './reach/ReachObservationReadiness';
-import { RECIPE_CHANNELS, recipeRevision, type RecipeChannel } from './reach/ReachRecipeRevisions';
+import { RECIPE_CHANNELS, recipeKey, recipeRevision, selectRecipe, type RecipeChannel } from './reach/ReachRecipeRevisions';
 import { ReachScaleComparison, scalePreviewEnabled } from './reach/ReachScaleComparison';
 import { ReachOdometerOverlay, readOdometerContract } from './reach/ReachOdometer';
 import { LANDMARK_IMAGES, NGC1850_IMAGE } from './data/landmarkImages';
@@ -124,7 +124,7 @@ const reachEndpointReview = reachParams.get('reachEndpointReview');
 if ((reachParams.has('reachRecipeChannel') || reachEndpointReview !== null)
   && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'
     || !(RECIPE_CHANNELS as readonly string[]).includes(reachRecipeChannel)
-    || (reachEndpointReview !== null && !/^[a-z0-9-]+@[1-9]\d*(,[a-z0-9-]+@[1-9]\d*)*$/.test(reachEndpointReview))))
+    || (reachEndpointReview !== null && !/^[a-z0-9:-]+@[1-9]\d*(,[a-z0-9:-]+@[1-9]\d*)*$/.test(reachEndpointReview))))
   throw new Error('Recipe review requires the isolated D-H timing host in screensaver mode');
 if (reachEndpointReview !== null) enableSyntheticEndpointReview(reachEndpointReview.split(','));
 // Stage 04A-R isolated candidate: `reachInitialReadiness=1` also waits, at startup only, for the restored
@@ -139,9 +139,16 @@ const reachTestPreview = reachParams.get('reachPreview');
 const pilotToken = reachParams.get('reachAstronomicalToken');
 const pilotDestination = pilotToken !== null && /^\d+$/.test(pilotToken)
   ? REACH_DESTINATION_JUMP_STOPS[Number(pilotToken)] : undefined;
+const pilotReviewRecipe = REACH_AUDIT02_DH && reachEndpointReview && pilotDestination
+  ? selectRecipe(pilotDestination.id, reachRecipeChannel as RecipeChannel) : undefined;
+if (reachTimingArrival && reachEndpointReview !== null
+  && (!pilotReviewRecipe || reachEndpointReview !== recipeKey(pilotReviewRecipe)))
+  throw new Error('The review revision must match the selected destination and channel');
+// Authored review can use the D-H route's existing compatibility geometry for an uncalibrated stop.
 if (pilotToken !== null && (!REACH_ASTRONOMICAL_PILOT || !pilotDestination
   || !((REACH_LONG_EPHEMERIS ? REACH_CONSOLIDATED_CATALOGUE : REACH_EXTENDED_CATALOGUE).has(pilotDestination.id)
-    || solarEphemeris?.has(pilotDestination.id))))
+    || solarEphemeris?.has(pilotDestination.id)
+    || (pilotReviewRecipe && reachEndpointReview === recipeKey(pilotReviewRecipe)))))
   throw new Error('Select a calibrated destination token');
 const reachTurnaroundTest = reachTestPreview !== null && REACH_V14_TURNAROUND_REVIEWS.has(reachTestPreview);
 // The staged Windows launcher uses the production bundle and a fresh profile.

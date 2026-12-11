@@ -1,3 +1,4 @@
+import type { ReachObservation } from './ReachInfoCard';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { CameraController } from '../camera/CameraController';
 import type { CelestialBody } from '../core/CelestialBody';
@@ -842,7 +843,7 @@ export class ReachVoyageDirector {
 
   get resolvedTiming(): TimingResolution | undefined { return this.timingResolution; }
 
-  private resolveTiming(phase: TimingContext['phase'], completedDemonstration = 0): number | undefined {
+  private resolveTiming(phase: TimingContext['phase'], completedDemonstration = 0, record = true): number | undefined {
     if (!this.expeditionTiming) return undefined;
     const current = this.stops[this.stop];
     const activeLeg = phase === 'departure' || phase === 'cruise' ? this.leg : null;
@@ -862,9 +863,11 @@ export class ReachVoyageDirector {
       direction, seed: this.timingSeed, cycle: this.roundTripCount, completedDemonstration,
       routeId: this.route.id,
     });
-    this.timingResolution = resolution;
-    this.timingCheckpoint = { contract: 2, configSchemaVersion: resolution.configSchemaVersion,
-      profileId: resolution.profileId, configRevision: resolution.revision, seed: this.timingSeed };
+    if (record) {
+      this.timingResolution = resolution;
+      this.timingCheckpoint = { contract: 2, configSchemaVersion: resolution.configSchemaVersion,
+        profileId: resolution.profileId, configRevision: resolution.revision, seed: this.timingSeed };
+    }
     return resolution.seconds;
   }
   private rollQuarterTurns = 0;
@@ -902,19 +905,22 @@ export class ReachVoyageDirector {
     this.observeLeft = 0;
     this.update(0, false);
   }
-  get observation(): { stop: ReachStop; elapsed: number; remaining: number; departing: boolean } | null {
+  get observation(): ReachObservation | null {
     if (this.sagittarius && this.route.id === 'preview:sgra') return { stop: this.stops[0],
       elapsed: Math.min(this.sagittarius.elapsed, 20), remaining: 20, departing: false };
     if (this.stage !== 'observe') return null;
     const remaining = this.alpha ? this.alpha.observationRemaining : this.observeLeft;
     const elapsed = this.alpha ? this.alpha.observationElapsed : Math.max(0, this.observeDuration - remaining);
     const departing = this.route.repeat || this.stop < this.stops.length - 1;
-    // Stage 04B-1: an `encounter-motion` visit is one observation across its demonstration and dwell, so the
-    // card neither fades out at the demonstration's end when a dwell follows nor fades in again at the join.
-    if (this.visitMotion && this.activeRecipe) {
+    // Keep the card up across a continuous candidate composition. Check the actual dwell
+    // during the fade window so a demonstration that goes straight to departure still fades.
+    const revision = this.activeRevision;
+    if (revision && (this.visitMotion || (revision.revision === 3
+      && (revision.recipeId === 'alpha-binary' || revision.recipeId === 'comet-67p')))) {
       if (this.completedDemonstration > 0)
-        return { stop: this.stops[this.stop], elapsed: elapsed + this.completedDemonstration, remaining, departing };
-      if (canHoldTimingEndpoint(this.activeRecipe, this.route.id))
+        return { stop: this.stops[this.stop], elapsed: elapsed + this.completedDemonstration, remaining, departing,
+          departureFadeLimit: this.observeDuration };
+      if (remaining <= 5 && (this.resolveTiming('dwell', revision.demonstrationSeconds, false) ?? 0) > 0)
         return { stop: this.stops[this.stop], elapsed, remaining, departing: false };
     }
     return { stop: this.stops[this.stop], elapsed, remaining, departing };

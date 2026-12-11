@@ -19,6 +19,7 @@ export interface ReachObservation {
   elapsed: number;
   remaining: number;
   departing: boolean;
+  departureFadeLimit?: number;
 }
 
 export function reachInfoTarget(observation: ReachObservation | null, primary: boolean,
@@ -64,6 +65,7 @@ export function reachInfoOpacity(observation: ReachObservation | null): number {
   const duration = observation.elapsed + observation.remaining;
   if (duration <= 0) return 0;
   const fadeDuration = Math.min(5, duration / 4);
+  const departureFade = Math.min(fadeDuration, observation.departureFadeLimit ?? fadeDuration);
   return Math.max(0, Math.min(1, observation.elapsed / fadeDuration,
-    observation.departing ? observation.remaining / fadeDuration : 1));
+    observation.departing ? observation.remaining / departureFade : 1));
 }
