@@ -2306,7 +2306,9 @@ class App implements UIHost {
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
         // Let the radio shell and the rotating contact lobes clear the candidate card.
         if (motionCard && (spatial === 'sn1993j-radio' || spatial === 'vfts352-contact'
-          || spatial === 'mira' || spatial === 'taffy')) {
+          || spatial === 'mira' || spatial === 'taffy'
+          || spatial === 'snr0509' || spatial === 'magellanic-stream'
+          || spatial === 'ngc4622' || spatial === 'virgo-bridge')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
           return { ...card, side: 'right' as const, width: Math.min(card.width, eng.width / 4) };
         }
