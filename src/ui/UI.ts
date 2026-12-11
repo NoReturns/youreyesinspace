@@ -215,7 +215,7 @@ export class UI {
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
     encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
     earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows,
-    solarRanges = false, motionRow?: readonly [string, string]): void {
+    solarRanges = false, motionRow?: readonly [string, string], artisticText?: string): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
@@ -275,7 +275,7 @@ export class UI {
         this.infoParent.textContent = 'Illustrative encounter';
         if (view) rows.push(view);
         if ('scale' in REACH_V17_INFO[stage1]) rows.push(['Scale', String(REACH_V17_INFO[stage1].scale)]);
-        rows.push(['Observed', observed], ['Reconstructed', reconstructed], ['Artistic', artistic]);
+        rows.push(['Observed', observed], ['Reconstructed', reconstructed], ['Artistic', artisticText ?? artistic]);
       }
       if (stage1 === 'sn1993j-radio')
         rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);

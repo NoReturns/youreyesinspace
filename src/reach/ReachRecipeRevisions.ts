@@ -2,6 +2,7 @@ import type { Matrix4, Vector3 } from 'three';
 import catalogue from './ReachTimingCatalogue.json';
 import { ALPHA_BINARY_TOUR_R3 } from './recipes/AlphaBinaryTourR3';
 import { V17_SUBJECT_MOTION_R2 } from './recipes/V17SubjectMotionR2';
+import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
 
 /**
  * Executable authored-recipe revisions (Remediation 04 Stage 03, Gate A).
@@ -54,7 +55,9 @@ export interface SagittariusSequenceDefinition {
  *   subject clock keeps running at the demonstration's rate through the dwell and the departure, with an
  *   optional slow camera orbit. Defined per encounter in its own frozen module (`motion` names it,
  *   src/reach/recipes/V17SubjectMotionR2.ts). The departure keeps the dwell length it continues from (the
- *   optional checkpoint field `encounterMotion`).
+ *   optional checkpoint field `encounterMotion`). Stage 04B-2 adds five more revision 2 candidates of the same
+ *   kind, defined in their own frozen module (src/reach/recipes/V17SubjectMotion04B2.ts); one resolver
+ *   (src/reach/recipes/V17SubjectMotion.ts) looks up either module's ids.
  * All are functions of the dwell clock only, so a restore anywhere in a dwell is exact.
  */
 export type ObservationComposition =
@@ -218,6 +221,20 @@ for (const motion of Object.values(V17_SUBJECT_MOTION_R2)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) } as RecipeRevision);
 }
 
+// Stage 04B-2 candidates, built exactly like the Stage 04B-1 ones from their own frozen module. Each subject
+// continues, cycles, flows or holds its finite sequence's endpoint (V17SubjectMotion04B2.ts).
+for (const motion of Object.values(V17_SUBJECT_MOTION_04B2)) {
+  const recipeId = 'l-v17-' + motion.encounter;
+  const accepted = registry.get(recipeId)!.get(1)!;
+  if (accepted.kind !== 'spatial' || accepted.encounterId !== motion.encounter
+    || accepted.demonstrationSeconds !== motion.demonstrationSeconds || registry.get(recipeId)!.has(2))
+    throw new Error('Stage 04B-2 motion does not match the accepted demonstration of ' + recipeId);
+  register({ ...accepted, revision: 2, status: 'candidate',
+    provenance: 'Stage 04B-2 candidate: revision 1 demonstration plus a continued subject clock '
+      + '(src/reach/recipes/V17SubjectMotion04B2.ts). Pending owner and Aster visual review.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) } as RecipeRevision);
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -233,7 +250,7 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2';
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
@@ -244,6 +261,10 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   // Stage 04B-1 review (development only): 04A-R plus the six revision 2 layer-encounter candidates.
   'candidate-04b-1': Object.freeze({ 'comet-67p': 3, 'alpha-binary': 3, 'sagittarius-a': 2,
     ...Object.fromEntries(Object.keys(V17_SUBJECT_MOTION_R2).map(id => ['l-v17-' + id, 2])) }),
+  // Stage 04B-2 review (development only, cumulative): 04B-1 plus the five revision 2 candidates of 04B-2.
+  'candidate-04b-2': Object.freeze({ 'comet-67p': 3, 'alpha-binary': 3, 'sagittarius-a': 2,
+    ...Object.fromEntries([...Object.keys(V17_SUBJECT_MOTION_R2), ...Object.keys(V17_SUBJECT_MOTION_04B2)]
+      .map(id => ['l-v17-' + id, 2])) }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {

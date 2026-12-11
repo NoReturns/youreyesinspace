@@ -1,0 +1,28 @@
+import type { ShaderMaterial, Vector3 } from 'three';
+import { v17CameraAxis, v17CameraDegrees, v17ReframeDegrees, v17SubjectMotion, type V17SubjectMotion } from './V17SubjectMotionR2';
+import { updateV17SubjectMotionLayers } from './V17SubjectMotionR2Layers';
+import { v17CameraAxis04B2, v17SubjectMotion04B2, type V17SubjectMotion04B2 } from './V17SubjectMotion04B2';
+import { updateV17SubjectMotion04B2Layers } from './V17SubjectMotion04B2Layers';
+
+/**
+ * One lookup for every `encounter-motion` definition (Stage 04B-2). The Stage 04B-1 module and the Stage 04B-2
+ * module stay separate and frozen; this resolves an id to whichever defines it and dispatches to that module's
+ * own layer update and camera axis. Stage 04B-1 ids resolve and behave exactly as before.
+ */
+export type SubjectMotion = V17SubjectMotion | V17SubjectMotion04B2;
+export const subjectMotion = (id: string | undefined): SubjectMotion | undefined => v17SubjectMotion(id) ?? v17SubjectMotion04B2(id);
+const is04B2 = (motion: SubjectMotion): motion is V17SubjectMotion04B2 => 'subject' in motion;
+
+export function updateSubjectMotionLayers(motion: SubjectMotion, materials: readonly ShaderMaterial[], seconds: number): void {
+  if (is04B2(motion)) updateV17SubjectMotion04B2Layers(motion, materials, seconds);
+  else updateV17SubjectMotionLayers(motion, materials, seconds);
+}
+// The camera orbit and reframe have one meaning for both modules and read only `camera` and `reframe`, which
+// both definitions declare with identical types, so the Stage 04B-1 functions evaluate both.
+const timing = (motion: SubjectMotion) => motion as unknown as V17SubjectMotion;
+export const subjectCameraDegrees = (motion: SubjectMotion, elapsed: number, duration: number): number =>
+  v17CameraDegrees(timing(motion), elapsed, duration);
+export const subjectReframeDegrees = (motion: SubjectMotion, elapsed: number, duration: number): number =>
+  v17ReframeDegrees(timing(motion), elapsed, duration);
+export const subjectCameraAxis = (motion: SubjectMotion, centerPc: Vector3): Vector3 =>
+  is04B2(motion) ? v17CameraAxis04B2(motion, centerPc) : v17CameraAxis(motion, centerPc);

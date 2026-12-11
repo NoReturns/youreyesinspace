@@ -2333,7 +2333,7 @@ class App implements UIHost {
         this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
         solarRanges ?? (REACH_ASTRONOMICAL_PILOT && observation
           ? (REACH_LONG_EPHEMERIS ? reachConsolidatedDistanceRows : reachExtendedDistanceRows)(observation.stop.id) : undefined),
-        solarRanges !== undefined, this.reach.encounterMotionCard ?? undefined);
+        solarRanges !== undefined, this.reach.encounterMotionCard ?? undefined, this.reach.encounterArtisticText);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);

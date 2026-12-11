@@ -224,6 +224,7 @@ float stars(vec3 eye, vec3 ray, vec3 at, float size) {
   return front / (1.0 + m2 / (size * size));
 }
 uniform float along[${flat75.length}]; // distance from the source
+uniform float flow2, flowMix; // Stage 04B-2: second flow phase and its weight (zero on the accepted timeline)
 // Light given off at one place by one jet, and how much it hides.
 vec4 plasma(vec3 p, int first, int last, ivec2 pieces, float pixel, vec3 warm, vec3 cool, float seed) {
   vec3 at = nearest(p, pieces);
@@ -238,6 +239,18 @@ vec4 plasma(vec3 p, int first, int last, ivec2 pieces, float pixel, vec3 warm, v
   vec3 bend = vec3(noise(q * 0.9), noise(q * 0.9 + 5.0), noise(q * 0.9 + 11.0));
   float foot = pixel / w;
   float lump = layered(q * 0.8 + bend * 1.2, foot, 4), fine = layered(q * vec3(1.1, 1.9, 1.9) + bend * 2.4 + 23.0, foot * 2.0, 5);
+  // Stage 04B-2: a second flow phase, blended in by a continued observation only. Skipped while its weight is
+  // zero, so the accepted timeline (which keeps flowMix at zero) evaluates exactly as before.
+  if (flowMix > 0.0) {
+    float from2 = max(-0.16, s - flow2 * ${threec75Drift.toFixed(5)});
+    vec3 q2 = vec3(log(1.0 + from2 * 4.0) * 22.0, q.yz);
+    vec3 bend2 = vec3(noise(q2 * 0.9), noise(q2 * 0.9 + 5.0), noise(q2 * 0.9 + 11.0));
+    float lump2 = layered(q2 * 0.8 + bend2 * 1.2, foot, 4), fine2 = layered(q2 * vec3(1.1, 1.9, 1.9) + bend2 * 2.4 + 23.0, foot * 2.0, 5);
+    // Zero-mean noise blended with weights whose squares sum to one keeps the texture's contrast steady.
+    float keep = 1.0 - flowMix, norm = inversesqrt(keep * keep + flowMix * flowMix);
+    lump = (keep * lump + flowMix * lump2) * norm;
+    fine = (keep * fine + flowMix * fine2) * norm;
+  }
   float edge = max(0.0, m + 1.5 * lump + 0.9 * fine);
   float tube = exp(-edge * edge * 1.15), strand0 = pow(max(0.0, 1.0 - abs(fine) * 6.5), 3.0);
   // Narrow jets are bright. They dim in a gap near the source, flare, then fade into plumes.
@@ -568,7 +581,8 @@ const shaders: Record<ReachV17Stage4Encounter, { fragment: string; radius: numbe
     const { map, curve } = radcliffeTextures();
     return { map: { value: map }, curve: { value: curve }, swing: { value: [1, 0] } };
   } },
-  threec75: { fragment: threeShader, radius: 3.4, uniforms: () => ({ path: { value: flat75 }, along: { value: along75 } }) },
+  threec75: { fragment: threeShader, radius: 3.4, uniforms: () => ({ path: { value: flat75 }, along: { value: along75 },
+    flow2: { value: 0 }, flowMix: { value: 0 } }) },
   j1531: { fragment: beadShader, radius: 3.2, uniforms: () => ({ path: { value: flat1531 },
     beads: { value: J1531.beads.map((v, i) => new Vector4(v.x, v.y, v.z, J1531.size[i])) } }) },
   africa: { fragment: africaShader, radius: 2.4, uniforms: () => ({ fronts: { value: [1, 1] }, jetTurn: { value: 0 } }) },
@@ -599,6 +613,8 @@ export function makeReachV17Stage4Meshes(id: ReachV17Stage4Encounter, materials:
 /** Everything that moves is a function of progress, so every display and every restart agree. */
 export function updateReachV17Stage4Materials(id: ReachV17Stage4Encounter, [{ uniforms }]: readonly ShaderMaterial[], progress: number): void {
   uniforms.clock.value = progress;
+  // The accepted timeline has one flow phase only (Stage 04B-2 adds the second for continued observation).
+  if (id === 'threec75') uniforms.flowMix.value = 0;
   if (id === 'radcliffe') {
     const phase = RADCLIFFE_TURN * radcliffeMyr(progress);
     uniforms.swing.value = [Math.cos(phase), Math.sin(phase)];

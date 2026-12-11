@@ -31,7 +31,7 @@ import { canHoldTimingEndpoint, isExpeditionTimingRoute, type ReachExpeditionTim
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
 import { ALPHA_BINARY_TOUR_R3, alphaTourSegment, stepAlphaTour } from './recipes/AlphaBinaryTourR3';
-import { v17CameraAxis, v17CameraDegrees, v17ReframeDegrees, v17SubjectMotion, type V17SubjectMotion } from './recipes/V17SubjectMotionR2';
+import { subjectCameraAxis, subjectCameraDegrees, subjectMotion, subjectReframeDegrees, type SubjectMotion } from './recipes/V17SubjectMotion';
 import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
 
@@ -967,9 +967,9 @@ export class ReachVoyageDirector {
     return (this.stage === 'departure' || this.stage === 'cruise') && this.sourceTurn ? { ...this.sourceTurn } : null;
   }
   /** The active revision's `encounter-motion` definition during its visit, if any (Stage 04B-1). */
-  private get visitMotion(): V17SubjectMotion | undefined {
+  private get visitMotion(): SubjectMotion | undefined {
     const o = this.stage === 'observe' ? this.activeRevision?.observation : undefined;
-    return o?.kind === 'encounter-motion' ? v17SubjectMotion(o.motion) : undefined;
+    return o?.kind === 'encounter-motion' ? subjectMotion(o.motion) : undefined;
   }
   /**
    * Stage 04B-1 subject clock to apply to the visited (or, in departure, the departing) layer encounter:
@@ -988,6 +988,11 @@ export class ReachVoyageDirector {
   /** Stage 04B-1 card entry for the motion shown, replacing the accepted "Time shown" row of the visit. */
   get encounterMotionCard(): readonly [string, string] | null {
     return this.visitMotion?.card ?? null;
+  }
+  /** Optional override for the existing Artistic row of a pinned visit. */
+  get encounterArtisticText(): string | undefined {
+    const motion = this.visitMotion;
+    return motion && 'artistic' in motion ? motion.artistic : undefined;
   }
   get encounterProgress(): number | undefined {
     if (!this.stops[this.stop].developerEncounter) return undefined;
@@ -1574,17 +1579,17 @@ export class ReachVoyageDirector {
     }
     if (observation?.kind === 'encounter-motion') {
       // Stage 04B-1: an optional slow camera orbit about the scene centre, applied incrementally like `orbit`.
-      const motion = v17SubjectMotion(observation.motion);
+      const motion = subjectMotion(observation.motion);
       const stop = this.stops[this.stop];
       const center = this.point(stop);
       if (!motion || (!motion.camera && !motion.reframe) || !center || to === from) return;
       const d = this.observeDuration;
-      const turn = (v17CameraDegrees(motion, to, d) - v17CameraDegrees(motion, from, d)) * Math.PI / 180;
-      const pan = (v17ReframeDegrees(motion, to, d) - v17ReframeDegrees(motion, from, d)) * Math.PI / 180;
+      const turn = (subjectCameraDegrees(motion, to, d) - subjectCameraDegrees(motion, from, d)) * Math.PI / 180;
+      const pan = (subjectReframeDegrees(motion, to, d) - subjectReframeDegrees(motion, from, d)) * Math.PI / 180;
       if (turn === 0 && pan === 0) return;
       const absolute = center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
       // One scene-fixed axis for both: rotations about it commute, so the pose is a function of the dwell clock.
-      const axis = v17CameraAxis(motion, absolute);
+      const axis = subjectCameraAxis(motion, absolute);
       if (turn !== 0) {
         const q = new Quaternion().setFromAxisAngle(axis, turn);
         this.camera.position.sub(center).applyQuaternion(q).add(center);
