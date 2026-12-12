@@ -2325,7 +2325,8 @@ class App implements UIHost {
           || spatial === 'n44-superbubble' || spatial === 'snr0540-wind'
           || spatial === 'hh1177-disc' || spatial === 'ngc4522-stripping'
           || spatial === 'virgo-hydrogen' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio'
-          || spatial === 'fermi-bubbles' || spatial === 'ngc4631-radio-halo')) {
+          || spatial === 'fermi-bubbles' || spatial === 'ngc4631-radio-halo'
+          || spatial === 'ugc3697-warp' || spatial === 'ngc6240-nuclei')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
           const narrow = spatial === 'infinity-rings' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio'
             || spatial === 'ngc4631-radio-halo';
