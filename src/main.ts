@@ -2335,7 +2335,7 @@ class App implements UIHost {
           const widthLimit = eng.width / (narrow ? 5 : 4);
           return { ...card, side: 'right' as const, width: Math.min(card.width, widthLimit) };
         }
-        if (motionCard && (spatial === 'ngc602-nursery'
+        if (motionCard && (spatial === 'markarian-chain' || spatial === 'ngc602-nursery'
           || spatial === 'ngc5474-offset' || spatial === 'ngc247-void' || spatial === 'e0102-bands'
           || (spatial === 'tadpole-tail' && this.reach!.encounterProgress === 1))) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);

@@ -1346,8 +1346,7 @@ export class ReachVoyageDirector {
       ? { bodyId: phase.sourceId, degrees: phase.bodyTurn }
       : phase.kind === 'cruise' && flight?.bodyTurn !== undefined && this.leg
         ? { bodyId: this.leg.fromId, degrees: flight.bodyTurn } : null;
-    // The source body ID (e.g. l3) can differ from the source stop recipe key (star:l3).
-    // The source body ID (e.g. l3) can differ from the source stop recipe key (star:l3).
+    // Eta departs physical body l-etacar with the outgoing stop recipe star:l3.
     const heldMotion = phase.kind === 'departure' && phase.encounterMotion ? recipeRevision(
       { recipeId: recipeIdFor(current.id) ?? '', revision: phase.encounterMotion.revision }, current.id)?.observation : undefined;
     this.sourceMotion = phase.kind === 'departure' && phase.encounterMotion && heldMotion?.kind === 'encounter-motion'
