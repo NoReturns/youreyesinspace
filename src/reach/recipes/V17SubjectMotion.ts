@@ -18,6 +18,7 @@ import { cameraObservation04C12, type CameraObservation04C12 } from './CameraObs
 import { cameraObservation04C13, type CameraObservation04C13 } from './CameraObservation04C13';
 import { cameraObservation04C14, type CameraObservation04C14 } from './CameraObservation04C14';
 import { cameraObservation04C15, type CameraObservation04C15 } from './CameraObservation04C15';
+import { cameraObservation04C16, type CameraObservation04C16 } from './CameraObservation04C16';
 import { cameraObservation04C1, type CameraObservation04C1 } from './CameraObservation04C1';
 import { specializedObservation, type SpecializedObservation } from './SpecializedObservation04B5';
 import { transientObservation, type TransientObservation } from './TransientObservation04B3';
@@ -29,9 +30,9 @@ import { updateV17SubjectMotion04B2Layers } from './V17SubjectMotion04B2Layers';
  * own layer update and camera axis. Stage 04B-1 ids resolve and behave exactly as before.
  */
 type V17LayerMotion = V17SubjectMotion | V17SubjectMotion04B2;
-export type SubjectMotion = V17LayerMotion | TransientObservation | PeriodicObservation | SpecializedObservation | CameraObservation04C1 | CameraObservation04C2 | CameraObservation04C3 | CameraObservation04C4 | CameraObservation04C5 | CameraObservation04C6 | CameraObservation04C7 | CameraObservation04C8 | CameraObservation04C9 | CameraObservation04C10 | CameraObservation04C11 | CameraObservation04C12 | CameraObservation04C13 | CameraObservation04C14 | CameraObservation04C15;
+export type SubjectMotion = V17LayerMotion | TransientObservation | PeriodicObservation | SpecializedObservation | CameraObservation04C1 | CameraObservation04C2 | CameraObservation04C3 | CameraObservation04C4 | CameraObservation04C5 | CameraObservation04C6 | CameraObservation04C7 | CameraObservation04C8 | CameraObservation04C9 | CameraObservation04C10 | CameraObservation04C11 | CameraObservation04C12 | CameraObservation04C13 | CameraObservation04C14 | CameraObservation04C15 | CameraObservation04C16;
 export const subjectMotion = (id: string | undefined): SubjectMotion | undefined =>
-  v17SubjectMotion(id) ?? v17SubjectMotion04B2(id) ?? transientObservation(id) ?? periodicObservation(id) ?? specializedObservation(id) ?? cameraObservation04C1(id) ?? cameraObservation04C2(id) ?? cameraObservation04C3(id) ?? cameraObservation04C4(id) ?? cameraObservation04C5(id) ?? cameraObservation04C6(id) ?? cameraObservation04C7(id) ?? cameraObservation04C8(id) ?? cameraObservation04C9(id) ?? cameraObservation04C10(id) ?? cameraObservation04C11(id) ?? cameraObservation04C12(id) ?? cameraObservation04C13(id) ?? cameraObservation04C14(id) ?? cameraObservation04C15(id);
+  v17SubjectMotion(id) ?? v17SubjectMotion04B2(id) ?? transientObservation(id) ?? periodicObservation(id) ?? specializedObservation(id) ?? cameraObservation04C1(id) ?? cameraObservation04C2(id) ?? cameraObservation04C3(id) ?? cameraObservation04C4(id) ?? cameraObservation04C5(id) ?? cameraObservation04C6(id) ?? cameraObservation04C7(id) ?? cameraObservation04C8(id) ?? cameraObservation04C9(id) ?? cameraObservation04C10(id) ?? cameraObservation04C11(id) ?? cameraObservation04C12(id) ?? cameraObservation04C13(id) ?? cameraObservation04C14(id) ?? cameraObservation04C15(id) ?? cameraObservation04C16(id);
 const is04B2 = (motion: SubjectMotion): motion is V17SubjectMotion04B2 => 'subject' in motion;
 
 export function updateSubjectMotionLayers(motion: V17LayerMotion, materials: readonly ShaderMaterial[], seconds: number): void {

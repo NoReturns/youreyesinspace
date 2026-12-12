@@ -2317,7 +2317,7 @@ class App implements UIHost {
       const motionCard = this.reach.encounterMotionCard;
       const placement = body || landmarkIndex >= 0 || galaxyIndex !== null ? (() => {
         // Let the radio shell and the rotating contact lobes clear the candidate card.
-        if (motionCard && (spatial === 'sn1993j-radio' || spatial === 'vfts352-contact'
+        if (motionCard && (spatial === 'halley-coma' || spatial === 'sn1993j-radio' || spatial === 'vfts352-contact'
           || spatial === 'mira' || spatial === 'taffy'
           || spatial === 'snr0509' || spatial === 'magellanic-stream'
           || spatial === 'ngc4622' || spatial === 'virgo-bridge'
@@ -2329,13 +2329,14 @@ class App implements UIHost {
           || spatial === 'ugc3697-warp' || spatial === 'ngc6240-nuclei' || spatial === 'voorwerp-echo' || spatial === 'radioarc'
           || spatial === 'virgo-jet' || spatial === 'fornax-lobes' || spatial === 'antennae-tails')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
-          const narrow = spatial === 'infinity-rings' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio'
+          const narrow = spatial === 'halley-coma' || spatial === 'infinity-rings' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio'
             || spatial === 'ngc4631-radio-halo' || spatial === 'virgo-jet'
             || spatial === 'fornax-lobes' || spatial === 'antennae-tails';
           const widthLimit = eng.width / (narrow ? 5 : 4);
           return { ...card, side: 'right' as const, width: Math.min(card.width, widthLimit) };
         }
-        if (motionCard && (spatial === 'ngc5474-offset' || spatial === 'ngc247-void' || spatial === 'e0102-bands'
+        if (motionCard && (spatial === 'ngc602-nursery'
+          || spatial === 'ngc5474-offset' || spatial === 'ngc247-void' || spatial === 'e0102-bands'
           || (spatial === 'tadpole-tail' && this.reach!.encounterProgress === 1))) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
           return { ...card, width: Math.min(card.width, eng.width / (spatial === 'ngc5474-offset' ? 4 : 5)) };

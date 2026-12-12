@@ -1346,8 +1346,10 @@ export class ReachVoyageDirector {
       ? { bodyId: phase.sourceId, degrees: phase.bodyTurn }
       : phase.kind === 'cruise' && flight?.bodyTurn !== undefined && this.leg
         ? { bodyId: this.leg.fromId, degrees: flight.bodyTurn } : null;
+    // The source body ID (e.g. l3) can differ from the source stop recipe key (star:l3).
+    // The source body ID (e.g. l3) can differ from the source stop recipe key (star:l3).
     const heldMotion = phase.kind === 'departure' && phase.encounterMotion ? recipeRevision(
-      { recipeId: recipeIdFor(phase.sourceId) ?? '', revision: phase.encounterMotion.revision }, phase.sourceId)?.observation : undefined;
+      { recipeId: recipeIdFor(current.id) ?? '', revision: phase.encounterMotion.revision }, current.id)?.observation : undefined;
     this.sourceMotion = phase.kind === 'departure' && phase.encounterMotion && heldMotion?.kind === 'encounter-motion'
       ? { revision: phase.encounterMotion.revision, motion: heldMotion.motion, seconds: phase.encounterMotion.seconds } : null;
     if (phase.kind === 'departure' && phase.encounterMotion && !this.sourceMotion)
@@ -1596,7 +1598,10 @@ export class ReachVoyageDirector {
       // Stage 04B-1: an optional slow camera orbit about the scene centre, applied incrementally like `orbit`.
       const motion = subjectMotion(observation.motion);
       const stop = this.stops[this.stop];
-      const center = this.point(stop);
+      // Stage 3 body encounters have no catalogue point. Use the same live
+      // body center as developerPose, leaving the historical pose path alone.
+      const center = this.point(stop) ?? (motion && (motion.encounter === 'halley-coma'
+        || motion.encounter === 'eta-homunculus') ? this.destination(stop).position : null);
       if (!motion || (!motion.camera && !motion.reframe) || !center || to === from) return;
       const d = this.observeDuration;
       const turn = (subjectCameraDegrees(motion, to, d) - subjectCameraDegrees(motion, from, d)) * Math.PI / 180;
@@ -1607,7 +1612,9 @@ export class ReachVoyageDirector {
         const before = motion.overview(this.direction === 'inbound', from, d);
         const after = motion.overview(this.direction === 'inbound', to, d);
         const delta = new Vector3().fromArray(after).sub(new Vector3().fromArray(before));
-        this.camera.position.addScaledVector(delta.applyQuaternion(this.camera.quaternion), this.pointRadius(stop));
+        const radius = motion.encounter === 'halley-coma'
+          ? reachStage3BodyRadiusKm(motion.encounter) : this.pointRadius(stop);
+        this.camera.position.addScaledVector(delta.applyQuaternion(this.camera.quaternion), radius);
       }
       if (turn === 0 && pan === 0) return;
       const absolute = center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
