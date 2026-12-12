@@ -508,7 +508,8 @@ void main() {
       : delta < 1.5 ? mix(0.92,0.19,transientCue.y) : 0.13;
   }
   if (effect == 23 && channel >= 0.0) {
-    float phase = 38.0 * progress + 12.0 * progress * progress;
+    float phase = motionProgress > 1.0 ? 50.0 + 62.0 * (motionProgress - 1.0)
+      : 38.0 * progress + 12.0 * progress * progress;
     gain = 0.61 + 0.39 * pow(0.5 + 0.5 * cos(channel - phase), 3.0);
   }
   if (effect == 24 && channel >= 0.0)
@@ -661,7 +662,7 @@ void main() {
   }
   if (effect == 57) {
     if (channel >= 0.0) {
-      float beat = 0.5 - 0.5 * cos((5.0 * progress - 0.11 * channel) * 6.2831853);
+      float beat = 0.5 - 0.5 * cos((5.0 * motionProgress - 0.11 * channel) * 6.2831853);
       gain = channel < 0.5 ? 0.83 + 0.17 * beat : 0.64 + 0.36 * beat;
     } else if (channel < -1.5) {
       vec3 offset = vec3(0.38,0.08,0.0);

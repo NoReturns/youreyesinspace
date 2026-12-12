@@ -25,12 +25,20 @@ export const PERIODIC_OBSERVATIONS = Object.freeze({
     Object.freeze({ axis: Object.freeze([1, 0, 0] as const), degreesPerSecond: -0.95, rampSeconds: 7, maxDegrees: 18 })),
 });
 
-const byId = new Map(Object.values(PERIODIC_OBSERVATIONS).map(motion => [motion.id, motion]));
+// Separate inventory so the historical 04B-4 channel never selects these visits.
+export const PERIODIC_04C25 = Object.freeze({
+  'l-v16-ar-scorpii': define('ar-scorpii', 44, 'Illustrative 118 s beat in 8.8 s', 10 * Math.PI),
+  'l-v13-ngc300ulx1': define('ngc300-ulx-funnel', 36, 'Illustrative spin-up, then steady pulses', 62),
+});
+
+const byId = new Map(Object.values({ ...PERIODIC_OBSERVATIONS, ...PERIODIC_04C25 }).map(motion => [motion.id, motion]));
 export const periodicObservation = (id: string | undefined): PeriodicObservation | undefined =>
   id === undefined ? undefined : byId.get(id);
 
 /** Extend the original phase law in demonstration-length units from authoritative elapsed dwell. */
 export function periodicProgress(motion: PeriodicObservation, seconds: number): number {
+  // Effect 23 reaches 50 radians at p=1 with slope 62. Keep only the terminal rate.
+  if (motion.encounter === 'ngc300-ulx-funnel') return 1 + (seconds / motion.demonstrationSeconds) % (2 * Math.PI / 62);
   const progress = 1 + seconds / motion.demonstrationSeconds;
   // Reduce periodic arguments before uploading them. Differential rotation is reduced per
   // particle in the shader, since each radius has its own rate.

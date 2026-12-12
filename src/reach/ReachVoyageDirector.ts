@@ -918,7 +918,7 @@ export class ReachVoyageDirector {
     // Keep the card up across a continuous candidate composition. Check the actual dwell
     // during the fade window so a demonstration that goes straight to departure still fades.
     const revision = this.activeRevision;
-    if (revision && (this.visitMotion || (revision.revision === 3
+    if (revision && (this.visitMotion || revision.observation.kind === 'body-spin' || (revision.revision === 3
       && (revision.recipeId === 'alpha-binary' || revision.recipeId === 'comet-67p')))) {
       if (this.completedDemonstration > 0)
         return { stop: this.stops[this.stop], elapsed: elapsed + this.completedDemonstration, remaining, departing,
@@ -1001,6 +1001,8 @@ export class ReachVoyageDirector {
   }
   /** Stage 04B-1 card entry for the motion shown, replacing the accepted "Time shown" row of the visit. */
   get encounterMotionCard(): readonly [string, string] | null {
+    if (this.activeRevision?.recipeId === 'arrokoth' && this.activeRevision.observation.kind === 'body-spin')
+      return ['Motion', 'Accelerated 15.45 h rotation'];
     const card = this.visitMotion?.card;
     return typeof card === 'function' ? card(this.encounterProgress ?? 0) : card ?? null;
   }
