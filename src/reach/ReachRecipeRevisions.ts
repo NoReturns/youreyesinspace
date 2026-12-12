@@ -24,6 +24,7 @@ import { CAMERA_OBSERVATIONS_04C19 } from './recipes/CameraObservation04C19';
 import { CAMERA_OBSERVATIONS_04C20 } from './recipes/CameraObservation04C20';
 import { CAMERA_OBSERVATIONS_04C21 } from './recipes/CameraObservation04C21';
 import { CAMERA_OBSERVATIONS_04C22 } from './recipes/CameraObservation04C22';
+import { CAMERA_OBSERVATIONS_04C23 } from './recipes/CameraObservation04C23';
 import { CAMERA_OBSERVATIONS_04C1 } from './recipes/CameraObservation04C1';
 import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
@@ -502,6 +503,15 @@ for (const [recipeId, motion] of Object.entries(CAMERA_OBSERVATIONS_04C22)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
 }
 
+for (const [recipeId, motion] of Object.entries(CAMERA_OBSERVATIONS_04C23)) {
+  const accepted = registry.get(recipeId)?.get(1);
+  if (accepted?.kind !== 'spatial' || accepted.encounterId !== motion.encounter || registry.get(recipeId)?.has(2))
+    throw new Error('Stage 04C-23 observation does not match the accepted demonstration of ' + recipeId);
+  register({ ...accepted, revision: 2, status: 'candidate',
+    provenance: 'Stage 04C-23 candidate: bounded observation from the historical field transition endpoint.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -517,7 +527,7 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5' | 'candidate-04c-1' | 'candidate-04c-2' | 'candidate-04c-3' | 'candidate-04c-4' | 'candidate-04c-5' | 'candidate-04c-6' | 'candidate-04c-7' | 'candidate-04c-8' | 'candidate-04c-9' | 'candidate-04c-10' | 'candidate-04c-11' | 'candidate-04c-12' | 'candidate-04c-13' | 'candidate-04c-14' | 'candidate-04c-15' | 'candidate-04c-16' | 'candidate-04c-17' | 'candidate-04c-18' | 'candidate-04c-19' | 'candidate-04c-20' | 'candidate-04c-21' | 'candidate-04c-22';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5' | 'candidate-04c-1' | 'candidate-04c-2' | 'candidate-04c-3' | 'candidate-04c-4' | 'candidate-04c-5' | 'candidate-04c-6' | 'candidate-04c-7' | 'candidate-04c-8' | 'candidate-04c-9' | 'candidate-04c-10' | 'candidate-04c-11' | 'candidate-04c-12' | 'candidate-04c-13' | 'candidate-04c-14' | 'candidate-04c-15' | 'candidate-04c-16' | 'candidate-04c-17' | 'candidate-04c-18' | 'candidate-04c-19' | 'candidate-04c-20' | 'candidate-04c-21' | 'candidate-04c-22' | 'candidate-04c-23';
 const PRIOR_CHANNELS = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
@@ -581,6 +591,8 @@ const CANDIDATE_04C20 = Object.freeze({ ...CANDIDATE_04C19,
     ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C20).map(id => [id, 2])) });
 const CANDIDATE_04C21 = Object.freeze({ ...CANDIDATE_04C20,
     ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C21).map(id => [id, 2])) });
+const CANDIDATE_04C22 = Object.freeze({ ...CANDIDATE_04C21,
+    ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C22).map(id => [id, 2])) });
 const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   ...PRIOR_CHANNELS,
   'candidate-04b-3': CANDIDATE_04B3,
@@ -607,8 +619,9 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   'candidate-04c-19': CANDIDATE_04C19,
   'candidate-04c-20': CANDIDATE_04C20,
   'candidate-04c-21': CANDIDATE_04C21,
-  'candidate-04c-22': Object.freeze({ ...CANDIDATE_04C21,
-    ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C22).map(id => [id, 2])) }),
+  'candidate-04c-22': CANDIDATE_04C22,
+  'candidate-04c-23': Object.freeze({ ...CANDIDATE_04C22,
+    ...Object.fromEntries(Object.keys(CAMERA_OBSERVATIONS_04C23).map(id => [id, 2])) }),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
