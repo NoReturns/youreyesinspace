@@ -2324,15 +2324,17 @@ class App implements UIHost {
           || spatial === 'rbh1-wake' || spatial === 'ngc4214-cavities' || spatial === 'infinity-rings'
           || spatial === 'n44-superbubble' || spatial === 'snr0540-wind'
           || spatial === 'hh1177-disc' || spatial === 'ngc4522-stripping'
-          || spatial === 'virgo-hydrogen' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio')) {
+          || spatial === 'virgo-hydrogen' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio'
+          || spatial === 'fermi-bubbles' || spatial === 'ngc4631-radio-halo')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
-          const narrow = spatial === 'infinity-rings' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio';
+          const narrow = spatial === 'infinity-rings' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio'
+            || spatial === 'ngc4631-radio-halo';
           const widthLimit = eng.width / (narrow ? 5 : 4);
           return { ...card, side: 'right' as const, width: Math.min(card.width, widthLimit) };
         }
-        if (motionCard && (spatial === 'ngc5474-offset' || spatial === 'ngc247-void')) {
+        if (motionCard && (spatial === 'ngc5474-offset' || spatial === 'ngc247-void' || spatial === 'e0102-bands')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
-          return { ...card, width: Math.min(card.width, eng.width / (spatial === 'ngc247-void' ? 5 : 4)) };
+          return { ...card, width: Math.min(card.width, eng.width / (spatial === 'ngc5474-offset' ? 4 : 5)) };
         }
         // A landmark radius expands as the camera closes in. These authored views reserve a fixed card area.
         if (observation?.stop.legacyMaintenance || spatial && (isReachV17Encounter(spatial) || isReachV16Stage4Encounter(spatial) || isReachV16Stage3Encounter(spatial) || isReachV16Stage2Encounter(spatial) || isReachV16Encounter(spatial) || isReachV15Encounter(spatial) || isReachV13Stage1Encounter(spatial) || isReachV13Stage2Encounter(spatial)
