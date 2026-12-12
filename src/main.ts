@@ -2323,9 +2323,11 @@ class App implements UIHost {
           || spatial === 'ngc4622' || spatial === 'virgo-bridge'
           || spatial === 'rbh1-wake' || spatial === 'ngc4214-cavities' || spatial === 'infinity-rings'
           || spatial === 'n44-superbubble' || spatial === 'snr0540-wind'
-          || spatial === 'hh1177-disc' || spatial === 'ngc4522-stripping')) {
+          || spatial === 'hh1177-disc' || spatial === 'ngc4522-stripping'
+          || spatial === 'virgo-hydrogen' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio')) {
           const card = reachStage1ReviewInfoPlacement(eng.width, eng.height);
-          const widthLimit = eng.width / (spatial === 'infinity-rings' ? 5 : 4);
+          const narrow = spatial === 'infinity-rings' || spatial === 'ngc4625-uv' || spatial === 'ngc5253-radio';
+          const widthLimit = eng.width / (narrow ? 5 : 4);
           return { ...card, side: 'right' as const, width: Math.min(card.width, widthLimit) };
         }
         if (motionCard && (spatial === 'ngc5474-offset' || spatial === 'ngc247-void')) {
