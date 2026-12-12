@@ -2319,7 +2319,7 @@ class App implements UIHost {
         // Let the radio shell and the rotating contact lobes clear the candidate card.
         if (motionCard && (spatial === 'halley-coma' || spatial === 'sn1993j-radio' || spatial === 'vfts352-contact'
           || spatial === 'mira' || spatial === 'taffy'
-          || spatial === 'snr0509' || spatial === 'magellanic-stream'
+          || spatial === 'pa30' || spatial === 'snr0509' || spatial === 'magellanic-stream'
           || spatial === 'ngc4622' || spatial === 'virgo-bridge'
           || spatial === 'rbh1-wake' || spatial === 'ngc4214-cavities' || spatial === 'infinity-rings'
           || spatial === 'n44-superbubble' || spatial === 'snr0540-wind'
