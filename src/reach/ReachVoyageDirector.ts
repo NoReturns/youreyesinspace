@@ -1601,6 +1601,14 @@ export class ReachVoyageDirector {
       const d = this.observeDuration;
       const turn = (subjectCameraDegrees(motion, to, d) - subjectCameraDegrees(motion, from, d)) * Math.PI / 180;
       const pan = (subjectReframeDegrees(motion, to, d) - subjectReframeDegrees(motion, from, d)) * Math.PI / 180;
+      if ('overview' in motion && motion.overview) {
+        // The restored pose already includes the prior displacement. Apply the
+        // local delta before the shared orbit rotates both offset and camera.
+        const before = motion.overview(this.direction === 'inbound', from, d);
+        const after = motion.overview(this.direction === 'inbound', to, d);
+        const delta = new Vector3().fromArray(after).sub(new Vector3().fromArray(before));
+        this.camera.position.addScaledVector(delta.applyQuaternion(this.camera.quaternion), this.pointRadius(stop));
+      }
       if (turn === 0 && pan === 0) return;
       const absolute = center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
       // One scene-fixed axis for both: rotations about it commute, so the pose is a function of the dwell clock.
