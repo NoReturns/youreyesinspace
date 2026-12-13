@@ -59,6 +59,7 @@ function makeRun(saved = null, { mode = 'test', random = () => 0.5, onPhaseChang
   system.update(time.jd, time.t);
   const universe = {
     current: system,
+    system: (id) => { assert.equal(id, 'c0'); return system; },
     get: (id) => system.get(id),
     get star() { return system.star; },
     nearestBody: (position) => system.nearestBody(position),
