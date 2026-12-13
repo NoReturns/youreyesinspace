@@ -69,6 +69,7 @@ import { REACH_STAGE2_LANDMARKS } from './reach/ReachStage2';
 import { reachEncounterEase, REACH_STAGE1_LANDMARKS } from './reach/ReachStage1';
 import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
+import { applyNearEarth, captureNearEarth } from './reach/ReachNearEarthPlacement';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
 import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, saveReachJourney, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
 import { ReachTiming } from './reach/ReachTiming';
@@ -1814,6 +1815,7 @@ class App implements UIHost {
       this.time.paused = shared.paused;
       if (shared.starId !== this.universe.current.starId)
         this.universe.switchTo(shared.starId, this.time.jd, this.time.t);
+      applyNearEarth(this.universe, shared.nearEarthPlacements);
     }
 
     // Simulation
@@ -1896,6 +1898,7 @@ class App implements UIHost {
         ...this.panoramaBodyTurn(this.reach.bodyPresentationTurn),
         cruiseElapsed: this.reach.cruiseElapsed,
         ...this.panoramaEncounterSubject(this.reach.encounterSubject),
+        nearEarthPlacements: captureNearEarth(this.universe),
       });
     }
     if (renderReadiness.enabled && this.reach) this.markObservationReadiness(fovRad);

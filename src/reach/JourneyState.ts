@@ -4,6 +4,7 @@ import { isReachBoundedVector, isReachLegSnapshot, recalibratedLegKm, reachDevel
   REACH_MAX_CRUISE_OFFSET_KM, REACH_MAX_LOCAL_KM, REACH_MAX_MODELED_LEG_KM, REACH_MAX_PRESENTATION_KM,
   REACH_MAX_ROUND_TRIPS, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
 import type { ReachDistanceLeg, ReachOdometerState } from './ReachOdometer';
+import { validNearEarth, type ReachNearEarthPlacement } from './ReachNearEarthPlacement';
 import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
 import { destinationRef, destinationSystem, type ReachRoute, type ReachStop } from './ReachDestinations';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from './ReachAlphaCentauri';
@@ -210,6 +211,8 @@ export interface ReachJourneyState {
   phase: JourneyPhase;
   simulation: { jd: number; rate: number };
   frame: { starId: string };
+  /** Active presentation placements of ISS and Hubble; absent = none (including every earlier checkpoint). */
+  nearEarthPlacements?: ReachNearEarthPlacement[];
   /** Absent in checkpoints written before the odometer was introduced. */
   odometer?: ReachOdometerState;
   camera: {
@@ -461,6 +464,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || destination.id !== expectedBodyId)) return null;
   if (state.frame.starId !== expectedFrame
     || state.camera.referenceId !== (pointDestination ? 'sun' : expectedBodyId)) return null;
+  // A placement belongs to a spacecraft on this route, in the Solar System frame or about to be reached from another.
+  if (Object.hasOwn(state, 'nearEarthPlacements') && !(validNearEarth(state.nearEarthPlacements)
+    && state.nearEarthPlacements.every(({ bodyId }) => route.some((stop) => stop.id === bodyId)
+      && (expectedFrame === 'c0' || (phase.kind === 'departure' && phase.nextId === bodyId))))) return null;
   const binaryTargets = [ALPHA_BARY_ID, `s${ALPHA_A_INDEX}-star`, `s${ALPHA_B_INDEX}-star`];
   if (phase.kind !== 'binary' && state.camera.targetId !== expectedBodyId) return null;
   if (phase.kind !== 'observe' && phase.kind !== 'dwell' && state.camera.autoOrbit !== 0) return null;

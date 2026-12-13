@@ -1,4 +1,5 @@
 import type { PerspectiveCamera } from 'three';
+import { validNearEarth, type ReachNearEarthPlacement } from './ReachNearEarthPlacement';
 
 export interface PanoramaRect { x: number; y: number; width: number; height: number }
 
@@ -41,6 +42,8 @@ export interface ReachPanoramaFrame {
   /** Primary's continued layer-encounter subject clock (ReachVoyageDirector.encounterSubject, Stage 04B-1). */
   encounterMotion?: string;
   encounterSeconds?: number;
+  /** Primary's active ISS/Hubble presentation placements; absent = none. Followers never select their own. */
+  nearEarthPlacements?: ReachNearEarthPlacement[];
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -125,6 +128,7 @@ export function validFrame(value: unknown): value is ReachPanoramaFrame {
       || value.observationTurn === undefined))
     || (value.cruiseElapsed !== undefined && (typeof value.cruiseElapsed !== 'number'
       || !Number.isFinite(value.cruiseElapsed) || value.cruiseElapsed < 0))
+    || (value.nearEarthPlacements !== undefined && !validNearEarth(value.nearEarthPlacements))
     || ((value.encounterMotion === undefined) !== (value.encounterSeconds === undefined))
     || (value.encounterMotion !== undefined && (typeof value.encounterMotion !== 'string'
       || !/^[a-z0-9:-]{1,64}$/.test(value.encounterMotion) || typeof value.encounterSeconds !== 'number'

@@ -25,6 +25,9 @@ import { geometricLegKm, type ReachDistanceLeg } from './ReachOdometer';
 import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
   type ReachRoute, type ReachStop } from './ReachDestinations';
+import { applyNearEarth, captureNearEarth, clearNearEarth, isReachNearEarthId, nearEarthDirection,
+  nearEarthOffset, placeNearEarth,
+  REACH_NEAR_EARTH_IDS } from './ReachNearEarthPlacement';
 import { reachArrivalTraceEnabled } from './ReachArrivalTrace';
 import { canHoldTimingEndpoint, isExpeditionTimingRoute, type ReachExpeditionTiming, type TimingContext,
   type TimingRecipe, type TimingResolution } from './ReachExpeditionTiming';
@@ -1256,6 +1259,7 @@ export class ReachVoyageDirector {
       if (ap.rollDelta !== undefined) flight.rollDelta = ap.rollDelta;
       if (this.sourceTurn) flight.bodyTurn = this.sourceTurn.degrees;
     }
+    const placements = captureNearEarth(this.universe);
     return {
       schema: this.timingCheckpoint ? 2 : 1,
       ...(this.timingCheckpoint ? { timing: { ...this.timingCheckpoint,
@@ -1271,6 +1275,7 @@ export class ReachVoyageDirector {
         ? { transitionFromVersion: this.transitionFromVersion } : {}),
       simulation: { jd: this.time.jd, rate: this.time.rate },
       frame: { starId: this.universe.current.starId },
+      ...(placements ? { nearEarthPlacements: placements } : {}),
       odometer: { completedKm: this.completedKm, roundTrips: this.roundTripCount,
         ...(this.completedDistanceParts ? { completedDistanceParts: [...this.completedDistanceParts] as ReachDistanceParts } : {}),
         ...(this.completedEstimatedLegs === undefined ? {} : { completedEstimatedLegs: this.completedEstimatedLegs }),
@@ -1303,6 +1308,8 @@ export class ReachVoyageDirector {
       const toId = saved.phase.kind === 'departure' ? saved.phase.nextId : saved.destinationId;
       this.leg = this.makeLeg(fromId, toId);
     }
+    // Before any camera reference, flight target or departure source resolves a body position.
+    applyNearEarth(this.universe, saved.nearEarthPlacements);
     const c = this.camera;
     c.position.fromArray(saved.camera.position);
     c.quaternion.fromArray(saved.camera.orientation);
@@ -1440,6 +1447,7 @@ export class ReachVoyageDirector {
 
   update(dt: number, paused: boolean): void {
     if (paused) return;
+    this.retireNearEarthPlacements();
     if (this.sagittarius) {
       if (this.route.id === 'preview:sgra') {
         this.sagittarius.update(dt);
@@ -1736,9 +1744,88 @@ export class ReachVoyageDirector {
         source.radius * (this.stops[next].profile === 'star' ? 300 : 20)),
       duration, elapsed: 0,
     };
+    this.placeIncomingSpacecraft(this.stops[next]);
     this.camera.autoOrbit = 0;
     this.stage = 'departure';
     this.onPhaseChange?.();
+  }
+
+  /**
+   * Near-Earth placement of an incoming ISS or Hubble, once per leg. The departure path is already fixed, so
+   * the camera's Earth-relative position at cruise start and its arrival orientation are known, as is the stop
+   * that follows. nearEarthDirection chooses from those; nothing here moves the camera.
+   */
+  private placeIncomingSpacecraft(stop: ReachStop): void {
+    if (!isReachNearEarthId(stop.id)) return;
+    const d = this.departure!;
+    const advance = d.duration * this.time.effectiveRate;
+    this.arrivalSystem.update(this.time.jd + advance / DAY_S, this.time.t + advance);
+    const earth = this.arrivalSystem.get('earth')!.position;
+    const inSolarSystem = this.universe.current.starId === this.arrivalSystem.starId;
+    if (!inSolarSystem) this.universe.system(this.arrivalSystem.starId).update(this.time.jd, this.time.t);
+    // A departing spacecraft keeps its own placement. Other sources move on their evaluated orbits.
+    const placed = isReachNearEarthId(d.source.id) ? nearEarthOffset(this.universe, d.source.id) : null;
+    const source = placed ? placed.add(earth)
+      : (inSolarSystem ? this.arrivalSystem.get(d.source.id)?.position : undefined)?.clone()
+        ?? d.source.position.clone().add(this.universe.current.origin);
+    const { offset, orbit } = this.departurePath(d, 1);
+    const camera = source.add(offset).sub(earth);
+    const after = this.destinationAfter(d.next);
+    const next = after && after.id !== 'earth' && !isReachNearEarthId(after.id) ? this.earthDirection(after, earth) : null;
+    const craft = this.arrivalSystem.get(stop.id)!;
+    placeNearEarth(this.universe, stop.id, nearEarthDirection({
+      camera, next, up: this.arrivalUp(d, orbit, camera, stop),
+      sun: this.arrivalSystem.star.position.clone().sub(earth).normalize(),
+      radiusKm: craft.localPosition.length(), earthRadiusKm: craft.parent!.radius, verticalFovRad: this.verticalFovRad,
+    }));
+  }
+
+  /** Camera up after the coming flight to a spacecraft, as updateDeparture and goToVantage will leave it. */
+  private arrivalUp(d: NonNullable<ReachVoyageDirector['departure']>, orbit: Quaternion, camera: Vector3, stop: ReachStop): Vector3 {
+    const back = camera.clone().normalize();
+    const orientation = d.orientation.clone().premultiply(orbit);
+    const facing = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(back, new Vector3(),
+      new Vector3(0, 1, 0).applyQuaternion(orientation)));
+    const up = new Vector3(0, 1, 0).applyQuaternion(orientation.slerp(facing, 0.3));
+    return up.addScaledVector(back, -up.dot(back)).normalize()
+      .applyAxisAngle(back, this.arrivalRollSteps(stop) * Math.PI / 2);
+  }
+
+  /** Direction of a later stop from Earth, at the current epoch; far more precise than the choice needs. */
+  private earthDirection(stop: ReachStop, earth: Vector3): Vector3 {
+    const solar = this.arrivalSystem.get(stop.id);
+    if (solar) return solar.position.clone().sub(earth).normalize();
+    const system = this.universe.system(destinationSystem(stop));
+    if (system !== this.universe.current) system.update(this.time.jd, this.time.t);
+    return system.origin.clone().add(this.destinationPosition(stop, system.origin))
+      .sub(this.arrivalSystem.origin).sub(earth).normalize();
+  }
+
+  /** The stop that follows `index` on this route, or null at its end. */
+  private destinationAfter(index: number): ReachStop | null {
+    if (this.route.repeat && this.returnsAlongRoute) {
+      const inbound = this.direction === 'inbound';
+      return this.stops[index + (inbound ? -1 : 1)] ?? this.stops[index + (inbound ? 1 : -1)] ?? null;
+    }
+    return this.stops[index + 1] ?? (this.route.repeat ? this.stops[0] : null);
+  }
+
+  /**
+   * Release a departed spacecraft to its evaluated orbit once it is unresolvable both where it is shown and
+   * where it would reappear (the sourceTurn limit, 0.05 px). Never the current stop or the incoming one.
+   */
+  private retireNearEarthPlacements(): void {
+    for (const id of REACH_NEAR_EARTH_IDS) {
+      const offset = nearEarthOffset(this.universe, id);
+      if (!offset || this.stops[this.stop].id === id || (this.departure && this.stops[this.departure.next].id === id)) continue;
+      const body = this.universe.get(id);
+      if (body?.parent) {
+        const limit = REACH_BODY_TURN_EXTENT * body.radius / REACH_BODY_TURN_RESET_RADIANS;
+        const evaluated = body.parent.position.clone().add(body.localPosition);
+        if (Math.min(this.camera.position.distanceTo(body.position), this.camera.position.distanceTo(evaluated)) <= limit) continue;
+      }
+      clearNearEarth(this.universe, id);
+    }
   }
 
   private nextDestinationId(): string {
@@ -1757,17 +1844,22 @@ export class ReachVoyageDirector {
     return ids[index + (this.direction === 'inbound' ? -1 : 1)]!;
   }
 
-  private updateDeparture(dt: number): void {
-    const d = this.departure!;
-    d.elapsed = Math.min(d.duration, d.elapsed + dt);
-    const u = d.elapsed / d.duration;
+  /** Source-relative camera offset and orbit turn at departure progress `u`. */
+  private departurePath(d: NonNullable<ReachVoyageDirector['departure']>, u: number): { offset: Vector3; orbit: Quaternion } {
     const orbitAngle = d.orbitRate * d.duration * (u - u * u + u * u * u / 3);
     const orbit = new Quaternion().setFromAxisAngle(d.up, orbitAngle);
     // Cubic Hermite radius inherits flyby speed and finishes with zero radial speed.
     const startRadius = d.offset.length();
     const radius = startRadius + d.radialSpeed * d.duration * (u - 2 * u * u + u * u * u)
       + (d.endRadius - startRadius) * smoothstep(u);
-    const offset = d.offset.clone().applyQuaternion(orbit).setLength(radius);
+    return { offset: d.offset.clone().applyQuaternion(orbit).setLength(radius), orbit };
+  }
+
+  private updateDeparture(dt: number): void {
+    const d = this.departure!;
+    d.elapsed = Math.min(d.duration, d.elapsed + dt);
+    const u = d.elapsed / d.duration;
+    const { offset, orbit } = this.departurePath(d, u);
     this.camera.position.copy(d.source.position).add(offset);
 
     const orbitOrientation = d.orientation.clone().premultiply(orbit);
@@ -1794,6 +1886,7 @@ export class ReachVoyageDirector {
       if (shiftStarted) console.info('[reach-arrival-event]', JSON.stringify({ name: 'camera-frame-shift',
         atMs: Math.round(performance.now()), durationMs: Math.round((performance.now() - shiftStarted) * 100) / 100 }));
     }
+    this.retireNearEarthPlacements();
     const point = this.point(stop);
     const destination = point ? null : this.destination(stop);
     const targetPosition = point ?? destination!.position;
@@ -1860,17 +1953,21 @@ export class ReachVoyageDirector {
     if (pair) this.camera.autopilot!.pointAim = pair.aim;
     if (sagittarius || pointVantage?.up || pair) this.rollQuarterTurns = 0;
     else if (!stop.binaryOverview) {
-      const targetRoll = reachArrivalRollQuarterTurns(this.leg!.fromId,
-        stop.id, this.direction, this.roundTripCount);
-      let steps = (targetRoll - this.rollQuarterTurns + 4) % 4;
-      if (steps > 2) steps -= 4;
+      const steps = this.arrivalRollSteps(stop);
       this.camera.autopilot!.rollDelta = steps * Math.PI / 2;
-      this.rollQuarterTurns = targetRoll;
+      this.rollQuarterTurns = (this.rollQuarterTurns + steps + 4) % 4;
     }
     // The departing layer encounter is no longer drawn once the cruise begins (Stage 04B-1).
     this.sourceMotion = null;
     this.stage = 'cruise';
     this.onPhaseChange?.();
+  }
+
+  /** Signed quarter turns from the current roll to the arrival roll of the active leg. */
+  private arrivalRollSteps(stop: ReachStop): number {
+    const steps = (reachArrivalRollQuarterTurns(this.leg!.fromId, stop.id, this.direction, this.roundTripCount)
+      - this.rollQuarterTurns + 4) % 4;
+    return steps > 2 ? steps - 4 : steps;
   }
 
   private binaryOverviewDirection(incoming: Vector3, separation: Vector3): Vector3 {
@@ -2081,6 +2178,13 @@ export class ReachVoyageDirector {
     return body;
   }
 
+  /** Evaluated position for distance accounting, without any presentation placement. */
+  private scientificPosition(stop: ReachStop, origin: Vector3): Vector3 {
+    if (!isReachNearEarthId(stop.id)) return this.destinationPosition(stop, origin);
+    const body = this.destination(stop);
+    return body.parent!.position.clone().add(body.localPosition);
+  }
+
   private makeLeg(fromId: string, toId: string): ReachDistanceLeg {
     const navigation = this.route.navigation;
     if (navigation) {
@@ -2102,7 +2206,7 @@ export class ReachVoyageDirector {
       ? this.universe.current : this.universe.system(destinationSystem(to));
     if (targetSystem !== this.universe.current) targetSystem.update(this.time.jd, this.time.t);
     return { fromId, toId, departureJd: this.time.jd,
-      distanceKm: geometricLegKm(sourceSystem.origin, this.destinationPosition(from, sourceSystem.origin),
-        targetSystem.origin.clone().sub(sourceSystem.origin).add(this.destinationPosition(to, targetSystem.origin))) };
+      distanceKm: geometricLegKm(sourceSystem.origin, this.scientificPosition(from, sourceSystem.origin),
+        targetSystem.origin.clone().sub(sourceSystem.origin).add(this.scientificPosition(to, targetSystem.origin))) };
   }
 }
