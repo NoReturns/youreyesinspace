@@ -10,6 +10,7 @@ uniform vec3 uColor;
 uniform vec3 uSunsetColor;
 uniform float uDensity;
 uniform vec4 uOccluders[4];
+uniform float uInside;  // 1 while the far side of the shell is drawn from within it
 uniform float uAlpha;   // brightness (tours fade comparison bodies in/out)
 
 varying vec3 vWorldPos;
@@ -41,6 +42,15 @@ void main() {
   if (hitPlanet) tExit = min(tExit, max(tIn0, 0.0));
   float path = tExit - tEntry;
   if (path <= 0.0) discard;
+
+  #if defined( USE_LOGARITHMIC_DEPTH_BUFFER )
+  // The far side of the shell lies behind the planet, so its own depth cannot be tested. Use the middle of
+  // the air column: in front of the ground it veils, but behind a spacecraft beside the camera.
+  if (uInside > 0.5) {
+    float viewDepth = (tEntry + path * 0.5) * (vFragDepth - 1.0) / length(vWorldPos);
+    gl_FragDepth = log2(1.0 + viewDepth) * logDepthBufFC * 0.5;
+  }
+  #endif
 
   vec3 L = normalize(uSunPos - uBodyPos);
   float H = uOuterRadius - uBodyRadius;

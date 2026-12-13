@@ -408,6 +408,7 @@ export class BodyView {
           uSunsetColor: { value: d.atmosphere.sunsetColor ? vec3(d.atmosphere.sunsetColor) : vec3(d.atmosphere.color) },
           uDensity: { value: d.atmosphere.density },
           uOccluders: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
+          uInside: { value: 0 },
           uAlpha: { value: 1 },
         },
         transparent: true,
@@ -771,14 +772,9 @@ export class BodyView {
         }
         const outer = u.uOuterRadius.value as number;
         const inside = dist < outer * 1.02;
-        // Inside the shell: render the back faces without depth test so the sky is visible
-        if (inside) {
-          this.atmosphereMat.side = BackSide;
-          this.atmosphereMat.depthTest = false;
-        } else {
-          this.atmosphereMat.side = FrontSide;
-          this.atmosphereMat.depthTest = true;
-        }
+        // Inside the shell: render the back faces so the sky is visible; the shader supplies their depth
+        this.atmosphereMat.side = inside ? BackSide : FrontSide;
+        u.uInside.value = inside ? 1 : 0;
       }
     }
 
