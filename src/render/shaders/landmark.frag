@@ -22,8 +22,9 @@ void main() {
   if (vImg >= 0.0 && uAtlasMix > 0.0) {
     // photograph from the atlas (flipY canvas texture: slot rows count from the top)
     float g = uAtlasGrid;
-    float slotCol = mod(vImg, g);
-    float slotRow = floor(vImg / g);
+    float slot = floor(vImg + 0.5);
+    float slotCol = mod(slot, g);
+    float slotRow = floor(slot / g);
     vec2 uv = vec2((slotCol + vUv.x) / g, 1.0 - (slotRow + 1.0 - vUv.y) / g);
     vec3 tex = texture2D(uAtlas, uv).rgb;
     tex = pow(tex, vec3(2.2));   // sRGB → linear (the composer's output pass re-encodes)
