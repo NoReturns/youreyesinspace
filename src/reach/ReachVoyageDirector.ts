@@ -1225,8 +1225,11 @@ export class ReachVoyageDirector {
       ? new Vector3(0, 0.3, 1).normalize()
       : new Vector3().subVectors(universe.star.position, body.position).normalize()
         .addScaledVector(body.pole, 0.25).normalize();
-    camera.placeAt(body, view.multiplyScalar(body.radius * (initial.profile === 'star'
-      ? initial.starPresentation?.observationDistanceRadii ?? 40 : 4)));
+    // A binary barycenter has no surface radius. Start at the same overview scale as an arrival.
+    const binary = initial.binaryOverview ? this.binaryOverviewVantage(view) : null;
+    camera.placeAt(body, binary ? binary.direction.multiplyScalar(binary.distanceKm)
+      : view.multiplyScalar(body.radius * (initial.profile === 'star'
+        ? initial.starPresentation?.observationDistanceRadii ?? 40 : 4)));
     camera.autoOrbit = OBSERVATION_ORBIT;
     this.observeDuration = this.resolveTiming('dwell') ?? this.timing.observe(initial);
     this.observeLeft = this.observeDuration;
@@ -1912,10 +1915,7 @@ export class ReachVoyageDirector {
     const approach = stop.profile === 'moon' && destination!.parent
       ? new Vector3().subVectors(destination!.position, destination!.parent.position).normalize()
       : fromDestination;
-    const binaryPair = stop.binaryOverview ? this.universe.current : null;
-    const companion = binaryPair?.get('s65259-star');
-    const primary = binaryPair?.get('s65262-star');
-    const binarySeparation = companion && primary ? companion.position.distanceTo(primary.position) : 0;
+    const binary = stop.binaryOverview ? this.binaryOverviewVantage(approach) : null;
     const sagittarius = this.isSagittariusEncounter(stop)
       ? new ReachSagittariusPreview(destination!, this.camera,
         this.sagittariusSequence(this.recipeFor(stop))) : null;
@@ -1930,17 +1930,15 @@ export class ReachVoyageDirector {
       ? reachLandmarkObservationDistance(haumeaRing.outer, this.verticalFovRad) : undefined;
     const distance = blackHoleVantage?.distanceKm ?? pointVantage?.distanceKm ?? sagittariusOffset?.length()
       ?? haumeaRingDistance ?? (point ? reachLandmarkObservationDistance(this.pointRadius(stop), this.verticalFovRad)
-      : stop.binaryOverview ? binarySeparation * 1.6
+      : stop.binaryOverview ? (binary?.distanceKm ?? 0)
       : stop.profile === 'star' || stop.profile === 'sun'
       ? destination!.radius * (stop.starPresentation?.observationDistanceRadii ?? 40)
       : stop.profile === 'probe' ? destination!.radius * 4.5
       : stop.profile === 'moon' ? destination!.radius * 5
       : Math.max(destination!.radius * 3.6, (destination!.data.rings?.outer ?? 0) * 2.2));
     const flightDuration = this.resolveTiming('cruise') ?? this.timing.travel(stop);
-    const binaryDirection = stop.binaryOverview && companion && primary
-      ? this.binaryOverviewDirection(approach, companion.position.clone().sub(primary.position)) : null;
     const arrival = blackHoleVantage?.direction ?? pointVantage?.direction ?? sagittariusOffset?.normalize()
-      ?? binaryDirection ?? (point || stop.profile === 'star' ? approach
+      ?? binary?.direction ?? (point || stop.profile === 'star' ? approach
       : this.sunlitArrivalDirection(stop, approach, fromDestination, distance, flightDuration));
     if (haumeaRing) {
       // Keep the measured equatorial plane and open the camera view enough to read the thin ring.
@@ -1953,16 +1951,13 @@ export class ReachVoyageDirector {
           .multiplyScalar(Math.sqrt(1 - opening * opening)).addScaledVector(pole, opening);
       }
     }
-    const binaryUp = binaryDirection && companion && primary
-      ? new Vector3().crossVectors(companion.position.clone().sub(primary.position), binaryDirection).normalize()
-      : undefined;
     if (point) {
       this.camera.setReference(this.universe.star);
       this.camera.goToPoint(point, distance, arrival,
         { radius: this.pointRadius(stop) * 0.3, name: this.pointName(stop) },
         flightDuration);
     } else this.camera.goToVantage(destination!, arrival, distance, flightDuration,
-      blackHoleVantage?.up ?? sagittarius?.up ?? binaryUp, stop.profile !== 'star', true);
+      blackHoleVantage?.up ?? sagittarius?.up ?? binary?.up, stop.profile !== 'star', true);
     // The stored angle is the arrival orientation. The flight owns the transition from
     // its captured start quaternion, so a restart can reconstruct any point in it.
     if (!this.legacyAlignment) this.camera.autopilot!.alignmentSeconds = alignmentSeconds(flightDuration);
@@ -1986,6 +1981,17 @@ export class ReachVoyageDirector {
     const steps = (reachArrivalRollQuarterTurns(this.leg!.fromId, stop.id, this.direction, this.roundTripCount)
       - this.rollQuarterTurns + 4) % 4;
     return steps > 2 ? steps - 4 : steps;
+  }
+
+  private binaryOverviewVantage(incoming: Vector3) {
+    const primary = this.universe.current.get(`s${ALPHA_A_INDEX}-star`);
+    const companion = this.universe.current.get(`s${ALPHA_B_INDEX}-star`);
+    if (!primary || !companion) return null;
+    const separation = companion.position.clone().sub(primary.position);
+    const distanceKm = separation.length() * 1.6;
+    const direction = this.binaryOverviewDirection(incoming, separation.clone());
+    const up = new Vector3().crossVectors(separation, direction).normalize();
+    return { distanceKm, direction, up };
   }
 
   private binaryOverviewDirection(incoming: Vector3, separation: Vector3): Vector3 {
