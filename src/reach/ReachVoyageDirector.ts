@@ -781,6 +781,16 @@ const PHOTOGRAPHIC_ORBIT_RADIANS = 30 * Math.PI / 180;
 const MOON_FLYBY_RATE = 0.025;
 const MIN_SUNLIT_DOT = 0.2; // correct views with less than 60% of the disk visible
 const TARGET_SUNLIT_DOT = 0.6; // 80% of the disk visible
+// Keep the departure endpoint shared with the spacecraft arrival-up prediction.
+const ALIGNMENT = {
+  departureDelay: 0, starWeight: 1, otherWeight: 0.3,
+  cruiseFraction: 0.20, maxSeconds: 12,
+} as const;
+
+function alignmentSeconds(duration: number): number {
+  return Math.min(duration * ALIGNMENT.cruiseFraction, ALIGNMENT.maxSeconds);
+}
+
 function smoothstep(t: number): number {
   const u = Math.min(1, Math.max(0, t));
   return u * u * (3 - 2 * u);
@@ -877,6 +887,7 @@ export class ReachVoyageDirector {
     return resolution.seconds;
   }
   private rollQuarterTurns = 0;
+  private legacyAlignment = false;
   private direction: ReachDirection = 'outbound';
   private cycleItineraryVersion = REACH_ITINERARY_VERSION;
   private transitionFromVersion: number | null = null;
@@ -1282,6 +1293,8 @@ export class ReachVoyageDirector {
         leg: this.leg ? { ...this.leg } : null },
       camera: { position: vec(c.position), orientation: quat(c.quaternion),
         referenceId: c.reference.id, targetId: c.target?.id ?? current.id, autoOrbit: c.autoOrbit, flight,
+        ...(!this.legacyAlignment && (phase.kind === 'departure' || phase.kind === 'cruise')
+          ? { alignmentVersion: 1 as const } : {}),
         rollQuarterTurns: this.rollQuarterTurns },
     };
   }
@@ -1331,11 +1344,13 @@ export class ReachVoyageDirector {
     c.mode = 'orbit';
     c.autoOrbit = saved.camera.autoOrbit;
     const flight = saved.camera.flight;
+    this.legacyAlignment = saved.camera.alignmentVersion === undefined;
     c.autopilot = flight ? {
       kind: point ? 'gotoPoint' : 'goto', target: point ? null : this.body(flight.targetId), point,
       ...(point ? { anchor: { radius: this.pointRadius(current) * 0.3,
         name: this.pointName(current) } } : {}),
       t: flight.elapsed, duration: flight.duration,
+      alignmentSeconds: this.legacyAlignment ? undefined : alignmentSeconds(flight.duration),
       r0: new Vector3().fromArray(flight.startOffset),
       dir1: new Vector3().fromArray(flight.endDirection), dist1: flight.endDistance,
       q0: new Quaternion().fromArray(flight.startOrientation),
@@ -1712,6 +1727,7 @@ export class ReachVoyageDirector {
   }
 
   private beginDeparture(radialSpeed: number, orbitRate: number): void {
+    this.legacyAlignment = false;
     this.transitionFromVersion = null;
     const source = this.point(this.stops[this.stop])
       ? this.pointSource(this.stops[this.stop]) : this.destination(this.stops[this.stop]);
@@ -1786,7 +1802,7 @@ export class ReachVoyageDirector {
     const orientation = d.orientation.clone().premultiply(orbit);
     const facing = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(back, new Vector3(),
       new Vector3(0, 1, 0).applyQuaternion(orientation)));
-    const up = new Vector3(0, 1, 0).applyQuaternion(orientation.slerp(facing, 0.3));
+    const up = new Vector3(0, 1, 0).applyQuaternion(orientation.slerp(facing, ALIGNMENT.otherWeight));
     return up.addScaledVector(back, -up.dot(back)).normalize()
       .applyAxisAngle(back, this.arrivalRollSteps(stop) * Math.PI / 2);
   }
@@ -1871,9 +1887,10 @@ export class ReachVoyageDirector {
       .sub(this.universe.current.origin).sub(this.camera.position);
     const up = new Vector3(0, 1, 0).applyQuaternion(orbitOrientation);
     const facing = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), direction, up));
-    this.camera.quaternion.copy(orbitOrientation).slerp(facing,
-      nextStop.profile === 'star' ? smoothstep((u - 0.4) / 0.6)
-        : 0.3 * smoothstep((u - 0.2) / 0.8));
+    const star = nextStop.profile === 'star';
+    const delay = this.legacyAlignment ? (star ? 0.4 : 0.2) : ALIGNMENT.departureDelay;
+    const weight = star ? ALIGNMENT.starWeight : ALIGNMENT.otherWeight;
+    this.camera.quaternion.copy(orbitOrientation).slerp(facing, weight * smoothstep((u - delay) / (1 - delay)));
 
     if (u < 1) return;
     this.departure = null;
@@ -1948,6 +1965,7 @@ export class ReachVoyageDirector {
       blackHoleVantage?.up ?? sagittarius?.up ?? binaryUp, stop.profile !== 'star', true);
     // The stored angle is the arrival orientation. The flight owns the transition from
     // its captured start quaternion, so a restart can reconstruct any point in it.
+    if (!this.legacyAlignment) this.camera.autopilot!.alignmentSeconds = alignmentSeconds(flightDuration);
     if (pointVantage?.up) this.camera.autopilot!.up1 = pointVantage.up;
     if ((point || isReachV17Body(stop.developerEncounter)) && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
     if (pair) this.camera.autopilot!.pointAim = pair.aim;

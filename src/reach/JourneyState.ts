@@ -222,6 +222,8 @@ export interface ReachJourneyState {
     targetId: string;
     autoOrbit: number;
     flight: ReachFlightState | null;
+    /** Missing on old saves. Keep their active leg on its original easing until arrival. */
+    alignmentVersion?: 1;
     /** Arrival orientation in quarter turns; absent in older checkpoints. */
     rollQuarterTurns?: number;
   };
@@ -336,6 +338,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       : interstellarVec3(state.camera.position, coordinateLimit)) || !quat(state.camera.orientation)
     || typeof state.camera.referenceId !== 'string' || !hasBody(state.camera.referenceId)
     || typeof state.camera.targetId !== 'string' || !hasBody(state.camera.targetId)
+    || (state.camera.alignmentVersion !== undefined && state.camera.alignmentVersion !== 1)
     || !finite(state.camera.autoOrbit) || Math.abs(state.camera.autoOrbit) > 1
     || (state.camera.rollQuarterTurns !== undefined
       && (!Number.isInteger(state.camera.rollQuarterTurns)

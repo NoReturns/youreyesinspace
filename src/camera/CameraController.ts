@@ -34,6 +34,8 @@ interface Autopilot {
   pointAim?: Vector3;
   /** Reach departure: ease into the usual flight, matching it by one-quarter duration. */
   gentleStart?: boolean;
+  /** Supplied only by Reach. Explorer and unmarked legacy legs use travel progress. */
+  alignmentSeconds?: number;
   /** Reach long cruise: a small, deterministic viewing drift around the flight aim. */
   cinematicCruise?: boolean;
   /** Reach-only local-view roll from this flight's starting orientation, in radians. */
@@ -368,7 +370,8 @@ export class CameraController {
           : _v.copy(tgtPos).sub(this.position);
         _m.lookAt(new Vector3(), aim, ap.up1 ? _v2.copy(ap.up1) : _v2.set(0, 1, 0).applyQuaternion(ap.q0));
         _q.setFromRotationMatrix(_m);
-        this.quaternion.copy(ap.q0).slerp(_q, smoothstep(Math.min(1, s * 1.6)));
+        const turn = ap.alignmentSeconds === undefined ? s * 1.6 : ap.t / ap.alignmentSeconds;
+        this.quaternion.copy(ap.q0).slerp(_q, smoothstep(turn));
         if (ap.cinematicCruise && ap.duration >= 120) {
           const elapsed = Math.min(ap.t, ap.duration);
           const envelope = smoothstep(Math.min(1, elapsed / 24))
