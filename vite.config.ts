@@ -9,14 +9,20 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 const BUILD_ID = process.env.BUILD_ID ?? Date.now().toString(36);
 const reachPackage = process.env.REACH_PACKAGE === '1';
 const kernelInput = process.env.REACH_KERNEL_INPUT;
-const longEphemeris = process.env.VITE_REACH_LONG_EPHEMERIS === '1';
+// Private owner build only. The redistributable package prohibition below still applies.
+const local171 = process.env.VITE_REACH_LOCAL_171 === '1';
+const longEphemeris = local171 || process.env.VITE_REACH_LONG_EPHEMERIS === '1';
+if (local171 && (reachPackage || !kernelInput || Object.keys(process.env).some(
+  name => name.startsWith('VITE_REACH_') && name !== 'VITE_REACH_LOCAL_171'))) {
+  throw new Error('Local V17.1 requires a private kernel and no pilot or redistribution flags');
+}
 if (process.env.VITE_REACH_AUDIT02_DH === '1' && !longEphemeris) {
   throw new Error('Audit 02 D-H requires the isolated long-ephemeris build');
 }
 if (reachPackage && (longEphemeris || kernelInput)) {
   throw new Error('Reach release packaging cannot use local ephemeris coefficients');
 }
-if (longEphemeris && (process.env.VITE_REACH_ASTRONOMICAL_PILOT !== '1' || !kernelInput)) {
+if (!local171 && longEphemeris && (process.env.VITE_REACH_ASTRONOMICAL_PILOT !== '1' || !kernelInput)) {
   throw new Error('Stage 4G requires an isolated astronomical pilot and REACH_KERNEL_INPUT');
 }
 let reachOutputDir = resolve('dist');
@@ -52,7 +58,7 @@ export default defineConfig({
         }
       }
     },
-  }, ...(reachPackage ? [{
+  }, ...(reachPackage || local171 ? [{
     name: 'reach-package-brand-cleanup',
     transformIndexHtml(html) {
       return html

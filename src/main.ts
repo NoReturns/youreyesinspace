@@ -23,6 +23,8 @@ import { Overlay, type StarSelectionScreen } from './render/Overlay';
 import type { NamedStarScreen } from './render/StarPoints';
 import { Input } from './input/Input';
 import { CameraController } from './camera/CameraController';
+import { REACH_LOCAL_ROUTE_ID } from './reach/ReachNavigation';
+import { localProductionTiming } from './reach/ReachExpeditionTiming';
 import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
 import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID, REACH_TIMING_REVIEW_ROUTE_ID,
   enableSyntheticEndpointReview } from './reach/ReachExpeditionTiming';
@@ -104,13 +106,15 @@ const TOUR_HOP_S = 1.6;
 const BACKDROP_ORBIT = 0.03;
 const reachParams = new URLSearchParams(window.location.search);
 const REACH_MODE = reachParams.get('reach') === '1';
+const LOCAL_171 = import.meta.env.VITE_REACH_LOCAL_171 === '1' && REACH_MODE
+  && window.location.hostname === 'reach.example' && !reachParams.has('reachPreview');
 const REACH_ASTRONOMICAL_PILOT = REACH_MODE
   && import.meta.env.VITE_REACH_ASTRONOMICAL_PILOT === '1'
   && window.location.hostname === 'reach-astronomy.example'
   && reachParams.get('reachAstronomicalPilot') === '1';
 if (reachParams.has('reachAstronomicalPilot') && !REACH_ASTRONOMICAL_PILOT)
   throw new Error('Astronomical pilot requires the isolated development host and bundle');
-const REACH_LONG_EPHEMERIS = import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1' && REACH_ASTRONOMICAL_PILOT;
+const REACH_LONG_EPHEMERIS = LOCAL_171 || (import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1' && REACH_ASTRONOMICAL_PILOT);
 const REACH_AUDIT02_DH = REACH_LONG_EPHEMERIS && import.meta.env.VITE_REACH_AUDIT02_DH === '1';
 const reachTimingProfile = reachParams.get('reachTimingProfile');
 const reachTimingMode = reachParams.get('reachTimingMode') ?? 'screensaver';
@@ -131,9 +135,9 @@ if ((reachParams.has('reachRecipeChannel') || reachEndpointReview !== null)
   throw new Error('Recipe review requires the isolated D-H timing host in screensaver mode');
 if (reachEndpointReview !== null) enableSyntheticEndpointReview(reachEndpointReview.split(','));
 // Stage 04A-R isolated candidate: `reachInitialReadiness=1` also waits, at startup only, for the restored
-// scene's essential visible resources (REACH_INITIAL_READINESS_MS). Development only; never set by the host.
-const REACH_INITIAL_READINESS = reachParams.get('reachInitialReadiness') === '1';
-if (REACH_INITIAL_READINESS && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'))
+// scene's essential visible resources (REACH_INITIAL_READINESS_MS). Enabled for local V17.1.
+const REACH_INITIAL_READINESS = LOCAL_171 || reachParams.get('reachInitialReadiness') === '1';
+if (REACH_INITIAL_READINESS && !LOCAL_171 && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'))
   throw new Error('The initial readiness candidate requires the isolated D-H timing host in screensaver mode');
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
@@ -292,7 +296,7 @@ class App implements UIHost {
     && this.panorama?.isPrimaryDisplay !== false
     ? new LocalStorageReachJourneyStore(REACH_ROUND_TRIP_PREVIEW
       ? 'the-reach:journey:preview-woh-tarantula:v1'
-      : REACH_ASTRONOMICAL_PILOT ? reachDevelopmentJourneyKey(route)
+      : LOCAL_171 || REACH_ASTRONOMICAL_PILOT ? reachDevelopmentJourneyKey(route)
       : REACH_PILOT ? REACH_PROXIMA_PILOT_KEY : undefined) : null;
   }
   private lastReachSave = performance.now();
@@ -382,13 +386,15 @@ class App implements UIHost {
       REACH_MODE && REACH_ROUTE.stops.some(stop => stop.id === 'galaxy:' + CARTWHEEL_GALAXY_ID),
       REACH_MODE && REACH_ROUTE.stops.some(stop =>
         stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
-    const baseRoute = REACH_ASTRONOMICAL_PILOT
-      ? reachAstronomicalPilotRoute(this.universe, REACH_AUDIT02_DH ? 'D-H'
+    const baseRoute = LOCAL_171 || REACH_ASTRONOMICAL_PILOT
+      ? reachAstronomicalPilotRoute(this.universe, LOCAL_171 || REACH_AUDIT02_DH ? 'D-H'
         : REACH_LONG_EPHEMERIS ? '4G' : solarEphemeris ? '4F' : '4E', solarEphemeris)
       : REACH_ROUTE;
-    const route = reachTimingProfile ? { ...baseRoute,
+    const route = LOCAL_171 ? { ...baseRoute, id: REACH_LOCAL_ROUTE_ID } : reachTimingProfile ? { ...baseRoute,
       id: reachTimingMode === 'game' ? REACH_GAME_TIMING_ROUTE_ID
         : reachEndpointReview !== null ? REACH_TIMING_REVIEW_ROUTE_ID : REACH_TIMING_ROUTE_ID } : baseRoute;
+    // Register preferred endpoints before validating a restored observation dwell.
+    const localTimer = LOCAL_171 && this.panorama?.isPrimaryDisplay !== false ? localProductionTiming() : undefined;
     this.reachStore = this.createReachStore(route);
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
@@ -520,11 +526,18 @@ class App implements UIHost {
     } else if (REACH_MODE) {
       this.surfacePreview = null;
       this.ui.enableReachInfo();
+      if (localTimer) {
+        const config = (window as Window & { __reachLocalTiming?: string }).__reachLocalTiming;
+        if (config) {
+          try { localTimer.replace(config); }
+          catch (error) { console.warn('Invalid local timing configuration. Using packaged defaults.', error); }
+        }
+      }
       this.reach = new ReachVoyageDirector(this.universe, this.camera, this.time,
         new ReachTiming(REACH_TIMING_MODE, Math.random,
           REACH_DESTINATION_TEST ? REACH_TEST_CRUISE_SECONDS : undefined),
         savedJourney, () => this.checkpointReach(), route,
-        this.engine.camera.fov * Math.PI / 180, timingDevelopment?.timing);
+        this.engine.camera.fov * Math.PI / 180, localTimer ?? timingDevelopment?.timing);
       if (pilotDestination && !savedJourney && this.reachCheckpointWritable
         && this.panorama?.isPrimaryDisplay !== false) {
         this.reach.startAstronomicalApproach(pilotDestination.id,
@@ -2373,7 +2386,7 @@ class App implements UIHost {
         placement, opacity, landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,
         observation?.stop.encounterImage, spatial,
         this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
-        solarRanges ?? (REACH_ASTRONOMICAL_PILOT && observation
+        solarRanges ?? ((LOCAL_171 || REACH_ASTRONOMICAL_PILOT) && observation
           ? (REACH_LONG_EPHEMERIS ? reachConsolidatedDistanceRows : reachExtendedDistanceRows)(observation.stop.id) : undefined),
         solarRanges !== undefined, motionCard ?? undefined, this.reach.encounterArtisticText);
     }
@@ -2544,7 +2557,7 @@ async function boot(): Promise<void> {
   }
   const loaderText = document.querySelector('#loader .loader-text');
   try {
-    if (import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1' && REACH_ASTRONOMICAL_PILOT) {
+    if (REACH_LONG_EPHEMERIS) {
       solarEphemeris = new ReachSolarEphemeris(reachSolarData as ReachSolarData,
         await ReachKernelEphemeris.load(import.meta.env.BASE_URL));
     }

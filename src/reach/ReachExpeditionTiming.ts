@@ -1,3 +1,4 @@
+import { REACH_LOCAL_ROUTE_ID } from './ReachNavigation';
 import defaults from './ReachTimingDefaults.json';
 import catalogue from './ReachTimingCatalogue.json';
 import { reachTimingDraw } from './ReachTimingSeed';
@@ -13,7 +14,7 @@ export const REACH_GAME_TIMING_ROUTE_ID = 'development:v17-timing-game';
  */
 export const REACH_TIMING_REVIEW_ROUTE_ID = 'development:v17-timing-review';
 export const isExpeditionTimingRoute = (id: string): boolean =>
-  id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID || id === REACH_TIMING_REVIEW_ROUTE_ID;
+  id === REACH_LOCAL_ROUTE_ID || id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID || id === REACH_TIMING_REVIEW_ROUTE_ID;
 export const REACH_TIMING_LIMITS = { cruise: 86400, dwell: 3600, legacy: 1000 } as const;
 export type TimingMode = 'screensaver' | 'game';
 type AuditProfile = 'A' | 'B' | 'C' | 'D';
@@ -32,13 +33,165 @@ export function timingRecipe(destinationId: string, channel: RecipeChannel = 'ac
   return selected && { recipeId: selected.recipeId, revision: selected.revision, seconds: selected.demonstrationSeconds };
 }
 
-/**
- * Approved stable observation endpoints, as `recipeId@revision`. This registry is code-owned and
- * intentionally empty: Audit 04 owns endpoint approval. External timing data cannot approve an
- * endpoint, and an existing final frame is not an approval. Automated fixtures may add synthetic
- * entries to exercise the dwell path; production code never mutates this set.
- */
-export const REACH_TIMING_APPROVED_ENDPOINTS: ReadonlySet<string> = new Set<string>();
+// Private V17.1 approval for everyday owner testing, independent of historical and synthetic routes.
+// Source: Screensaver development/remediation04-stage04d/recipes.csv, preferredRevision.
+const localEndpoints = new Set<string>([
+  'comet-67p@3',
+  'halley@2',
+  'arrokoth@2',
+  'alpha-binary@3',
+  'l-v17-luhman16@2',
+  'l-v16-ar-scorpii@2',
+  'l-v17-hr8799@2',
+  'l-v16-mira@2',
+  'l-v16-red-rectangle@2',
+  'l-v17-gworionis@2',
+  'l-v17-barnard68@2',
+  'l-v17-pds70@2',
+  'l-v16-double-pulsar@2',
+  'l-v17-wasp121@2',
+  'l-v16-r-aquarii@2',
+  'l-v17-hh211@2',
+  'l-v17-radcliffe@2',
+  'l-v16-spaghetti@2',
+  'l-v17-epsaur@2',
+  'l-v16-guitar-nebula@2',
+  'l-v13-boomerang@2',
+  'l-v16-fleming1@2',
+  'l-v16-sn1006@2',
+  'l-v17-wr140@2',
+  'l-v16-ck-vul@2',
+  'l-v17-pa30@2',
+  'l-v838-echo@2',
+  'star:l3@2',
+  'l-v17-llpegasi@2',
+  'l-v17-ss433@2',
+  'sagittarius-a@2',
+  'l-v17-radioarc@2',
+  'l-v13-fermi@2',
+  'l-sgr-stream@2',
+  'l-v17-africa@2',
+  'galaxy:g0@2',
+  'l-v14-vfts352@2',
+  'l-sn1987a@2',
+  'l-v16-snr0509@2',
+  'l-v12-n49@2',
+  'l-v13-snr0540@2',
+  'l-v12-n44@2',
+  'l-v13-hh1177@2',
+  'l-v16-magellanic-stream@2',
+  'l-v13-e0102@2',
+  'l-v13-smcx1@2',
+  'l-ngc602@2',
+  'l-v13-fornax5@2',
+  'l-v12-ngc6822@2',
+  'l-v13-ngc185@2',
+  'l-v12-m31nova@2',
+  'l-v13-sn1885a@2',
+  'm33x7@2',
+  'l-v12-wlm@2',
+  'l-v13-ngc300ulx1@2',
+  'l-v15-ngc55@2',
+  'l-v13-s26@2',
+  'l-v13-ngc247@2',
+  'l-v12-m77@2',
+  'l-v14-df2@2',
+  'l-v15-leda074886@2',
+  'galaxy:g51@2',
+  'l-v13-circinusmasers@2',
+  'galaxy:g17@2',
+  'l-v12-ngc5253@2',
+  'galaxy:g54@2',
+  'l-v13-ngc4522@2',
+  'l-v15-ngc4651@2',
+  'l-v12-m60ucd1@2',
+  'l-v13-ngc4550@2',
+  'galaxy:g25@2',
+  'l-markarian-chain@2',
+  'l-v15-ic3418@2',
+  'l-v13-m49@2',
+  'l-v16-virgo-bridge@2',
+  'l-v12-ngc4532@2',
+  'l-v16-ngc4622@2',
+  'l-v12-ngc4625@2',
+  'l-v12-ngc5474@2',
+  'l-v15-ngc4490@2',
+  'l-v13-ngc4631@2',
+  'l-v15-cloud9@2',
+  'l-v12-ngc4449@2',
+  'l-v15-ngc4214@2',
+  'l-v13-frb20200120e@2',
+  'l-v13-sn1993j@2',
+  'galaxy:g20@2',
+  'l-v15-holmberg2x1@2',
+  'l-v13-mrk71@2',
+  'l-v15-ngc1569@2',
+  'l-v12-ic342@2',
+  'l-v12-ngc404@2',
+  'l-v15-n6946bh1@2',
+  'l-v12-ngc6946@2',
+  'l-v15-ngc3079@2',
+  'l-v14-ugc3697@2',
+  'l-v14-ngc1275@2',
+  'l-v17-threec75@2',
+  'l-v15-jo206@2',
+  'l-v14-einsteincross@2',
+  'l-v15-am0644@2',
+  'l-v15-pictora@2',
+  'l-v16-3c321@2',
+  'l-v14-abell3376@2',
+  'l-v14-quipu@2',
+  'l-v14-at2022tsd@2',
+  'l-v16-dragon-arc@2',
+  'l-v17-slug@2',
+  'l-v15-rbh1@2',
+  'l-v14-j0313@2',
+  'l-v14-bullet@2',
+  'l-v15-orc1@2',
+  'l-v14-sunburst@2',
+  'l-v16-zigzag@2',
+  'l-v15-infinity@2',
+  'l-v15-at2022cmc@2',
+  'l-v16-3c279@2',
+  'l-v14-refsdal@2',
+  'l-v17-j1531@2',
+  'l-v14-3c273@2',
+  'l-v14-sloan@2',
+  'l-v14-hannysvoorwerp@2',
+  'l-v15-arp194@2',
+  'l-v16-taffy@2',
+  'l-v15-ngc4676@2',
+  'l-v14-abell1367@2',
+  'l-v15-ngc3314@2',
+  'l-v16-penguin-egg@2',
+  'l-v14-gw170817@2',
+  'l-v16-at2019qiz@2',
+  'l-ngc4650a@2',
+  'l-v14-ngc5291@2',
+  'l-v15-at2018cow@2',
+  'l-v14-ngc6240@2',
+  'l-tadpole@2',
+  'l-v16-3c236@2',
+  'l-v14-bootes@2',
+  'l-hoag@2',
+  'l-v14-herculesa@2',
+]);
+const approvals = new Set<string>();
+export const REACH_TIMING_APPROVED_ENDPOINTS: ReadonlySet<string> = approvals;
+
+/** Reconcile the frozen roster before opening a local journey. No external configuration grants approval. */
+export function localProductionTiming(): ReachExpeditionTiming {
+  const timer = new ReachExpeditionTiming('screensaver', undefined, 'candidate-04c-25');
+  const selected = new Set<string>();
+  for (const id of Object.keys(destinations)) {
+    const recipe = timer.selectRecipe(id);
+    if (recipe) selected.add(recipeKey(recipe));
+  }
+  if (selected.size !== 139 || selected.size !== localEndpoints.size
+    || [...selected].some(key => !localEndpoints.has(key))) throw new Error('Local V17.1 recipe inventory mismatch');
+  for (const key of localEndpoints) approvals.add(key);
+  return timer;
+}
 const syntheticReview = new Set<string>();
 /**
  * Development-only synthetic approvals for the Stage 03 endpoint review. They are honored only for
@@ -55,7 +208,7 @@ export function enableSyntheticEndpointReview(keys: readonly string[]): void {
 export const syntheticEndpointReview = (): readonly string[] => [...syntheticReview];
 export function canHoldTimingEndpoint(recipe: TimingRecipe, routeId?: string): boolean {
   const key = recipeKey(recipe);
-  return REACH_TIMING_APPROVED_ENDPOINTS.has(key) || (routeId === REACH_TIMING_REVIEW_ROUTE_ID && syntheticReview.has(key));
+  return (REACH_TIMING_APPROVED_ENDPOINTS.has(key) && (routeId === REACH_LOCAL_ROUTE_ID || !localEndpoints.has(key))) || (routeId === REACH_TIMING_REVIEW_ROUTE_ID && syntheticReview.has(key));
 }
 export function remainingObservationSeconds(budget: number, completedDemonstration: number): number {
   return Math.max(0, budget - completedDemonstration);

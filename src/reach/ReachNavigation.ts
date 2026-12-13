@@ -56,10 +56,11 @@ export function isReachBoundedVector(value: unknown, maxKm: number): value is Re
     && Math.hypot(value[0], value[1], value[2]) <= maxKm * (1 + 4 * Number.EPSILON);
 }
 
-/** Stage 2 has no production selector or existing-history import. */
+export const REACH_LOCAL_ROUTE_ID = 'local:v17-1';
+/** The private production route also starts independently of every historical key. */
 export function reachDevelopmentJourneyKey(route: ReachRoute): string {
   if (route.navigation?.metric !== REACH_RECALIBRATED_METRIC
-    || !/^development:[a-z0-9-]+$/.test(route.id)
+    || (route.id !== REACH_LOCAL_ROUTE_ID && !/^development:[a-z0-9-]+$/.test(route.id))
     || !Number.isSafeInteger(route.version) || route.version < 1
     || !route.repeat || !route.roundTrip || route.stops.length < 2 || route.stops[0].id !== 'earth'
     || new Set(route.stops.map(stop => stop.id)).size !== route.stops.length) {
