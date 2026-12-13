@@ -11,6 +11,7 @@ type Uniforms = Record<string, IUniform>;
 type TexStatus = 'idle' | 'queued' | 'loading' | 'ready' | 'error';
 
 interface TexSlot {
+  usedFallback?: boolean;
   status: TexStatus;
   tex: Texture | null;
 }
@@ -81,6 +82,7 @@ class TileLoader {
         tex.anisotropy = this.maxAnisotropy;
         tex.needsUpdate = true;
         slot.tex = tex;
+        slot.usedFallback = url !== job.url;
         slot.status = 'ready';
         this.textureCount++;
       },
@@ -217,6 +219,12 @@ export class TileGlobe {
   active = false;
   /** Tiles drawn last frame */
   drawn = 0;
+
+  /** Reach full maps have a single root. Credit the texture that actually loaded. */
+  get credit(): string {
+    return this.imagery.day.fullMap && this.roots[0]?.day.usedFallback
+      ? this.imagery.fallbackCredit ?? this.imagery.credit : this.imagery.credit;
+  }
 
   private readonly roots: TileNode[] = [];
   private readonly Re: number;

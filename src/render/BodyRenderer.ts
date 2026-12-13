@@ -904,7 +904,7 @@ export class BodyRenderer {
       v.update(camPos, camQuat, camera, viewportH, fovRad, sunPos, sunRadius, sunColor, time, settings);
       if (v.imageryActive && v.tiles && v.apparentRadiusPx > best) {
         best = v.apparentRadiusPx;
-        credit = v.tiles.imagery.credit;
+        credit = v.tiles.credit;
       }
     }
     this.imageryCredit = credit;

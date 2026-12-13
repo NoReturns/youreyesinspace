@@ -72,6 +72,7 @@ export function reachImagery(bodyId: string, visuals: ReachVisualAssets): BodyIm
     day: { url: () => url, fallbackUrl: enhanced ? local : undefined,
       tileSize: enhanced?.width ?? bundled!.width, span0: 360, maxLevel: 0, fullMap: true },
     credit: enhanced?.sourceAttribution ?? bundled!.credit,
+    fallbackCredit: enhanced ? bundled?.credit : undefined,
     hasOceanSpecular: bodyId === 'earth',
   };
 }

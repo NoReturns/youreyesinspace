@@ -28,6 +28,7 @@ export interface BodyImagery {
   night?: TileProvider;
   /** Short credit shown on screen while the layer is visible */
   credit: string;
+  fallbackCredit?: string;
   /** Add sun glint on water (detected from the imagery colour) */
   hasOceanSpecular?: boolean;
 }
