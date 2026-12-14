@@ -36,15 +36,7 @@ export class GalaxyCloud {
       const pop = model.sample(rng, v);
       let opticalWeight = 1;
       if (opticalDust === 'sombrero') {
-        const radius = Math.hypot(v.x,v.z,pop === 'bulge' ? v.y/.7 : 0) / model.radius;
-        const edge = pop === 'bulge' ? .6 : 1.3;
-        // The base sampler caps the outer tail onto a single radius. Spread
-        // those points in a low-brightness tail to avoid a sharp halo rim.
-        if (radius >= edge - 1e-6) {
-          const tail = Math.abs(Math.sin(i * 12.9898));
-          v.multiplyScalar(.65 + .58 * tail);
-          opticalWeight = .22 * (1 - .73 * tail);
-        }
+        const radius = Math.hypot(v.x, v.z, pop === 'bulge' ? v.y / .7 : 0) / model.radius;
         if (pop === 'bulge') v.multiplyScalar(1 + .95 * Math.min(radius, .61));
       }
       pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;

@@ -129,6 +129,32 @@ export class GalaxyModel {
    * Relative stellar density at a local point. Normalised so that a Milky-Way-like disc has
    * ≈1 at the solar radius (8.2 kpc) in the mid-plane.
    */
+  /** P(R <= r) for the exponential-disc radial draw (Gamma shape 2, scale h). */
+  private static discRadiusCdf(r: number, h: number): number {
+    if (r <= 0) return 0;
+    const x = r / h;
+    return 1 - (1 + x) * Math.exp(-x);
+  }
+
+  /** Truncated disc radius: no point mass at rMax (avoids visible halo rims in GalaxyCloud). */
+  private sampleDiscRadius(rng: Rng, h: number, rMax: number): number {
+    const cap = GalaxyModel.discRadiusCdf(rMax, h);
+    const target = rng.next() * cap;
+    let lo = 0, hi = rMax;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (GalaxyModel.discRadiusCdf(mid, h) < target) lo = mid; else hi = mid;
+    }
+    return (lo + hi) * 0.5;
+  }
+
+  /** Hernquist-like bulge radii: su/(1-su), truncated below rMax. */
+  private sampleBulgeRadius(rng: Rng, scale: number, rMax: number, uCap = 0.985): number {
+    const suCap = Math.min(Math.sqrt(uCap), rMax / (scale + rMax));
+    const su = Math.sqrt(Math.max(rng.next(), 1e-12) * suCap * suCap);
+    return (scale * su) / (1 - su);
+  }
+
   density(local: Vector3): number {
     const t = this.p.type;
     const R = this.p.radius;
@@ -176,7 +202,7 @@ export class GalaxyModel {
       if (rng.chance(0.55)) {
         // diffuse old population
         const h = R / 2.2;
-        const r = Math.min(-h * (Math.log(Math.max(rng.next(), 1e-9)) + Math.log(Math.max(rng.next(), 1e-9))), R * 1.2);
+        const r = this.sampleDiscRadius(rng, h, R * 1.2);
         const th = rng.next() * Math.PI * 2;
         out.set(r * Math.cos(th), gauss(rng) * R * 0.12, r * Math.sin(th));
         return 'disc';
@@ -186,26 +212,21 @@ export class GalaxyModel {
       return rng.chance(0.25) ? 'hii' : 'arm';
     }
     if (t === 'E') {
-      const u = Math.min(rng.next(), 0.985);
-      const su = Math.sqrt(u);
-      const r = Math.min(this.bulgeRadius * (su / (1 - su)), R * 1.4);
+      const r = this.sampleBulgeRadius(rng, this.bulgeRadius, R * 1.4);
       randomDir(rng, out).multiplyScalar(r);
       out.y *= Math.max(0.3, this.p.axisRatio);
       return 'bulge';
     }
     const bulgeFrac = t === 'S0' ? 0.45 : 0.13;
     if (rng.next() < bulgeFrac) {
-      const u = Math.min(rng.next(), 0.97);
-      const su = Math.sqrt(u);
-      const r = Math.min(this.bulgeRadius * (su / (1 - su)), R * 0.6);
+      const r = this.sampleBulgeRadius(rng, this.bulgeRadius, R * 0.6, 0.97);
       randomDir(rng, out).multiplyScalar(r);
       out.y *= 0.7;
       return 'bulge';
     }
-    // exponential disc: r ~ Gamma(2, h)
+    // exponential disc: r ~ Gamma(2, h), softly limited to match density() outer fade (~1.25–1.32 R)
     const h = this.scaleLength;
-    let r = -h * (Math.log(Math.max(rng.next(), 1e-9)) + Math.log(Math.max(rng.next(), 1e-9)));
-    r = Math.min(r, R * 1.3);
+    const r = this.sampleDiscRadius(rng, h, R * 1.32);
     let theta = rng.next() * Math.PI * 2;
     let pop: Population = 'disc';
     if (t === 'S' || t === 'SB') {
