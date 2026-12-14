@@ -12,7 +12,15 @@ import { REACH_CONSOLIDATED_CATALOGUE, REACH_EXTENDED_CATALOGUE } from './ReachE
 import { recalibratedLegKm, type ReachKmVector, type ReachLegSnapshot, type ReachNavigationPoint } from './ReachNavigation';
 import { REACH_LAST_CONFIRMED_UTC_MS, REACH_SOLAR_REFERENCE_JD_TDB, reachUtcMsToJdTdb, ReachSolarEphemeris } from './ReachSolarEphemeris';
 
-import audit02Order from './ReachAudit02Order.json';
+import acceptedOrder from './ReachAudit02Order.json';
+import { v18Placements } from './ReachV18Batch1';
+import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
+
+const audit02Order = !REACH_V18_BATCH1 ? acceptedOrder : v18Placements.reduce((order, { before, ids, after }) => {
+  const at = order.indexOf(before);
+  if (at < 0 || order[at + 1] !== after) throw new Error('Batch 1 neighbours moved: ' + before);
+  return [...order.slice(0, at + 1), ...ids, ...order.slice(at + 1)];
+}, acceptedOrder);
 
 const zero: ReachKmVector = [0, 0, 0];
 

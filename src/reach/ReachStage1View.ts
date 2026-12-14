@@ -40,6 +40,8 @@ import { isReachV17Encounter, reachV17Visibility } from './ReachV17';
 import { makeReachV17Layers, makeReachV17LayerMeshes, reachV17Samples, updateReachV17Layers } from './ReachV17Layers';
 import { periodicObservation, periodicProgress } from './recipes/PeriodicObservation04B4';
 import { subjectMotion, updateSubjectMotionLayers } from './recipes/V17SubjectMotion';
+import { isReachV18Batch1Encounter, V18_CLOCK_LEAD } from './ReachV18Batch1';
+import { updateReachV18Batch1Materials } from './ReachV18Batch1Layers';
 import { isReachV17Stage1Encounter, reachV17BandMix } from './ReachV17Stage1';
 import { isReachV16Stage4Encounter, reachV16Stage4Visibility } from './ReachV16Stage4';
 import { reachV16Stage4Samples } from './ReachV16Stage4Samples';
@@ -885,7 +887,9 @@ export class ReachDeveloperEncounterView {
       ? centerPc.length() / radiusPc + 0.25 : visibleRadiusByEncounter[encounter] ?? 2.5;
     const distance = this.relative.length();
     const exterior = encounter === 'milky-way-exterior' ? reachEncounterEase((distance - .94) / 1.42) : 1;
-    const opacity = exterior * phaseOpacity * (1 - reachEncounterEase((distance - visibleRadius) / 3.0));
+    // A planetary system spans thousands of units around its planet, so it fades over a fourfold distance.
+    const opacity = exterior * phaseOpacity * (1 - (isReachV18Batch1Encounter(encounter)
+      ? reachEncounterEase(1 + Math.log2(distance / visibleRadius) / 2) : reachEncounterEase((distance - visibleRadius) / 3.0)));
     if (opacity <= 0) { this.releaseActive(); return; }
     renderReadiness.mark(`layer:${encounter}`, 'eligible');
     // A prepared program that is still compiling is worth a short wait: adopting it now would link
@@ -913,7 +917,10 @@ export class ReachDeveloperEncounterView {
     if (isReachV17Encounter(encounter)) {
       // Stage 04B-1/04B-2: a revision 2 subject clock replaces the accepted timeline only for its own encounter.
       const motion = subjectMotion(subject?.motion);
-      if (motion && !('historicalEndpoint' in motion) && !('radiansPerDemo' in motion) && motion.encounter === encounter) updateSubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
+      if (isReachV18Batch1Encounter(encounter))
+        updateReachV18Batch1Materials(encounter, this.layerMaterials,
+          motion?.encounter === encounter ? subject!.seconds - V18_CLOCK_LEAD : 0);
+      else if (motion && !('system' in motion) && !('historicalEndpoint' in motion) && !('radiansPerDemo' in motion) && motion.encounter === encounter) updateSubjectMotionLayers(motion, this.layerMaterials, subject!.seconds);
       else updateReachV17Layers(encounter, this.layerMaterials, progress,
         this.relative.dot(centerPc) / (distance * centerPc.length()));
     }

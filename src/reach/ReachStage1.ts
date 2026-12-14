@@ -45,6 +45,7 @@ import { REACH_WHIRLPOOL_INFO, reachWhirlpoolPose } from './ReachLegacyMaintenan
 import { isReachV17Encounter, REACH_V17_INFO, reachV17Pose, type ReachV17Encounter } from './ReachV17';
 import { isReachV17Body, isReachV17Stage3Encounter, reachV17Stage3Axes } from './ReachV17Stage3';
 import { isReachV17Stage4Encounter, reachV17Stage4Axes } from './ReachV17Stage4';
+import { isReachV18Batch1Encounter, reachV18Batch1Axes } from './ReachV18Batch1';
 import { isReachV16Encounter, REACH_V16_INFO, reachV16Pose, type ReachV16Encounter } from './ReachV16Stage1';
 
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_INFO, reachV16Stage4Pose, type ReachV16Stage4Encounter } from './ReachV16Stage4';
@@ -209,6 +210,7 @@ export function reachDeveloperAxes(encounter: ReachDeveloperEncounter, center: V
   // Stage 3 and 4 geometry is authored in the camera's rolled frame. Earlier V17 stages are authored in plain west and north.
   if (isReachV17Stage3Encounter(encounter) && !isReachV17Body(encounter)) return reachV17Stage3Axes(encounter, center);
   if (isReachV17Stage4Encounter(encounter)) return reachV17Stage4Axes(encounter, center);
+  if (isReachV18Batch1Encounter(encounter)) return reachV18Batch1Axes(center);
   if (isReachV16Stage4Encounter(encounter) || isReachV16Stage3Encounter(encounter) || isReachV16Stage2Encounter(encounter) || isReachV16Encounter(encounter) || isReachV15Encounter(encounter) || isReachV14Stage1Encounter(encounter) || isReachV14Stage2Encounter(encounter)
     || isReachV14Stage3Encounter(encounter) || isReachV14Stage4Encounter(encounter))
     return reachV12Axes(center);

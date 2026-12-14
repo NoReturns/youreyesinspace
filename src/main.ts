@@ -24,6 +24,8 @@ import type { NamedStarScreen } from './render/StarPoints';
 import { Input } from './input/Input';
 import { CameraController } from './camera/CameraController';
 import { REACH_LOCAL_ROUTE_ID } from './reach/ReachNavigation';
+import { REACH_V18_BATCH1_STOPS } from './reach/ReachV18Batch1';
+import { REACH_V18_BATCH1 } from './reach/ReachV18Batch1Flag';
 import { localProductionTiming } from './reach/ReachExpeditionTiming';
 import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
 import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID, REACH_TIMING_REVIEW_ROUTE_ID,
@@ -145,8 +147,11 @@ let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
 const reachTestPreview = reachParams.get('reachPreview');
 const pilotToken = reachParams.get('reachAstronomicalToken');
+// The unmodified host accepts tokens 0-249, so an isolated Batch 1 review names its stop by recipe instead.
+const batchReview = REACH_V18_BATCH1
+  ? REACH_V18_BATCH1_STOPS.find(stop => reachEndpointReview === stop.id + '@1') : undefined;
 const pilotDestination = pilotToken !== null && /^\d+$/.test(pilotToken)
-  ? REACH_DESTINATION_JUMP_STOPS[Number(pilotToken)] : undefined;
+  ? batchReview ?? REACH_DESTINATION_JUMP_STOPS[Number(pilotToken)] : undefined;
 const pilotReviewRecipe = REACH_AUDIT02_DH && reachEndpointReview && pilotDestination
   ? selectRecipe(pilotDestination.id, reachRecipeChannel as RecipeChannel) : undefined;
 if (reachTimingArrival && reachEndpointReview !== null

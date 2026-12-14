@@ -1,5 +1,6 @@
 import type { Matrix4, Vector3 } from 'three';
-import catalogue from './ReachTimingCatalogue.json';
+import { REACH_TIMING_ROSTER as catalogue } from './ReachTimingRoster';
+import { isReachV18Batch1Encounter } from './ReachV18Batch1';
 import { ALPHA_BINARY_TOUR_R3 } from './recipes/AlphaBinaryTourR3';
 import { V17_SUBJECT_MOTION_R2 } from './recipes/V17SubjectMotionR2';
 import { PERIODIC_OBSERVATIONS, PERIODIC_04C25 } from './recipes/PeriodicObservation04B4';
@@ -193,7 +194,12 @@ for (const [destinationId, row] of Object.entries(destinations)) {
   const seconds = row[2];
   if (!seconds) continue;
   const recipeId = recipeIdFor(destinationId)!;
-  if (recipeId === 'alpha-binary') register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
+  // Batch 1 systems run one clock and one camera path through the demonstration, observation and departure.
+  if (isReachV18Batch1Encounter(encounters[destinationId])) register({ recipeId, revision: 1, destinationId,
+    demonstrationSeconds: seconds, observation: Object.freeze({ kind: 'encounter-motion', motion: 'v18-system:' + encounters[destinationId] }),
+    status: 'candidate', provenance: 'V18 Batch 1 candidate. Pending owner and Aster review.', kind: 'spatial',
+    encounterId: encounters[destinationId] });
+  else if (recipeId === 'alpha-binary') register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
     observation: HOLD, status: 'accepted', provenance: historical, kind: 'alpha-binary', shots: ALPHA_BINARY_SHOTS_R1 });
   else if (recipeId === 'sagittarius-a') register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
     observation: HOLD, status: 'accepted', provenance: historical, kind: 'sagittarius', sequence: SAGITTARIUS_SEQUENCE_R1 });

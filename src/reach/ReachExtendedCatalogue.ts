@@ -1,6 +1,8 @@
 import type { ReachAstronomicalDistance } from './ReachAstronomicalDistance';
 import { REACH_GALAXY_MEMBER_CATALOGUE, reachGalaxyMemberDistanceRows, reachGalaxyMemberStatus } from './ReachGalaxyMemberCatalogue';
 import { reachScientificCatalogue } from './ReachPilotAstronomy';
+import { V18_SIGHTLINES } from './ReachV18Batch1';
+import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
 
 type ExtendedRecord = Extract<ReachAstronomicalDistance, { kind: 'extended' }>;
 type Observation = Extract<ExtendedRecord['waypoint']['observation'], { kind: 'measured-distance' }>;
@@ -280,12 +282,27 @@ const llPegasi = reachScientificCatalogue([{
   },
   dimensions: [], placementNote: 'The stellar distance supplies the depth of a representative anchor. Spiral material spans a range of depths.',
 }]);
-export const REACH_CONSOLIDATED_CATALOGUE = new Map([...REACH_EXTENDED_CATALOGUE, ...llPegasi]);
+const batch1 = reachScientificCatalogue(!REACH_V18_BATCH1 ? [] : V18_SIGHTLINES.map(star => ({
+  destinationId: star.id, kind: 'single' as const,
+  target: {
+    subject: star.subject,
+    sightline: { raDeg: star.raDeg, decDeg: star.decDeg, frame: 'icrs' as const, epoch: 'J2000' as const, reference: star.source },
+    observation: {
+      kind: 'measured-distance' as const, method: 'parallax' as const, frame: 'barycentric' as const, association: 'direct' as const,
+      distance: parsecs(star.distancePc),
+      measurementInterval: { lower: parsecs(star.distancePc - star.errorPc), upper: parsecs(star.distancePc + star.errorPc) },
+      provenance: { reference: star.source, measuredFor: star.subject },
+    },
+  },
+})));
+export const REACH_CONSOLIDATED_CATALOGUE = new Map([...REACH_EXTENDED_CATALOGUE, ...llPegasi, ...batch1]);
 
 export function reachConsolidatedDistanceRows(id: string): readonly (readonly [string, string])[] | undefined {
   if (id === 'l-ngc346') return [['Waypoint', 'NGC 346 central subcluster Sc-1'],
     ['SMC host distance', '62.44 ± 0.47 (stat.) ± 0.81 (sys.) kpc'],
     ['Member depth', 'Unresolved']];
+  const star = batch1.has(id) ? V18_SIGHTLINES.find(row => row.id === id) : undefined;
+  if (star) return [['Distance', `${(star.distancePc * 3.261564).toFixed(1)} ± ${(star.errorPc * 3.261564).toFixed(star.errorPc < .05 ? 2 : 1)} light-years`]];
   return llPegasi.has(id) ? [['Representative waypoint', 'LL Pegasi carbon star'],
     ['Host star distance', '1.22 kpc (+0.07 / -0.06)'], ['Source', 'Gaia DR3, Andriantsaralaza et al. (2022)'],
     ['Spiral depth', 'Unresolved']] : reachExtendedDistanceRows(id);
