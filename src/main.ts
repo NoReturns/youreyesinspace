@@ -103,6 +103,8 @@ import { REACH_CONSOLIDATED_CATALOGUE, REACH_EXTENDED_CATALOGUE, reachConsolidat
 import { ReachSolarEphemeris, reachUtcMsToJdTdb, type ReachSolarData } from './reach/ReachSolarEphemeris';
 import acceptedSolarData from './reach/ReachSolarEphemerisData.json';
 import batch2Ephemeris from './reach/ReachV18Batch2Ephemeris.json';
+import batch3Ephemeris from './reach/ReachV18Batch3Ephemeris.json';
+import { REACH_V18_BATCH3 } from './reach/ReachV18Batch3Flag';
 import { ReachKernelEphemeris } from './reach/ReachKernelEphemeris';
 
 const IDENTITY = new Matrix3();
@@ -146,7 +148,7 @@ const REACH_INITIAL_READINESS = LOCAL_171 || reachParams.get('reachInitialReadin
 if (REACH_INITIAL_READINESS && !LOCAL_171 && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'))
   throw new Error('The initial readiness candidate requires the isolated D-H timing host in screensaver mode');
 const reachSolarData = !REACH_V18_BATCH2 ? acceptedSolarData
-  : { ...acceptedSolarData, targets: { ...acceptedSolarData.targets, ...batch2Ephemeris.targets } };
+  : { ...acceptedSolarData, targets: { ...acceptedSolarData.targets, ...batch2Ephemeris.targets, ...(REACH_V18_BATCH3 ? batch3Ephemeris.targets : {}) } };
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;

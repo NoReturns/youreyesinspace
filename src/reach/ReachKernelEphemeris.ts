@@ -1,6 +1,7 @@
 import { DAY_S, J2000_JD } from '../core/constants';
 import type { ReachKmVector } from './ReachNavigation';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
+import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 
 const bodies: Readonly<Record<string, number>> = {
   sun: 10, mercury: 199, venus: 299, earth: 399, moon: 301,
@@ -12,6 +13,7 @@ const bodies: Readonly<Record<string, number>> = {
   vesta: 20000004, ceres: 20000001, halley: 1000036, 'comet-67p': 1000012,
   haumea: 20136108, makemake: 20136472, arrokoth: 20486958, eris: 20136199,
   ...(REACH_V18_BATCH2 ? { hyperion: 607, didymos: 20065803, chariklo: 20010199 } : {}),
+  ...(REACH_V18_BATCH3 ? { atlas3i: 1004083 } : {}),
 };
 
 interface KernelTrack {

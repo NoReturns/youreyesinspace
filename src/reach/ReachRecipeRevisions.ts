@@ -198,7 +198,7 @@ for (const [destinationId, row] of Object.entries(destinations)) {
   // V18 scenes run one clock and one camera path through the demonstration, observation and departure.
   if (isV18Encounter(encounters[destinationId])) register({ recipeId, revision: 1, destinationId,
     demonstrationSeconds: seconds, observation: Object.freeze({ kind: 'encounter-motion', motion: 'v18-system:' + encounters[destinationId] }),
-    status: 'candidate', provenance: `V18 Batch ${isReachV18Batch1Encounter(encounters[destinationId]) ? 1 : 2} candidate. Pending owner and Aster review.`, kind: 'spatial',
+    status: 'candidate', provenance: `V18 Batch ${isReachV18Batch1Encounter(encounters[destinationId]) ? 1 : encounters[destinationId] === 'atlas3i' ? 3 : 2} candidate. Pending owner and Aster review.`, kind: 'spatial',
     encounterId: encounters[destinationId] });
   else if (recipeId === 'alpha-binary') register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
     observation: HOLD, status: 'accepted', provenance: historical, kind: 'alpha-binary', shots: ALPHA_BINARY_SHOTS_R1 });

@@ -543,7 +543,7 @@ export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
   ...Array.from(v16Insertions.values()).flat().map(v16Stop),
   // Tokens 230-249 are allocated once in the V17 outbound order.
   ...REACH_PRODUCTION_ROUTE.stops.filter(stop => v17Stops.has(stop.id)),
-  // Tokens 250-252 exist only in the isolated V18 builds, and 253-255 only in the Batch 2 build.
+  // Tokens 250-252 exist only in the isolated V18 builds, 253-255 only in the Batch 2 and 3 builds, and 256 only in the Batch 3 build.
   ...V18_STOPS,
 ].map(legacyMaintenanceStop);
 

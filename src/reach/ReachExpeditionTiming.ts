@@ -3,6 +3,7 @@ import defaults from './ReachTimingDefaults.json';
 import { REACH_TIMING_ROSTER as catalogue } from './ReachTimingRoster';
 import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
+import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 import { V18_STOPS } from './ReachV18Registry';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
@@ -10,7 +11,7 @@ import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type Timin
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
 // Each batch build saves under its own names, so it can never read or replace another build's journey.
-const family = REACH_V18_BATCH2 ? 'development:v18-batch2' : REACH_V18_BATCH1 ? 'development:v18-batch1' : undefined;
+const family = REACH_V18_BATCH3 ? 'development:v18-batch3' : REACH_V18_BATCH2 ? 'development:v18-batch2' : REACH_V18_BATCH1 ? 'development:v18-batch1' : undefined;
 export const REACH_TIMING_ROUTE_ID = family ?? 'development:v17-timing';
 export const REACH_GAME_TIMING_ROUTE_ID = family ? family + '-game' : 'development:v17-timing-game';
 /**

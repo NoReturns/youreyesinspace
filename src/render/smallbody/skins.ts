@@ -1,7 +1,8 @@
 import type { DustLook } from './dust';
 import type { RingLook, SmallBodySkin } from './material';
+import type { CometLook } from '../comet/Coma';
 
-export type SmallBodyId = 'didymos' | 'hyperion' | 'chariklo';
+export type SmallBodyId = 'didymos' | 'hyperion' | 'chariklo' | 'atlas3i';
 export interface SmallBodyDesign {
   /** Prepared meshes, one for each member, in the order of the scene's members. */
   readonly meshes: readonly string[];
@@ -10,6 +11,8 @@ export interface SmallBodyDesign {
   /** Shadow map sizes where a member does not need the full one. */
   readonly shadows?: readonly (number | undefined)[];
   readonly dust?: DustLook;
+  /** Coma, jets and tails of an active comet, drawn around the first member. */
+  readonly comet?: CometLook;
 }
 const rubble: SmallBodySkin = { dark: [.10, .092, .084], bright: [.45, .42, .385], dust: [.80, .78, .76], clean: [1.06, 1.06, 1.06],
   bumps: .006, slope: .50, exposure: 1, bounce: 1 };
@@ -26,4 +29,8 @@ export const SMALL_BODIES: Record<SmallBodyId, SmallBodyDesign> = {
     bumps: 7, slope: .42, exposure: 1, bounce: 1 }],
     rings: { inner: 378, outer: 402, c1r: 385.9, c1rWidth: [4.8, 9.1], c2r: 399.8, c2rWidth: 1, depths: [.72, .26, .116],
       color: [1, .935, .865], exposure: .46, body: [143.8, 99.1, 135.2] } },
+  // V18 Batch 3 candidate, only in its isolated build. Geometric albedo 0.04 assumed, as for the measured size. Dark, slightly red.
+  atlas3i: { meshes: ['atlas3i'], skins: [{ dark: [.030, .025, .021], bright: [.105, .092, .080], dust: [.78, .74, .70], clean: [1.25, 1.22, 1.18],
+    bumps: .018, slope: .52, exposure: 1, bounce: 1 }],
+    comet: { field: 'atlas3i-dust', reach: 2.0e5 } },
 };

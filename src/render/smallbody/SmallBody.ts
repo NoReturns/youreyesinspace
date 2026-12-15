@@ -9,12 +9,15 @@ import { SMALL_BODIES, type SmallBodyId } from './skins';
 import type { SmallBodyMesh } from './worker';
 import { Dust, type DustState } from './dust';
 import { OrbitingRings } from './rings';
+import { Coma } from '../comet/Coma';
 
 /** Where each member of the scene is and how it is turned. Rings take the turn of the member after the last body. */
 export interface SmallBodyState {
   readonly pole: Vector3;
   readonly members: readonly { readonly offset: Vector3; readonly rotation: Quaternion }[];
   readonly dust?: DustState;
+  /** Scene axes, for a comet's coma and tails, which are laid out in them. */
+  readonly frame?: Quaternion;
   /** Scene clock. Ring particles keep their own orbits. */
   readonly seconds: number;
 }
@@ -38,6 +41,7 @@ export class SmallBody {
   private readonly members: Member[] = [];
   private swarm: OrbitingRings | null = null;
   private dust: Dust | null = null;
+  private coma: Coma | null = null;
   private readonly ringUniforms = { pole: { value: new Vector3(0, 1, 0) }, toBody: { value: new Matrix3() } };
   private readonly shadowScene = new Scene();
   private readonly shadowCamera = new OrthographicCamera();
@@ -67,7 +71,9 @@ export class SmallBody {
       worker.onerror = event => { event.preventDefault(); worker.terminate(); reject(new Error(event.message)); };
       worker.postMessage({ body, url: new URL(`${base}reach-smallbodies/${body}.bin`, document.baseURI).href });
     });
-    Promise.all(SMALL_BODIES[id].meshes.map(load)).then(meshes => this.adopt(meshes), error => {
+    const comet = SMALL_BODIES[id].comet;
+    const field = comet ? Coma.load(comet, base) : Promise.resolve(null);
+    Promise.all([Promise.all(SMALL_BODIES[id].meshes.map(load)), field]).then(([meshes, grains]) => this.adopt(meshes, grains), error => {
       if (this.disposed) return;
       console.warn('Reach body unavailable', id, error);
       this.settle(false);
@@ -87,7 +93,7 @@ export class SmallBody {
     return t * t * (3 - 2 * t);
   }
 
-  private adopt(meshes: readonly SmallBodyMesh[]): void {
+  private adopt(meshes: readonly SmallBodyMesh[], grains: ArrayBuffer | null = null): void {
     if (this.disposed) return;
     const design = SMALL_BODIES[this.id];
     renderReadiness.mark(this.subject, 'cpu-ready');
@@ -123,6 +129,11 @@ export class SmallBody {
       this.dust = new Dust(design.dust, this.lit, high.clone().sub(low).multiplyScalar(.5));
       this.group.add(this.dust.mesh);
     }
+    if (design.comet && grains) {
+      const { low, high } = this.members[0];
+      this.coma = new Coma(design.comet, grains, this.lit, high.clone().sub(low).multiplyScalar(.5));
+      this.group.add(...this.coma.meshes);
+    }
     const probe = new Scene();
     probe.add(this.group);
     const work = this.host.prepareEncounterProgram(probe);
@@ -155,7 +166,10 @@ export class SmallBody {
     }
     for (const member of this.members) this.castShadows(member, toSun);
     this.dust?.update(state.dust, this.members[SMALL_BODIES[this.id].dust!.member].mesh, toSun);
+    if (this.coma && state.frame) this.coma.update(state.seconds, state.frame, this.members[0].mesh, toSun);
   }
+  /** Show or hide the solid nucleus alone. A comet's coma stays when the nucleus is smaller than a pixel. */
+  set nucleusVisible(shown: boolean) { for (const { mesh } of this.members) mesh.visible = shown; }
 
   /** One map for each body, holding the body itself and whatever stands between it and the Sun. */
   private castShadows(receiver: Member, toSun: Vector3): void {
@@ -214,5 +228,6 @@ export class SmallBody {
     }
     this.swarm?.dispose();
     this.dust?.dispose();
+    this.coma?.dispose();
   }
 }

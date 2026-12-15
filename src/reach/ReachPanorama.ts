@@ -90,8 +90,8 @@ export function applyPanoramaView(camera: PerspectiveCamera, view: ReachPanorama
     view.viewportOffsetX - shiftX, view.viewportOffsetY, view.viewportWidth, view.viewportHeight);
 }
 
-/** V18 Batch 2 bodies stand midway between the information card and the far edge of the display. */
-const BESIDE_CARD: Readonly<Record<string, number>> = { didymos: .14, hyperion: .14, chariklo: .14 };
+/** V18 Batch 2 and 3 bodies stand midway between the information card and the far edge of the display. */
+const BESIDE_CARD: Readonly<Record<string, number>> = { didymos: .14, hyperion: .14, chariklo: .14, atlas3i: .14 };
 /** Shift the shared image toward the primary display, with modest per-stop variation. */
 export function reachCompositionTarget(destinationId: string, primaryWidth: number,
   primaryCenterX: number, panoramaWidth: number): number {

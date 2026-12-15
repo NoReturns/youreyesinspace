@@ -18,6 +18,7 @@ import { TileGlobe } from './TileGlobe';
 import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
 import { IRREGULAR_SKINS } from './irregular/skins';
 import { SmallBody, type SmallBodyState } from './smallbody/SmallBody';
+import { SMALL_BODIES } from './smallbody/skins';
 import { renderReadiness } from './RenderReadiness';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
 import { AMBIENT_RATE, ambientClock, CYCLE_RATE, cyclePhase, spinNeedsIntegration } from './AnimationClock';
@@ -556,8 +557,11 @@ export class BodyView {
   private updateSmall(settings: RenderSettings, sunRel: Vector3): void {
     if (!this.body.data.small || !this.irregularHost) return;
     const upcoming = settings.upcoming === this.body.id;
-    if (!this.small && (upcoming || this.apparentRadiusPx > 1.2)) this.requestSmall();
-    else if (this.small && !upcoming && this.apparentRadiusPx < .6) {
+    // A comet is prepared and kept for as long as its coma and tails could fill a pixel, not its nucleus.
+    const comet = SMALL_BODIES[this.body.data.small].comet;
+    const extent = comet ? this.apparentRadiusPx * comet.reach / this.body.radius : this.apparentRadiusPx;
+    if (!this.small && (upcoming || extent > 1.2)) this.requestSmall();
+    else if (this.small && !upcoming && extent < .6) {
       this.small.dispose();
       this.small = null;
     }
@@ -568,12 +572,13 @@ export class BodyView {
       renderReadiness.mark(own.subject, 'attached');
       renderReadiness.note(own.subject, 'attachedRadiusPx', this.apparentRadiusPx);
     }
-    const shown = Boolean(own?.ready) && this.meshVisible && settings.smallBody !== undefined;
+    const shown = Boolean(own?.ready) && (this.meshVisible || Boolean(comet)) && settings.smallBody !== undefined;
     // While the files are on their way the sky stays empty; a plain ball never stands in for a body of known shape.
     this.surface!.visible = !shown && !(own && !own.whenSettled && near);
     if (!own) return;
     own.group.visible = shown;
     if (!shown) return;
+    if (comet) own.nucleusVisible = this.meshVisible;
     own.group.position.copy(this.relPos);
     this.lit[0].uAlpha.value *= own.light01;
     const toSun = _v2.copy(sunRel).sub(this.relPos).normalize();

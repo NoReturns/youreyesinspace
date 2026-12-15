@@ -5,6 +5,8 @@ import { poleToScene, raDecToEclipticMath } from '../math/frames';
 import type { SmallBodyState } from '../render/smallbody/SmallBody';
 import type { ReachStop } from './ReachDestinations';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
+import { REACH_V18_BATCH3_INFO, REACH_V18_BATCH3_SCENES, renewAtlasPath, v18Batch3Placements } from './ReachV18Batch3';
+import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 import { orbitAt, systemPose, systemWorldPose, type Orbit, type SystemPath } from './ReachV18Systems';
 import { Tumble } from './ReachV18Tumble';
 
@@ -23,7 +25,7 @@ const ORIGIN = new Vector3(), Y = new Vector3(0, 1, 0), RAD = Math.PI / 180;
 /** Chariklo's two confirmed rings, in km: centre, and full widths. C1R is wider in some places than in others. */
 export const CHARIKLO_RINGS = { c1r: 385.9, c1rWidth: [4.8, 9.1], c2r: 399.8, c2rEquivalentWidth: .117, pole: { ra: 151.03, dec: 41.81 } } as const;
 
-interface BodyScene {
+export interface BodyScene {
   readonly data: BodyData;
   /** Kilometres in one unit of the camera path, and where the departure ends. */
   readonly unit: number; readonly leaves: number;
@@ -83,7 +85,7 @@ const impactDust = (seconds: number) => {
 
 const CHARIKLO_TURN = 160;
 
-const scenes: Record<'didymos' | 'hyperion' | 'chariklo', BodyScene> = {
+const batch2Scenes: Record<'didymos' | 'hyperion' | 'chariklo', BodyScene> = {
   didymos: {
     data: {
       id: 'didymos', name: 'Didymos', type: 'asteroid', parent: 'sun', small: 'didymos', radius: .39, mass: 5.3e11,
@@ -177,7 +179,7 @@ const scenes: Record<'didymos' | 'hyperion' | 'chariklo', BodyScene> = {
   },
 };
 
-const info = {
+const batch2Info = {
   didymos: {
     name: 'Didymos and Dimorphos', kind: 'Double asteroid | Visible light, brightened',
     distance: 'About 90 million miles',
@@ -208,9 +210,12 @@ const info = {
     scale: 'Body, rings and gap to scale', hold: 154,
     motion: ['Motion shown', 'A seven-hour day in under three minutes'],
   },
-} satisfies Record<keyof typeof scenes, { name: string; kind: string; distance: string; description: string; observed: string;
+} satisfies Record<keyof typeof batch2Scenes, { name: string; kind: string; distance: string; description: string; observed: string;
   reconstructed: string; artistic: string; scale: string; hold: number; motion: [string, string] }>;
 
+// The isolated Batch 3 build adds 3I/ATLAS to the same body scenes. Every other build holds the three Batch 2 scenes only.
+const info = (REACH_V18_BATCH3 ? { ...batch2Info, ...REACH_V18_BATCH3_INFO } : batch2Info) as typeof batch2Info & typeof REACH_V18_BATCH3_INFO;
+const scenes = (REACH_V18_BATCH3 ? { ...batch2Scenes, ...REACH_V18_BATCH3_SCENES } : batch2Scenes) as Record<keyof typeof info, BodyScene>;
 export type ReachV18Batch2Encounter = keyof typeof info;
 export const REACH_V18_BATCH2_INFO = info;
 export const REACH_V18_BATCH2_IDS = Object.keys(info) as ReachV18Batch2Encounter[];
@@ -229,6 +234,7 @@ export function renewV18Orbits(position: (id: string, centre: string, jd: number
   const epoch = Math.floor(jd), half = 60 / DAY_S;
   for (const { id, parent, orbit } of REACH_V18_BATCH2_BODIES) {
     const at = (t: number) => { const p = position(id, parent!, t); return p && ecliptic(p); };
+    if (orbit?.kind === 'linear') { renewAtlasPath(orbit, at, jd); continue; } // an open path, not an ellipse
     const r = at(epoch), before = at(epoch - half), after = at(epoch + half);
     if (!r || !before || !after) continue; // outside the years of the ephemeris
     const v = after.sub(before).divideScalar(120), gm = parent === 'saturn' ? GM_SATURN : GM_SUN, distance = r.length();
@@ -250,6 +256,7 @@ export const v18Batch2Placements: readonly { readonly before: string; readonly i
   { before: 'deimos', ids: ['didymos'], after: 'vesta' },
   { before: 'titan', ids: ['hyperion'], after: 'iapetus' },
   { before: 'halley', ids: ['chariklo'], after: 'uranus' },
+  ...(REACH_V18_BATCH3 ? v18Batch3Placements : []),
 ];
 
 /** Scene axes: the pole, and the Sun's direction laid into the plane. */
@@ -274,6 +281,6 @@ export function v18BodyState(id: ReachV18Batch2Encounter, toSun: Vector3, second
   const { right, up, direction } = v18BodyAxes(id, toSun);
   const basis = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, direction));
   const dust = scenes[id].dust?.(seconds);
-  return { pole: up, seconds, dust: dust && { offset: dust.at.applyQuaternion(basis), rotation: basis.clone().multiply(dust.turn), seconds: dust.seconds }, members: scenes[id].members(seconds).map(({ at, turn }) => ({
+  return { pole: up, seconds, frame: basis, dust: dust && { offset: dust.at.applyQuaternion(basis), rotation: basis.clone().multiply(dust.turn), seconds: dust.seconds }, members: scenes[id].members(seconds).map(({ at, turn }) => ({
     offset: at.clone().applyQuaternion(basis), rotation: basis.clone().multiply(turn) })) };
 }
