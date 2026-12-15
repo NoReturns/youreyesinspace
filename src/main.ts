@@ -1,5 +1,5 @@
 import './style.css';
-import { Matrix3, Quaternion, Vector3 } from 'three';
+import { MathUtils, Matrix3, Quaternion, Vector3 } from 'three';
 import { Engine } from './core/Engine';
 import { TimeSystem } from './core/TimeSystem';
 import { Universe, catalogIndexOf, type StarId } from './core/Universe';
@@ -24,8 +24,10 @@ import type { NamedStarScreen } from './render/StarPoints';
 import { Input } from './input/Input';
 import { CameraController } from './camera/CameraController';
 import { REACH_LOCAL_ROUTE_ID } from './reach/ReachNavigation';
-import { REACH_V18_BATCH1_STOPS } from './reach/ReachV18Batch1';
-import { REACH_V18_BATCH1 } from './reach/ReachV18Batch1Flag';
+import { renewV18Orbits, v18BodyState, type ReachV18Batch2Encounter } from './reach/ReachV18Batch2';
+import { REACH_V18_BATCH2 } from './reach/ReachV18Batch2Flag';
+import { isReachBodyEncounter, V18_STOPS, v18BodyClock } from './reach/ReachV18Registry';
+import { V18_CLOCK_LEAD } from './reach/ReachV18Batch1';
 import { localProductionTiming } from './reach/ReachExpeditionTiming';
 import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
 import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID, REACH_TIMING_REVIEW_ROUTE_ID,
@@ -59,7 +61,7 @@ import { isReachV14Stage3Encounter, REACH_V14_STAGE3_LANDMARKS, REACH_V14_TURNAR
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS, reachV14TransientZoom } from './reach/ReachV14Stage4';
 import { isReachV15Encounter, REACH_V15_LANDMARKS } from './reach/ReachV15Preview';
 import { isReachV17Encounter, REACH_V17_LANDMARKS, reachV17Quiet } from './reach/ReachV17';
-import { isReachV17Body, REACH_V17_BODIES, turnReachV17Body } from './reach/ReachV17Stage3';
+import { REACH_V17_BODIES, turnReachV17Body } from './reach/ReachV17Stage3';
 import { MIRA_CAMERA_MOTION } from './reach/recipes/CameraObservation04C1';
 import { M60_UCD1_CAMERA_MOTION } from './reach/recipes/CameraObservation04C5';
 import { M49_CAMERA_MOTION } from './reach/recipes/CameraObservation04C6';
@@ -99,7 +101,8 @@ import { reachAstronomicalPilotRoute } from './reach/ReachPilotRoute';
 import { reachDevelopmentJourneyKey } from './reach/ReachNavigation';
 import { REACH_CONSOLIDATED_CATALOGUE, REACH_EXTENDED_CATALOGUE, reachConsolidatedDistanceRows, reachExtendedDistanceRows } from './reach/ReachExtendedCatalogue';
 import { ReachSolarEphemeris, reachUtcMsToJdTdb, type ReachSolarData } from './reach/ReachSolarEphemeris';
-import reachSolarData from './reach/ReachSolarEphemerisData.json';
+import acceptedSolarData from './reach/ReachSolarEphemerisData.json';
+import batch2Ephemeris from './reach/ReachV18Batch2Ephemeris.json';
 import { ReachKernelEphemeris } from './reach/ReachKernelEphemeris';
 
 const IDENTITY = new Matrix3();
@@ -142,14 +145,15 @@ if (reachEndpointReview !== null) enableSyntheticEndpointReview(reachEndpointRev
 const REACH_INITIAL_READINESS = LOCAL_171 || reachParams.get('reachInitialReadiness') === '1';
 if (REACH_INITIAL_READINESS && !LOCAL_171 && (!REACH_AUDIT02_DH || !reachTimingProfile || reachTimingMode !== 'screensaver'))
   throw new Error('The initial readiness candidate requires the isolated D-H timing host in screensaver mode');
+const reachSolarData = !REACH_V18_BATCH2 ? acceptedSolarData
+  : { ...acceptedSolarData, targets: { ...acceptedSolarData.targets, ...batch2Ephemeris.targets } };
 let solarEphemeris = (import.meta.env.VITE_REACH_SOLAR_EPHEMERIS === '1'
   || import.meta.env.VITE_REACH_LONG_EPHEMERIS === '1') && REACH_ASTRONOMICAL_PILOT
   ? new ReachSolarEphemeris(reachSolarData as ReachSolarData) : undefined;
 const reachTestPreview = reachParams.get('reachPreview');
 const pilotToken = reachParams.get('reachAstronomicalToken');
-// The unmodified host accepts tokens 0-249, so an isolated Batch 1 review names its stop by recipe instead.
-const batchReview = REACH_V18_BATCH1
-  ? REACH_V18_BATCH1_STOPS.find(stop => reachEndpointReview === stop.id + '@1') : undefined;
+// The unmodified host accepts tokens 0-249, so an isolated V18 review names its stop by recipe instead.
+const batchReview = V18_STOPS.find(stop => reachEndpointReview === stop.id + '@1');
 const pilotDestination = pilotToken !== null && /^\d+$/.test(pilotToken)
   ? batchReview ?? REACH_DESTINATION_JUMP_STOPS[Number(pilotToken)] : undefined;
 const pilotReviewRecipe = REACH_AUDIT02_DH && reachEndpointReview && pilotDestination
@@ -733,7 +737,7 @@ class App implements UIHost {
 
   private developerEncounterTarget(targetId: string | undefined) {
     return this.developerEncounterView ? REACH_ROUTE.stops.find(
-      stop => stop.id === targetId && !isReachV17Body(stop.developerEncounter)
+      stop => stop.id === targetId && !isReachBodyEncounter(stop.developerEncounter)
         || stop.developerEncounter === 'eta-homunculus' && targetId === 'l-etacar') : undefined;
   }
 
@@ -1972,11 +1976,15 @@ class App implements UIHost {
       if (body) turnReachV17Body(id, bodyTargetId, shared?.encounterProgress ?? this.reach?.encounterProgress ?? 0,
         _bodyToSun.copy(body.position).sub(star.position), body.rotation, bodyTurn?.degrees ?? 0, bodyTurn?.bodyId);
     }
+    const bodyClock = !REACH_V18_BATCH2 ? null : shared ? v18BodyClock(shared.encounterMotion, shared.encounterSeconds)
+      : v18BodyClock(this.reach?.encounterSubject?.motion, this.reach?.encounterSubject?.seconds);
     const bodiesStarted = this.arrivalTrace ? performance.now() : 0;
     this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height, fovRad, star.position, star.radius, this.sunColor, this.time.t / 3600, {
       atmospheres: s.atmospheres, clouds: ov.clouds ?? s.clouds, rings: s.rings, shadows: s.shadows, imagery: s.imagery,
       tileCameras: eng.tileCameras,
       upcoming: bodyTargetId,
+      smallBody: REACH_V18_BATCH2 ? (id, toSun) => v18BodyState(id as ReachV18Batch2Encounter, toSun,
+        bodyClock?.id === id ? bodyClock.seconds : -V18_CLOCK_LEAD) : undefined,
       fill: this.fillOut.size ? this.fillOut : null,
       ghost: g ? { id: g.body.id, alpha: g.alpha * g.alpha * (3 - 2 * g.alpha) } : null,
     });
@@ -2253,7 +2261,9 @@ class App implements UIHost {
       && !hideGeneratedBodies && !lmcPair
       && (ov.orbits ?? (s.orbits || this.backdrop || this.backdropPending)),
       ov.moonOrbits ?? s.moonOrbits, pxPerRad, (id) => this.bodies.byId.get(id)?.apparentRadiusPx ?? 0,
-      this.selected?.id ?? null, REACH_MODE && this.universe.current.starId === 'c0');
+      this.selected?.id ?? null, REACH_MODE && this.universe.current.starId === 'c0',
+      // Guide lines of other orbits would cross Chariklo's rings like scratches. They fade out as it comes close.
+      REACH_V18_BATCH2 ? 1 - MathUtils.smoothstep(this.bodies.byId.get('chariklo')?.apparentRadiusPx ?? 0, 6, 40) : 1);
     const orbitMs = orbitStarted ? performance.now() - orbitStarted : 0;
     this.trajectories.update(camPos, this.time.jd, this.missions.lookup, s.orbits, eng.width * eng.pixelRatio, eng.height * eng.pixelRatio);
     this.belts.update(this.time.t, sunRel, eng.pixelRatio, s.belts && !hideGeneratedBodies);
@@ -2495,7 +2505,7 @@ class App implements UIHost {
     renderReadiness.sample(subject, extentPx.offAxis, extentPx.px, fraction);
     const encounter = revision?.kind === 'spatial' ? revision.encounterId : undefined;
     const resources = revision ? observationResources({ kind: revision.kind, destinationId: revision.destinationId,
-      irregularShape: target?.data.shape,
+      irregularShape: target?.data.shape ?? target?.data.small,
       layerEncounter: encounter && renderReadiness.has(`layer:${encounter}`, 'requested') ? encounter : undefined }) : [];
     const { reached, unestablished } = observationMilestones(resources,
       (name, milestone) => renderReadiness.has(name, milestone), extentPx.offAxis < 30 && extentPx.px >= 12, fraction);
@@ -2568,6 +2578,7 @@ async function boot(): Promise<void> {
     if (REACH_LONG_EPHEMERIS) {
       solarEphemeris = new ReachSolarEphemeris(reachSolarData as ReachSolarData,
         await ReachKernelEphemeris.load(import.meta.env.BASE_URL));
+      if (REACH_V18_BATCH2) renewV18Orbits((id, centre, jd) => solarEphemeris!.kernel!.position(id, centre, jd), reachUtcMsToJdTdb(Date.now(), true));
     }
     await initI18n();
     applyDom();

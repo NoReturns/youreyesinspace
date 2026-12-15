@@ -92,9 +92,10 @@ export interface RoundKey {
 }
 /**
  * After the last station the camera travels slowly round its anchor and repeats every `period` seconds. The
- * first key repeats where the last station ended. The whole round turns the bearing by 360 degrees.
+ * first key repeats where the last station ended. The whole round turns the bearing by 360 degrees, or with `sweep`
+ * swings back to where it began.
  */
-export interface SystemRound { readonly period: number; readonly keys: readonly RoundKey[] }
+export interface SystemRound { readonly period: number; readonly keys: readonly RoundKey[]; readonly sweep?: boolean }
 /**
  * A magnified view of the body at the scene centre, for an event too small to see otherwise. All bodies grow
  * by the same factor, so their true proportions stay. It comes in over `from` and goes out over `to`, in
@@ -108,7 +109,9 @@ export function lensPower(lens: SystemLens | undefined, seconds: number, distanc
   return Math.max(1, distance * lens.size / 1158) ** part;
 }
 /** `frame` is the body whose direction keeps the look composed while the camera travels between stations. */
-export interface SystemPath { readonly stations: readonly Station[]; readonly frame: number; readonly round: SystemRound; readonly lens?: SystemLens }
+export interface SystemPath { readonly stations: readonly Station[]; readonly frame: number; readonly round: SystemRound; readonly lens?: SystemLens;
+  /** Travel between stations on an arc about the frame body and not in a straight line, for wide changes of bearing. */
+  readonly arc?: boolean }
 
 const smooth = (u: number) => { const t = Math.min(1, Math.max(0, u)); return t * t * t * (t * (t * 6 - 15) + 10); };
 const mix = ([a, b]: readonly [number, number], u: number) => a + (b - a) * u;
@@ -119,11 +122,11 @@ const ROUND_FIELDS = ['bearing', 'height', 'distance', 'yaw', 'pitch'] as const;
 /** Seconds over which the round gathers speed from the rest in which the last station ends. */
 const ROUND_START = 20;
 /** Smooth interpolation through the keys that never overshoots them, repeated every round. */
-function roundAt({ period, keys }: SystemRound, seconds: number): Record<typeof ROUND_FIELDS[number], number> {
+function roundAt({ period, keys, sweep }: SystemRound, seconds: number): Record<typeof ROUND_FIELDS[number], number> {
   const u = Math.min(1, seconds / ROUND_START), n = keys.length;
   const run = seconds < ROUND_START ? ROUND_START * (u ** 3 - u ** 4 / 2) : seconds - ROUND_START / 2;
   const lap = Math.floor(run / period), x = run - lap * period;
-  const turns = Math.sign(keys[n - 1].bearing - keys[0].bearing) * 360;
+  const turns = sweep ? 0 : Math.sign(keys[n - 1].bearing - keys[0].bearing) * 360;
   let k = n - 1;
   while (keys[k].at > x) k--;
   const time = (i: number) => keys[(i + n) % n].at + Math.floor(i / n) * period;
@@ -159,6 +162,15 @@ function stationPose(s: Station, path: SystemPath, seconds: number, bodies: (sec
   return { eye, heading, lift: lift(look) - lift(frame) };
 }
 
+function arcTo(eye: Vector3, end: Vector3, centre: Vector3, u: number): void {
+  const a = eye.clone().sub(centre), b = end.clone().sub(centre), from = Math.atan2(a.x, a.z);
+  let swing = Math.atan2(b.x, b.z) - from;
+  swing -= TAU * Math.round(swing / TAU);
+  const bearing = from + swing * u, height = lift(a) + (lift(b) - lift(a)) * u;
+  const distance = a.length() * (b.length() / a.length()) ** u;
+  eye.set(Math.sin(bearing) * Math.cos(height), Math.sin(height), Math.cos(bearing) * Math.cos(height)).multiplyScalar(distance).add(centre);
+}
+
 /** Camera position relative to the scene centre, look direction and up, in local axes and scene units. */
 export function systemPose(path: SystemPath, seconds: number, bodies: (seconds: number) => readonly Vector3[]) {
   const { stations } = path;
@@ -169,7 +181,8 @@ export function systemPose(path: SystemPath, seconds: number, bodies: (seconds: 
   if (next && seconds > stations[k].to) {
     const u = smooth((seconds - stations[k].to) / (next.from - stations[k].to));
     const b = stationPose(next, path, seconds, bodies);
-    a.eye.lerp(b.eye, u);
+    if (path.arc) arcTo(a.eye, b.eye, bodies(seconds)[path.frame], u);
+    else a.eye.lerp(b.eye, u);
     let gap = b.heading - a.heading;
     gap -= TAU * Math.round(gap / TAU); // the short way round
     a.heading += gap * u;

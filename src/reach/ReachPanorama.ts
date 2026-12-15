@@ -90,6 +90,8 @@ export function applyPanoramaView(camera: PerspectiveCamera, view: ReachPanorama
     view.viewportOffsetX - shiftX, view.viewportOffsetY, view.viewportWidth, view.viewportHeight);
 }
 
+/** V18 Batch 2 bodies stand midway between the information card and the far edge of the display. */
+const BESIDE_CARD: Readonly<Record<string, number>> = { didymos: .14, hyperion: .14, chariklo: .14 };
 /** Shift the shared image toward the primary display, with modest per-stop variation. */
 export function reachCompositionTarget(destinationId: string, primaryWidth: number,
   primaryCenterX: number, panoramaWidth: number): number {
@@ -97,7 +99,7 @@ export function reachCompositionTarget(destinationId: string, primaryWidth: numb
   for (let i = 0; i < destinationId.length; i++)
     hash = Math.imul(hash ^ destinationId.charCodeAt(i), 16777619);
   const variation = destinationId.startsWith('alpha:') || destinationId === 'alpha-centauri-ab'
-    ? 0 : ((hash >>> 0) % 3 - 1) * 0.1;
+    ? 0 : Object.hasOwn(BESIDE_CARD, destinationId) ? BESIDE_CARD[destinationId] : ((hash >>> 0) % 3 - 1) * 0.1;
   return primaryCenterX - panoramaWidth / 2 + variation * primaryWidth;
 }
 

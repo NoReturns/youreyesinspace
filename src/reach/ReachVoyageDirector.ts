@@ -67,11 +67,11 @@ import { isReachV15Encounter, REACH_V15_STOPS } from './ReachV15Preview';
 import { isReachV17Encounter, reachV17Hold, reachV17Visibility } from './ReachV17';
 import { REACH_V17_STAGE1_STOPS } from './ReachV17Stage1';
 import { REACH_V17_STAGE2_STOPS } from './ReachV17Stage2';
-import { isReachV17Body, REACH_V17_STAGE3_STOPS } from './ReachV17Stage3';
+import { REACH_V17_STAGE3_STOPS } from './ReachV17Stage3';
 import { REACH_V17_STAGE4_STOPS } from './ReachV17Stage4';
-import { isReachV18Batch1Encounter, REACH_V18_BATCH1_STOPS, reachV18Batch1Axes, V18_CLOCK_LEAD, V18_DEPARTURE_SECONDS,
-  v18Placements, v18SystemMotion, v18TurnRate, v18WorldPose, type ReachV18Batch1Encounter } from './ReachV18Batch1';
-import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
+import { reachV18Batch1Axes, V18_CLOCK_LEAD, V18_DEPARTURE_SECONDS, v18TurnRate, v18WorldPose } from './ReachV18Batch1';
+import { isReachV18Batch2Encounter, V18_BODY_DEPARTURE_SECONDS, v18BodyAxes, v18BodyLeaves, v18BodyPose, type ReachV18Batch2Encounter } from './ReachV18Batch2';
+import { isReachBodyEncounter, isV18Encounter, V18_STOPS, v18BodyTurnRate, v18Motion, v18StopsAfter, type V18Encounter } from './ReachV18Registry';
 import { SYSTEM_POLE } from './ReachV18Systems';
 import { isReachV16Encounter, REACH_V16_STOPS, reachV16Hold } from './ReachV16Stage1';
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_STOPS, reachV16Stage4Hold } from './ReachV16Stage4';
@@ -499,8 +499,7 @@ export const REACH_PRODUCTION_ROUTE: ReachRoute = {
   ...REACH_V16_ROUTE, version: REACH_ITINERARY_VERSION,
   stops: REACH_V16_ROUTE.stops.flatMap(stop => {
     const following = v17Insertions.get(stop.id);
-    const batch = REACH_V18_BATCH1 ? v18Placements.find(place => place.before === stop.id)?.ids ?? [] : [];
-    return [stop, ...batch.map(id => REACH_V18_BATCH1_STOPS.find(added => added.id === id)!), ...(following ? [v17Stop(following)] : [])];
+    return [stop, ...v18StopsAfter(stop.id), ...(following ? [v17Stop(following)] : [])];
   }),
 };
 
@@ -544,8 +543,8 @@ export const REACH_DESTINATION_JUMP_STOPS: readonly Stop[] = [
   ...Array.from(v16Insertions.values()).flat().map(v16Stop),
   // Tokens 230-249 are allocated once in the V17 outbound order.
   ...REACH_PRODUCTION_ROUTE.stops.filter(stop => v17Stops.has(stop.id)),
-  // Tokens 250-252 exist only in the isolated Batch 1 build.
-  ...(REACH_V18_BATCH1 ? REACH_V18_BATCH1_STOPS : []),
+  // Tokens 250-252 exist only in the isolated V18 builds, and 253-255 only in the Batch 2 build.
+  ...V18_STOPS,
 ].map(legacyMaintenanceStop);
 
 /** Initial apparent radius is 40% of the vertical half-FOV, leaving room for the photo field and card. */
@@ -1029,11 +1028,11 @@ export class ReachVoyageDirector {
   private get systemClock(): { motion: string; seconds: number } | null {
     const encounter = this.stops[this.stop].developerEncounter;
     if (this.stage === 'departure') {
-      const motion = v18SystemMotion(this.sourceMotion?.motion);
+      const motion = v18Motion(this.sourceMotion?.motion);
       return motion && this.departure
         ? { motion: motion.id, seconds: V18_CLOCK_LEAD + this.sourceMotion!.seconds + this.departure.elapsed } : null;
     }
-    if (!encounter || !isReachV18Batch1Encounter(encounter)) return null;
+    if (!encounter || !isV18Encounter(encounter)) return null;
     const flight = this.camera.autopilot;
     const seconds = this.stage === 'observe' ? this.systemSeconds
       : this.stage === 'cruise' && flight ? Math.max(-V18_CLOCK_LEAD, flight.t - flight.duration) : undefined;
@@ -1043,11 +1042,27 @@ export class ReachVoyageDirector {
   private get systemSeconds(): number {
     return this.completedDemonstration + this.observeDuration - this.observeLeft;
   }
+  /** Directions from a visited body to the Sun and to the planet it circles. */
+  private bodySight(stop: Stop): { toSun: Vector3; toParent: Vector3 } {
+    const body = this.destination(stop);
+    return { toSun: body.root.position.clone().sub(body.position), toParent: body.localPosition.clone().negate() };
+  }
+  private bodyPose(stop: Stop, encounter: ReachV18Batch2Encounter, seconds: number) {
+    const { toSun, toParent } = this.bodySight(stop);
+    return v18BodyPose(encounter, toSun, toParent, seconds);
+  }
   private systemPole(stop: Stop): Vector3 {
+    if (isReachV18Batch2Encounter(stop.developerEncounter)) return v18BodyAxes(stop.developerEncounter, this.bodySight(stop).toSun).up;
     const { right, up, direction } = reachV18Batch1Axes(this.point(stop)!.add(this.universe.current.origin));
     return SYSTEM_POLE.clone().applyMatrix4(new Matrix4().makeBasis(right, up, direction)).normalize();
   }
-  private updateSystemPose(stop: Stop, encounter: ReachV18Batch1Encounter): void {
+  private updateSystemPose(stop: Stop, encounter: V18Encounter): void {
+    if (isReachV18Batch2Encounter(encounter)) {
+      const pose = this.bodyPose(stop, encounter, this.systemSeconds);
+      this.camera.position.copy(this.destination(stop).position).add(pose.offset);
+      this.camera.quaternion.setFromRotationMatrix(pose.orientation);
+      return;
+    }
     const center = this.point(stop)!;
     const absolute = center.clone().add(this.universe.current.origin).divideScalar(PARSEC_KM);
     const pose = v18WorldPose(encounter, absolute, this.pointRadius(stop), this.systemSeconds);
@@ -1301,7 +1316,7 @@ export class ReachVoyageDirector {
         orbitRate: d.orbitRate, radialSpeed: d.radialSpeed, endRadius: d.endRadius,
         elapsed: d.elapsed, duration: d.duration,
         ...(this.sourceTurn ? { bodyTurn: this.sourceTurn.degrees } : {}),
-        ...(this.sourceMotion && (this.timingCheckpoint || !v18SystemMotion(this.sourceMotion.motion)) ? { encounterMotion: { revision: this.sourceMotion.revision, seconds: this.sourceMotion.seconds } } : {}) };
+        ...(this.sourceMotion && (this.timingCheckpoint || !v18Motion(this.sourceMotion.motion)) ? { encounterMotion: { revision: this.sourceMotion.revision, seconds: this.sourceMotion.seconds } } : {}) };
     } else {
       const ap = c.autopilot;
       if (!ap || (ap.kind !== 'goto' && ap.kind !== 'gotoPoint')
@@ -1403,7 +1418,7 @@ export class ReachVoyageDirector {
         ? this.pointVantage(current,new Vector3())?.aim
         : current.legacyMaintenance && current.blackHolePresentation && flight.up
           ? reachLmcCruiseAim(flight.endDistance,new Vector3().fromArray(flight.up))
-          : (point || isReachV17Body(current.developerEncounter)) && this.usesAuthoredPointAim(current) ? this.developerPose(current, 0).aim : undefined,
+          : (point || isReachBodyEncounter(current.developerEncounter)) && this.usesAuthoredPointAim(current) ? this.developerPose(current, 0).aim : undefined,
       gentleStart: flight.gentleStart,
       cinematicCruise: flight.cinematicCruise ?? false,
       rollDelta: flight.rollDelta,
@@ -1541,7 +1556,16 @@ export class ReachVoyageDirector {
     if (this.stage === 'flyby') { this.updateFlyby(dt); return; }
     if (this.stage === 'cruise') {
       if (this.sourceTurn && !this.sourceTurnVisible()) this.sourceTurn = null;
-      if (this.camera.autopilot) return;
+      const flight = this.camera.autopilot, ahead = this.stops[this.stop];
+      if (flight && isReachV18Batch2Encounter(ahead.developerEncounter)) {
+        // The Sun and a parent planet move a little during a long cruise, and the first view is set by them.
+        const { offset, up, aim } = this.bodyPose(ahead, ahead.developerEncounter, 0);
+        flight.dist1 = offset.length();
+        flight.dir1.copy(offset).normalize();
+        flight.up1?.copy(up);
+        flight.pointAim?.copy(aim);
+      }
+      if (flight) return;
       this.sourceTurn = null;
       if (this.point(this.stops[this.stop])) this.camera.setReference(this.universe.star);
       if (this.leg && this.leg.toId === this.stops[this.stop].id) {
@@ -1628,7 +1652,7 @@ export class ReachVoyageDirector {
     this.observeLeft = Math.max(0, this.observeLeft - dt);
     const observing = this.stops[this.stop];
     const system = observing.developerEncounter;
-    if (system && isReachV18Batch1Encounter(system)) this.updateSystemPose(observing, system);
+    if (system && isV18Encounter(system)) this.updateSystemPose(observing, system);
     else if (this.completedDemonstration === 0) this.updateObservationPose(observing, elapsed);
     else this.updateObservationComposition(elapsed, this.observeDuration - this.observeLeft);
     if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1)) {
@@ -1794,14 +1818,17 @@ export class ReachVoyageDirector {
       seconds: this.completedDemonstration > 0 ? this.observeDuration : 0 } : null;
     // A V18 system leaves with the camera still keeping pace with the orbit, so the departure eases that turn out.
     const encounter = this.stops[this.stop].developerEncounter;
-    const system = encounter && isReachV18Batch1Encounter(encounter) ? encounter : undefined;
+    const system = isV18Encounter(encounter) ? encounter : undefined;
     if (system) {
       this.sourceMotion = { revision: this.activeRecipe?.revision ?? 1, motion: 'v18-system:' + system, seconds: this.systemSeconds };
-      orbitRate = v18TurnRate(system, this.systemSeconds);
+      if (isReachV18Batch2Encounter(system)) {
+        const { toSun, toParent } = this.bodySight(this.stops[this.stop]);
+        orbitRate = v18BodyTurnRate(system, toSun, toParent, this.systemSeconds);
+      } else orbitRate = v18TurnRate(system, this.systemSeconds);
     }
     this.activeRecipe = undefined;
     this.completedDemonstration = 0;
-    const duration = Math.max(system ? V18_DEPARTURE_SECONDS : 0,
+    const duration = Math.max(isReachV18Batch2Encounter(system) ? V18_BODY_DEPARTURE_SECONDS : system ? V18_DEPARTURE_SECONDS : 0,
       this.resolveTiming('departure') ?? this.timing.departure(this.stops[this.stop]));
     // Pin the incoming visit's recipe now that its leg is established (Stage 04A-R).
     this.activeRecipe = this.expeditionTiming?.selectRecipe(this.stops[next].id);
@@ -1811,7 +1838,8 @@ export class ReachVoyageDirector {
       up: system ? this.systemPole(this.stops[this.stop])
         : new Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize(),
       orbitRate, radialSpeed,
-      endRadius: system ? reachV17Visibility(system) * this.pointRadius(this.stops[this.stop]) : Math.max(offset.length() * (this.stops[this.stop].binaryOverview ? 1.5 : isMoon ? 4 : 6),
+      endRadius: isReachV18Batch2Encounter(system) ? v18BodyLeaves(system)
+        : system ? reachV17Visibility(system) * this.pointRadius(this.stops[this.stop]) : Math.max(offset.length() * (this.stops[this.stop].binaryOverview ? 1.5 : isMoon ? 4 : 6),
         source.radius * (this.stops[next].profile === 'star' ? 300 : 20)),
       duration, elapsed: 0,
     };
@@ -1922,7 +1950,7 @@ export class ReachVoyageDirector {
     // Cubic Hermite radius inherits flyby speed and finishes with zero radial speed.
     const startRadius = d.offset.length();
     // A V18 camera pulls back from one planet past its whole system, a factor of thousands, at an even visual pace.
-    const radius = v18SystemMotion(this.sourceMotion?.motion)
+    const radius = v18Motion(this.sourceMotion?.motion)
       ? startRadius * (d.endRadius / startRadius) ** smoothstep(u)
       : startRadius + d.radialSpeed * d.duration * (u - 2 * u * u + u * u * u)
       + (d.endRadius - startRadius) * smoothstep(u);
@@ -2017,7 +2045,7 @@ export class ReachVoyageDirector {
     // its captured start quaternion, so a restart can reconstruct any point in it.
     if (!this.legacyAlignment) this.camera.autopilot!.alignmentSeconds = alignmentSeconds(flightDuration);
     if (pointVantage?.up) this.camera.autopilot!.up1 = pointVantage.up;
-    if ((point || isReachV17Body(stop.developerEncounter)) && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
+    if ((point || isReachBodyEncounter(stop.developerEncounter)) && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
     if (pair) this.camera.autopilot!.pointAim = pair.aim;
     if (sagittarius || pointVantage?.up || pair) this.rollQuarterTurns = 0;
     else if (!stop.binaryOverview) {
@@ -2141,6 +2169,7 @@ export class ReachVoyageDirector {
 
   private developerPose(stop: Stop, progress: number) {
     const encounter = stop.developerEncounter!;
+    if (isReachV18Batch2Encounter(encounter)) return this.bodyPose(stop, encounter, progress * reachV17Hold(encounter));
     const point = this.point(stop);
     const center = point ?? this.destination(stop).position;
     const radius = point ? this.pointRadius(stop)

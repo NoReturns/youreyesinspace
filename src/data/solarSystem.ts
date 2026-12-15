@@ -1,6 +1,7 @@
 import type { BodyData, JplElements, SimpleElements } from './types';
 import type { GeneratedBelt } from '../gen/SystemGenerator';
 import { AU_KM, J2000_JD } from '../core/constants';
+import { REACH_V18_BATCH2_BODIES } from '../reach/ReachV18Batch2';
 import { SPACECRAFT } from './spacecraft';
 
 /* ------------------------------------------------------------------ */
@@ -425,6 +426,8 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: horizons2026(3.458972205, .6494495673, 3.865911835, 36.28398829, 22.24097516, 284.5333365, 2349.735808),
     appearance: { kind: 'terrestrial', seed: 67, landLow: [.06, .055, .05], landMid: [.12, .11, .10], landHigh: [.2, .19, .18], craters: .2, roughness: 2, variation: .3 },
   },
+  // Present only in the isolated V18 Batch 2 build.
+  ...REACH_V18_BATCH2_BODIES,
 ];
 
 export const PLANET_HOTKEYS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'sun'];

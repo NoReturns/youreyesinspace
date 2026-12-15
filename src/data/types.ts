@@ -1,4 +1,5 @@
 import type { IrregularShapeId } from '../render/irregular/shapes';
+import type { SmallBodyId } from '../render/smallbody/skins';
 
 export type BodyType = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'comet' | 'barycenter' | 'spacecraft' | 'blackhole' | 'pulsar';
 
@@ -200,6 +201,8 @@ export interface Rings {
 export interface BodyData {
   /** Authored solid geometry. Without it the body is drawn as a spheroid. */
   shape?: IrregularShapeId;
+  /** Solid geometry prepared beforehand and read from a file on the way to the body. */
+  small?: SmallBodyId;
   id: string;
   name: string;
   type: BodyType;

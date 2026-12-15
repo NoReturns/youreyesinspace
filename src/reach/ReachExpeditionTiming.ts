@@ -1,21 +1,23 @@
 import { REACH_LOCAL_ROUTE_ID } from './ReachNavigation';
 import defaults from './ReachTimingDefaults.json';
 import { REACH_TIMING_ROSTER as catalogue } from './ReachTimingRoster';
-import { REACH_V18_BATCH1_IDS } from './ReachV18Batch1';
 import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
+import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
+import { V18_STOPS } from './ReachV18Registry';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
 import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
-// The Batch 1 build saves under its own names, so it can never read or replace another build's journey.
-export const REACH_TIMING_ROUTE_ID = REACH_V18_BATCH1 ? 'development:v18-batch1' : 'development:v17-timing';
-export const REACH_GAME_TIMING_ROUTE_ID = REACH_V18_BATCH1 ? 'development:v18-batch1-game' : 'development:v17-timing-game';
+// Each batch build saves under its own names, so it can never read or replace another build's journey.
+const family = REACH_V18_BATCH2 ? 'development:v18-batch2' : REACH_V18_BATCH1 ? 'development:v18-batch1' : undefined;
+export const REACH_TIMING_ROUTE_ID = family ?? 'development:v17-timing';
+export const REACH_GAME_TIMING_ROUTE_ID = family ? family + '-game' : 'development:v17-timing-game';
 /**
  * Stage 03 endpoint review: a screensaver-mode timing route with its own checkpoint key, the only
  * place synthetic endpoint approvals are honored. It is web-only (the native host never selects it).
  */
-export const REACH_TIMING_REVIEW_ROUTE_ID = REACH_V18_BATCH1 ? 'development:v18-batch1-review' : 'development:v17-timing-review';
+export const REACH_TIMING_REVIEW_ROUTE_ID = family ? family + '-review' : 'development:v17-timing-review';
 export const isExpeditionTimingRoute = (id: string): boolean =>
   id === REACH_LOCAL_ROUTE_ID || id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID || id === REACH_TIMING_REVIEW_ROUTE_ID;
 export const REACH_TIMING_LIMITS = { cruise: 86400, dwell: 3600, legacy: 1000 } as const;
@@ -178,8 +180,8 @@ const localEndpoints = new Set<string>([
   'l-v14-bootes@2',
   'l-hoag@2',
   'l-v14-herculesa@2',
-  // The isolated Batch 1 build observes its candidates in its own private profile. No other build contains them.
-  ...(REACH_V18_BATCH1 ? REACH_V18_BATCH1_IDS.map(id => 'l-v18-' + id + '@1') : []),
+  // An isolated batch build observes its candidates in its own private profile. No other build contains them.
+  ...V18_STOPS.map(stop => stop.id + '@1'),
 ]);
 const approvals = new Set<string>();
 export const REACH_TIMING_APPROVED_ENDPOINTS: ReadonlySet<string> = approvals;
@@ -192,7 +194,7 @@ export function localProductionTiming(): ReachExpeditionTiming {
     const recipe = timer.selectRecipe(id);
     if (recipe) selected.add(recipeKey(recipe));
   }
-  if (selected.size !== 139 + (REACH_V18_BATCH1 ? REACH_V18_BATCH1_IDS.length : 0) || selected.size !== localEndpoints.size
+  if (selected.size !== 139 + V18_STOPS.length || selected.size !== localEndpoints.size
     || [...selected].some(key => !localEndpoints.has(key))) throw new Error('Local V17.1 recipe inventory mismatch');
   for (const key of localEndpoints) approvals.add(key);
   return timer;

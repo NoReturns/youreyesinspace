@@ -13,12 +13,11 @@ import { recalibratedLegKm, type ReachKmVector, type ReachLegSnapshot, type Reac
 import { REACH_LAST_CONFIRMED_UTC_MS, REACH_SOLAR_REFERENCE_JD_TDB, reachUtcMsToJdTdb, ReachSolarEphemeris } from './ReachSolarEphemeris';
 
 import acceptedOrder from './ReachAudit02Order.json';
-import { v18Placements } from './ReachV18Batch1';
-import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
+import { V18_PLACEMENTS } from './ReachV18Registry';
 
-const audit02Order = !REACH_V18_BATCH1 ? acceptedOrder : v18Placements.reduce((order, { before, ids, after }) => {
+const audit02Order = V18_PLACEMENTS.reduce((order, { before, ids, after }) => {
   const at = order.indexOf(before);
-  if (at < 0 || order[at + 1] !== after) throw new Error('Batch 1 neighbours moved: ' + before);
+  if (at < 0 || order[at + 1] !== after) throw new Error('V18 neighbours moved: ' + before);
   return [...order.slice(0, at + 1), ...ids, ...order.slice(at + 1)];
 }, acceptedOrder);
 

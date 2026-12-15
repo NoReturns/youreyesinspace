@@ -17,6 +17,7 @@ import { stellarConvection, setStellarConvectionPhase } from './StellarConvectio
 import { TileGlobe } from './TileGlobe';
 import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
 import { IRREGULAR_SKINS } from './irregular/skins';
+import { SmallBody, type SmallBodyState } from './smallbody/SmallBody';
 import { renderReadiness } from './RenderReadiness';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
 import { AMBIENT_RATE, ambientClock, CYCLE_RATE, cyclePhase, spinNeedsIntegration } from './AnimationClock';
@@ -34,6 +35,8 @@ export interface RenderSettings {
   fill?: ReadonlyMap<string, number> | null;
   /** Body being flown to. Its authored geometry is built on the way. */
   upcoming?: string | null;
+  /** Placement of a prepared small body's members, from the scene clock of the visit. */
+  smallBody?: (id: string, toSun: Vector3) => SmallBodyState;
   /** tour comparison body fading in / out (brightness 0..1) */
   ghost?: { id: string; alpha: number } | null;
 }
@@ -242,6 +245,8 @@ export class BodyView {
   imageryActive = false;
   /** Authored geometry, present only near the body or on the way to it. */
   irregular: IrregularBody | null = null;
+  small: SmallBody | null = null;
+  private scene: Scene | null = null;
   private cylindricalTexture: Texture | null = null;
 
   private lit: Uniforms[] = [];
@@ -452,6 +457,7 @@ export class BodyView {
   }
 
   addTo(scene: Scene): void {
+    this.scene = scene;
     scene.add(this.group);
     if (this.atmosphere) scene.add(this.atmosphere);
     if (this.corona) scene.add(this.corona);
@@ -531,13 +537,52 @@ export class BodyView {
   }
 
   /** Settles true when the authored shape can be drawn, false if it is disposed first; null when none is requested. */
-  get irregularReady(): Promise<boolean> | null { return this.irregular?.whenReady ?? null; }
+  get irregularReady(): Promise<boolean> | null { return this.irregular?.whenReady ?? this.small?.whenReady ?? null; }
 
   /** Start building the authored shape now (its worker runs off the main thread). */
   requestIrregular(): void {
     const shape = this.body.data.shape;
     if (shape && this.irregularHost && !this.irregular)
       this.irregular = new IrregularBody(shape, IRREGULAR_SKINS[shape], this.lit[0], this.irregularHost);
+    this.requestSmall();
+  }
+  private requestSmall(): void {
+    const id = this.body.data.small;
+    if (id && this.irregularHost && !this.small)
+      this.small = new SmallBody(id, this.lit[0], this.irregularHost, import.meta.env.BASE_URL);
+  }
+
+  /** The same life cycle as an irregular body: prepared on the way in, released on the way out. */
+  private updateSmall(settings: RenderSettings, sunRel: Vector3): void {
+    if (!this.body.data.small || !this.irregularHost) return;
+    const upcoming = settings.upcoming === this.body.id;
+    if (!this.small && (upcoming || this.apparentRadiusPx > 1.2)) this.requestSmall();
+    else if (this.small && !upcoming && this.apparentRadiusPx < .6) {
+      this.small.dispose();
+      this.small = null;
+    }
+    const own = this.small, near = this.apparentRadiusPx > 4;
+    if (own?.ready && !own.group.parent) {
+      this.scene!.add(own.group);
+      if (near) own.emerge();
+      renderReadiness.mark(own.subject, 'attached');
+      renderReadiness.note(own.subject, 'attachedRadiusPx', this.apparentRadiusPx);
+    }
+    const shown = Boolean(own?.ready) && this.meshVisible && settings.smallBody !== undefined;
+    // While the files are on their way the sky stays empty; a plain ball never stands in for a body of known shape.
+    this.surface!.visible = !shown && !(own && !own.whenSettled && near);
+    if (!own) return;
+    own.group.visible = shown;
+    if (!shown) return;
+    own.group.position.copy(this.relPos);
+    this.lit[0].uAlpha.value *= own.light01;
+    const toSun = _v2.copy(sunRel).sub(this.relPos).normalize();
+    own.update(settings.smallBody!(this.body.id, toSun), toSun);
+    if (renderReadiness.enabled) {
+      renderReadiness.mark(own.subject, 'first-submit');
+      if (this.apparentRadiusPx > 4 && own.light01 > .05) renderReadiness.mark(own.subject, 'first-visible');
+      if (this.apparentRadiusPx > 12 && own.light01 >= 1) renderReadiness.mark(own.subject, 'recognizable');
+    }
   }
 
   /** Build authored geometry on the way in, hand over from the spheroid, and release it on the way out. */
@@ -574,6 +619,7 @@ export class BodyView {
 
   dispose(scene: Scene): void {
     this.irregular?.dispose();
+    this.small?.dispose();
     scene.remove(this.group);
     if (this.atmosphere) scene.remove(this.atmosphere);
     if (this.corona) { scene.remove(this.corona); this.corona.geometry.dispose(); }
@@ -711,6 +757,7 @@ export class BodyView {
       }
     }
     this.updateIrregular(settings.upcoming, _v);
+    this.updateSmall(settings, _v);
     if (this.surfaceMat) {
       const u = this.surfaceMat.uniforms;
       ambientClock(time, this.surfaceRate, u.uAmbient.value as Vector3);

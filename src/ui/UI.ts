@@ -1,4 +1,4 @@
-import { isReachV17Body } from '../reach/ReachV17Stage3';
+import { isReachBodyEncounter } from '../reach/ReachV18Registry';
 import { isReachV17Encounter, REACH_V17_INFO, reachV17Label } from '../reach/ReachV17';
 import { REACH_MAINTENANCE_CARDS } from '../reach/ReachLegacyMaintenance';
 import { REACH_CATALOG_EARTH_DISTANCES, reachSolarEarthDistance } from '../reach/ReachEarthDistance';
@@ -261,7 +261,7 @@ export class UI {
       this.infoType.textContent = info.kind;
       this.infoName.textContent = info.name;
       this.infoParent.textContent = 'Illustrative encounter';
-      const home = isReachV17Body(stage1) ? this.host.universe.current.byId.get('earth') : undefined;
+      const home = isReachBodyEncounter(stage1) ? this.host.universe.current.byId.get('earth') : undefined;
       const rows = reachDistanceRows(scientificDistances ?? (home && body
         ? reachSolarEarthDistance(body.position.distanceTo(home.position)) : info.distance));
       if (stage1 === 'fireworks-history') {

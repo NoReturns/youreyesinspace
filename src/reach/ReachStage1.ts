@@ -46,6 +46,7 @@ import { isReachV17Encounter, REACH_V17_INFO, reachV17Pose, type ReachV17Encount
 import { isReachV17Body, isReachV17Stage3Encounter, reachV17Stage3Axes } from './ReachV17Stage3';
 import { isReachV17Stage4Encounter, reachV17Stage4Axes } from './ReachV17Stage4';
 import { isReachV18Batch1Encounter, reachV18Batch1Axes } from './ReachV18Batch1';
+import { isReachV18Batch2Encounter } from './ReachV18Batch2';
 import { isReachV16Encounter, REACH_V16_INFO, reachV16Pose, type ReachV16Encounter } from './ReachV16Stage1';
 
 import { isReachV16Stage4Encounter, REACH_V16_STAGE4_INFO, reachV16Stage4Pose, type ReachV16Stage4Encounter } from './ReachV16Stage4';
@@ -136,7 +137,7 @@ export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: V
   if (encounter === ORC1_ENCOUNTER)
     return reachOrc1Pose(center, radius, verticalFovRad, progress, inbound);
   if (encounter === 'whirlpool-companion') return reachWhirlpoolPose(center,radius,verticalFovRad,progress,inbound);
-  if (isReachV17Encounter(encounter))
+  if (isReachV17Encounter(encounter) && !isReachV18Batch2Encounter(encounter))
     return reachV17Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (isReachV16Stage4Encounter(encounter))
     return reachV16Stage4Pose(encounter, center, radius, verticalFovRad, progress, inbound);
