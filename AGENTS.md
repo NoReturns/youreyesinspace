@@ -122,6 +122,31 @@ Stage 04B-1, 2026-12-10):
   Provide exact isolated candidate-preview commands with revision selection
   and observation-duration overrides, and avoid excessive captures.
 
+## Artifact retention and housekeeping
+
+Universe shares Reach acceptance contracts with Screensaver. Git does not
+store Screensaver artifact trees; cross-repo closeouts must cite paths that
+remain or be updated when evidence moves.
+
+At every substantial implementation closeout, complete an artifact-retention
+check before considering cleanup:
+
+- Record one canonical accepted build per meaningful acceptance checkpoint on
+  the Screensaver side when the stage ships a host bundle, with checksum when
+  required. Additional builds need a documented purpose.
+- Keep a purposeful, limited set of acceptance images and representative
+  motion evidence when animation is essential.
+- Retain machine-readable measurements, validation receipts, and scientific
+  provenance in Git or in explicitly cited local evidence paths.
+- Name superseded outputs and disposable intermediates. Verify dependencies in
+  closeouts, scripts, and manifests before cleanup eligibility.
+- Minimize generated evidence at creation time.
+
+Never delete protected owner state, rollback archives, scientific inputs, or
+unique acceptance evidence in either repository. Permanent deletion of
+existing local development artifacts on the Screensaver machine requires
+explicit owner authorization and exact literal paths (no wildcards).
+
 Only the human owner may write to a remote. Agents must never run `git push`,
 `git push --tags`, remote merges, `gh release create` or upload, cloud deployment
 commands, or any other remote-write action. This rule has no implied exceptions.
