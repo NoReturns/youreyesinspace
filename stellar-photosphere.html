@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Reach stellar photosphere S1 development fixture</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #card { position: fixed; left: 28px; bottom: 26px; max-width: 560px; color: #dfe6ee; font: 13px/1.45 system-ui, sans-serif;
+      text-shadow: 0 0 6px #000; pointer-events: none; opacity: .9; }
+    #card b { font-weight: 600; letter-spacing: .04em; }
+    #card .k { color: #9fb0c2; }
+    html.no-card #card { display: none; }
+  </style>
+</head>
+<body>
+  <div id="card"></div>
+  <div id="loader"></div>
+  <script type="module" src="/src/dev/stellar-photosphere.ts"></script>
+</body>
+</html>
