@@ -8,12 +8,11 @@ export const STELLAR_PHOTOSPHERE_MOTION_ID = 'stellar-photosphere';
 
 const INTEGRATED = {
   'star:c80155': { profile: BARNARD_PHOTOSPHERE_S2, revision: 2, measured: true as const },
-  sun: { profile: S2_PHOTOSPHERES.sol, revision: 2, measured: false as const,
-    observationRadii: REACH_NEARBY_OBSERVATION_RADII },
+  sun: { profile: S2_PHOTOSPHERES.sol, revision: 2, measured: false as const, nearbyObservationRadii: true as const },
   'star:c15247': { profile: S2_PHOTOSPHERES['epsilon-eridani'], revision: 1, measured: false as const },
   'star:c29786': { profile: S2_PHOTOSPHERES.sirius, revision: 1, measured: false as const },
 } satisfies Record<string, { profile: PhotosphereProfile; revision: number; measured: boolean;
-  observationRadii?: number }>;
+  nearbyObservationRadii?: true }>;
 
 export type IntegratedStellarDestinationId = keyof typeof INTEGRATED;
 
@@ -45,7 +44,8 @@ export function stellarPhotosphereBinding(destinationId: string, revision: numbe
     revision,
     profile: row.profile,
     applyMeasured: row.measured,
-    observationRadii: 'observationRadii' in row ? row.observationRadii : undefined,
+    observationRadii: 'nearbyObservationRadii' in row && row.nearbyObservationRadii
+      ? REACH_NEARBY_OBSERVATION_RADII : undefined,
   };
 }
 
