@@ -11,7 +11,8 @@ import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
 import { LANDMARK_IMAGES } from '../data/landmarkImages';
 import {
   REACH_ITINERARY_ID, REACH_ITINERARY_VERSION,
-  nextReachStopId, previousReachStopId, reachStopIdsForVersion, V8_STOP_IDS, V9_STOP_IDS, type ReachDirection,
+  reachStopIdsForVersion, REACH_METRIC_ROUTE_BASELINE_STOP_IDS,
+  reachStopPredecessor, reachStopSuccessor, V8_STOP_IDS, V9_STOP_IDS, type ReachDirection,
   type JourneyPhase, type Quat, type ReachFlightState, type ReachJourneyState, type ReachTimingCheckpoint, type Vec3,
 } from './JourneyState';
 import { ReachTiming } from './ReachTiming';
@@ -897,6 +898,7 @@ export class ReachVoyageDirector {
   private direction: ReachDirection = 'outbound';
   private cycleItineraryVersion = REACH_ITINERARY_VERSION;
   private transitionFromVersion: number | null = null;
+  private transitionFromRouteLength: number | null = null;
   private leg: ReachDistanceLeg | null = null;
   private flyby: {
     body: CelestialBody; offset: Vector3; orientation: Quaternion; up: Vector3;
@@ -1343,6 +1345,8 @@ export class ReachVoyageDirector {
       cycleItineraryVersion: this.cycleItineraryVersion, phase,
       ...(this.transitionFromVersion && (this.stage === 'departure' || this.stage === 'cruise')
         ? { transitionFromVersion: this.transitionFromVersion } : {}),
+      ...(this.transitionFromRouteLength && (this.stage === 'departure' || this.stage === 'cruise')
+        ? { transitionFromRouteLength: this.transitionFromRouteLength } : {}),
       simulation: { jd: this.time.jd, rate: this.time.rate },
       frame: { starId: this.universe.current.starId },
       ...(placements ? { nearEarthPlacements: placements } : {}),
@@ -1368,13 +1372,16 @@ export class ReachVoyageDirector {
     this.direction = saved.direction;
     this.cycleItineraryVersion = saved.cycleItineraryVersion;
     this.transitionFromVersion = saved.transitionFromVersion ?? null;
+    this.transitionFromRouteLength = saved.transitionFromRouteLength ?? null;
+    const transitionStopIds = this.transitionFromRouteLength !== null ? REACH_METRIC_ROUTE_BASELINE_STOP_IDS
+      : this.transitionFromVersion !== null ? reachStopIdsForVersion(this.transitionFromVersion) : null;
     this.leg = saved.odometer?.leg ? { ...saved.odometer.leg } : null;
     if (!saved.odometer && (saved.phase.kind === 'departure' || saved.phase.kind === 'cruise')) {
       const fromId = saved.phase.kind === 'departure' ? saved.destinationId
-        : (this.transitionFromVersion
+        : (transitionStopIds
           ? this.direction === 'inbound'
-            ? nextReachStopId(this.transitionFromVersion, saved.destinationId)
-            : previousReachStopId(this.transitionFromVersion, saved.destinationId)
+            ? reachStopSuccessor(transitionStopIds, saved.destinationId)
+            : reachStopPredecessor(transitionStopIds, saved.destinationId)
           : this.stops[(this.stop + (this.direction === 'inbound' ? 1 : -1)
             + this.stops.length) % this.stops.length].id)!;
       const toId = saved.phase.kind === 'departure' ? saved.phase.nextId : saved.destinationId;
@@ -1598,6 +1605,7 @@ export class ReachVoyageDirector {
         }
       }
       this.transitionFromVersion = null;
+      this.transitionFromRouteLength = null;
       const stop = this.stops[this.stop];
       if (this.isSagittariusEncounter(stop)) {
         this.beginDemonstration();
@@ -1799,6 +1807,7 @@ export class ReachVoyageDirector {
   private beginDeparture(radialSpeed: number, orbitRate: number): void {
     this.legacyAlignment = false;
     this.transitionFromVersion = null;
+    this.transitionFromRouteLength = null;
     const source = this.point(this.stops[this.stop])
       ? this.pointSource(this.stops[this.stop]) : this.destination(this.stops[this.stop]);
     const nextId = this.nextDestinationId();

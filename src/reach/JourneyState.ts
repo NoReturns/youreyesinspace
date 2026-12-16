@@ -7,6 +7,8 @@ import type { ReachDistanceLeg, ReachOdometerState } from './ReachOdometer';
 import { validNearEarth, type ReachNearEarthPlacement } from './ReachNearEarthPlacement';
 import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
 import { destinationRef, destinationSystem, type ReachRoute, type ReachStop } from './ReachDestinations';
+import reachAudit02Baseline from './ReachAudit02Order.json';
+import { REACH_LOCAL_ROUTE_ID } from './ReachNavigation';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from './ReachAlphaCentauri';
 
 export const REACH_V8_JOURNEY_KEY = 'the-reach:journey:v1';
@@ -44,6 +46,23 @@ import { REACH_STAGE1_LANDMARKS } from './ReachStage1';
 
 export const REACH_ITINERARY_ID = 'solar-system-41';
 export const REACH_ITINERARY_VERSION = 17;
+/** Accepted Audit 02 D–H order before isolated V18 stop insertions at itinerary version 10. */
+export const REACH_METRIC_ROUTE_BASELINE_STOP_IDS: readonly string[] = reachAudit02Baseline;
+export const REACH_METRIC_ROUTE_BASELINE_STOP_COUNT = REACH_METRIC_ROUTE_BASELINE_STOP_IDS.length;
+
+export function reachStopSuccessor(ids: readonly string[], destinationId: string): string | null {
+  const index = ids.indexOf(destinationId);
+  return index < 0 ? null : ids[(index + 1) % ids.length];
+}
+export function reachStopPredecessor(ids: readonly string[], destinationId: string): string | null {
+  const index = ids.indexOf(destinationId);
+  return index < 0 ? null : ids[(index - 1 + ids.length) % ids.length];
+}
+function isSubsequenceExpansion(baseline: readonly string[], expanded: readonly string[]): boolean {
+  let matched = 0;
+  for (const id of expanded) if (matched < baseline.length && baseline[matched] === id) matched++;
+  return matched === baseline.length;
+}
 const EXPANDED_STOP_IDS = new Set(['iss', 'hubble', 'jwst', 'juno', 'newhorizons', 'parker']);
 /** Authored version 2 order, retained solely to validate and finish saved legs. */
 const V2_STOP_IDS = [
@@ -208,6 +227,8 @@ export interface ReachJourneyState {
   cycleItineraryVersion: number;
   /** Original route for a saved departure/cruise crossing an itinerary boundary. */
   transitionFromVersion?: number;
+  /** Metric local:v17-1 legs that span insertions keep the baseline stop count until arrival. */
+  transitionFromRouteLength?: number;
   phase: JourneyPhase;
   simulation: { jd: number; rate: number };
   frame: { starId: string };
@@ -285,7 +306,16 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   }
   if (!record(state) || (metricRoute ? state.metric !== REACH_RECALIBRATED_METRIC
     : Object.hasOwn(state, 'metric'))) return null;
+  const routeIds = route.map((stop) => stop.id);
+  const metricBaselineIds = metricRoute && routeId === REACH_LOCAL_ROUTE_ID && routeVersion === 10
+    ? REACH_METRIC_ROUTE_BASELINE_STOP_IDS : null;
+  const metricRouteExpanding = metricBaselineIds !== null && routeIds.length > metricBaselineIds.length
+    && isSubsequenceExpansion(metricBaselineIds, routeIds);
   if (metricRoute && (state.cycleItineraryVersion !== routeVersion || Object.hasOwn(state, 'transitionFromVersion')
+    || (Object.hasOwn(state, 'transitionFromRouteLength')
+      && (!Number.isSafeInteger(state.transitionFromRouteLength)
+        || (state.transitionFromRouteLength as number) !== REACH_METRIC_ROUTE_BASELINE_STOP_COUNT
+        || !metricRouteExpanding))
     || (state.direction !== 'outbound' && state.direction !== 'inbound'))) return null;
 
   const sourceVersion = record(state) && record(state.itinerary) ? state.itinerary.version : null;
@@ -321,14 +351,27 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     ? reachStopIdsForVersion(sourceVersion as number)! : route.map((stop) => stop.id);
   const destination = record(state) && typeof state.destinationId === 'string'
     ? route.find((stop) => stop.id === state.destinationId) : undefined;
+  const savedRouteIndex = record(state) && Number.isSafeInteger(state.routeIndex)
+    ? state.routeIndex as number : null;
+  const routeIndexValid = (() => {
+    if (savedRouteIndex === null || savedRouteIndex < 0 || typeof state.destinationId !== 'string') return false;
+    if (metricRouteExpanding) {
+      if (routeIds.indexOf(state.destinationId) < 0) return false;
+      if (savedRouteIndex >= routeIds.length && savedRouteIndex >= metricBaselineIds!.length) return false;
+      return (savedRouteIndex < routeIds.length && routeIds[savedRouteIndex] === state.destinationId)
+        || (savedRouteIndex < metricBaselineIds!.length
+          && metricBaselineIds![savedRouteIndex] === state.destinationId);
+    }
+    if ((migrating || !productionRoute || routeVersion >= 9) && savedRouteIndex >= sourceIds.length) return false;
+    if ((migrating || !productionRoute || routeVersion >= 9)
+      && sourceIds[savedRouteIndex] !== state.destinationId) return false;
+    return true;
+  })();
   if (!record(state) || (state.schema !== 1 && (state.schema !== 2 || !metricRoute || !isExpeditionTimingRoute(routeId)))
     || !record(state.itinerary)
     || state.itinerary.id !== routeId || (!migrating && sourceVersion !== routeVersion)
     || typeof state.destinationId !== 'string' || !destination
-    || !hasBody(state.destinationId) || !Number.isSafeInteger(state.routeIndex)
-    || (state.routeIndex as number) < 0
-    || ((migrating || !productionRoute || routeVersion >= 9) && (state.routeIndex as number) >= sourceIds.length)
-    || ((migrating || !productionRoute || routeVersion >= 9) && sourceIds[state.routeIndex as number] !== state.destinationId)
+    || !hasBody(state.destinationId) || !routeIndexValid
     || !record(state.simulation) || !finite(state.simulation.jd)
     || state.simulation.jd < 2_000_000 || state.simulation.jd > 3_000_000
     || !finite(state.simulation.rate) || state.simulation.rate <= 0 || state.simulation.rate > 1_000_000
@@ -409,13 +452,44 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || reachStopIdsForVersion(savedTransition as number) === null
     || (savedTransition as number) >= (sourceVersion as number)
     || !active || !productionRoute)) return null;
+  const savedMetricTransition = metricRouteExpanding && Object.hasOwn(state, 'transitionFromRouteLength')
+    ? state.transitionFromRouteLength : undefined;
+  if (savedMetricTransition !== undefined && (!Number.isSafeInteger(savedMetricTransition)
+    || (savedMetricTransition as number) !== REACH_METRIC_ROUTE_BASELINE_STOP_COUNT
+    || !active)) return null;
   const transitionVersion: number | null = typeof savedTransition === 'number' ? savedTransition
     : migrating && active ? sourceVersion as number : null;
+  let metricTransitionLength: number | null = typeof savedMetricTransition === 'number'
+    ? savedMetricTransition as number : null;
   if (transitionVersion !== null && phase.kind !== 'departure' && phase.kind !== 'cruise') return null;
-  const transitionIds: readonly string[] = transitionVersion === null ? sourceIds
-    : reachStopIdsForVersion(transitionVersion)!;
+  if (metricTransitionLength !== null && phase.kind !== 'departure' && phase.kind !== 'cruise') return null;
   const direction: ReachDirection = migrating && (sourceVersion as number) < 4 ? 'outbound'
     : state.direction === 'outbound' || state.direction === 'inbound' ? state.direction : 'outbound';
+  if (metricRouteExpanding && active && metricTransitionLength === null) {
+    const baseNext = direction === 'inbound'
+      ? reachStopPredecessor(metricBaselineIds!, state.destinationId)
+      : reachStopSuccessor(metricBaselineIds!, state.destinationId);
+    const expandedNext = direction === 'inbound'
+      ? reachStopPredecessor(routeIds, state.destinationId)
+      : reachStopSuccessor(routeIds, state.destinationId);
+    if (phase.kind === 'departure' && typeof phase.nextId === 'string' && baseNext !== null
+      && phase.nextId === baseNext && phase.nextId !== expandedNext) {
+      metricTransitionLength = REACH_METRIC_ROUTE_BASELINE_STOP_COUNT;
+    } else if (phase.kind === 'cruise' && record(state.odometer) && record(state.odometer.leg)
+      && typeof state.odometer.leg.fromId === 'string' && typeof state.odometer.leg.toId === 'string') {
+      const { fromId, toId } = state.odometer.leg as { fromId: string; toId: string };
+      const baseLeg = direction === 'inbound'
+        ? reachStopPredecessor(metricBaselineIds!, fromId) === toId
+        : reachStopSuccessor(metricBaselineIds!, fromId) === toId;
+      const expandedLeg = direction === 'inbound'
+        ? reachStopPredecessor(routeIds, fromId) === toId
+        : reachStopSuccessor(routeIds, fromId) === toId;
+      if (baseLeg && !expandedLeg) metricTransitionLength = REACH_METRIC_ROUTE_BASELINE_STOP_COUNT;
+    }
+  }
+  const transitionIds: readonly string[] = metricTransitionLength !== null ? metricBaselineIds!
+    : transitionVersion === null ? sourceIds : reachStopIdsForVersion(transitionVersion)!;
+  const inRouteTransition = transitionVersion !== null || metricTransitionLength !== null;
   const cycleVersion = migrating && (sourceVersion as number) < 4 ? routeVersion
     : state.cycleItineraryVersion;
   if (productionRoute && (!migrating || (sourceVersion as number) >= 4)
@@ -427,16 +501,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const cycleIds = productionRoute
     ? (cycleVersion === routeVersion ? route.map((stop) => stop.id)
       : reachStopIdsForVersion(cycleVersion as number)!) : sourceIds;
-  const transitionDirection: ReachDirection = transitionVersion !== null && transitionVersion >= 4
-    ? direction : 'outbound';
-  const predecessor = (ids: readonly string[], id: string): string | null => {
-    const index = ids.indexOf(id);
-    return index < 0 ? null : ids[(index - 1 + ids.length) % ids.length];
-  };
-  const successor = (ids: readonly string[], id: string): string | null => {
-    const index = ids.indexOf(id);
-    return index < 0 ? null : ids[(index + 1) % ids.length];
-  };
+  const transitionDirection: ReachDirection = metricTransitionLength !== null ? direction
+    : transitionVersion !== null && transitionVersion >= 4 ? direction : 'outbound';
+  const predecessor = reachStopPredecessor;
+  const successor = reachStopSuccessor;
   const currentRef = destinationRef(destination);
   const expectedBodyId = currentRef.kind === 'star'
     ? currentRef.starId.startsWith('l')
@@ -483,7 +551,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   } else if (phase.kind === 'departure') {
     if (phase.sourceId !== expectedBodyId || typeof phase.nextId !== 'string'
       || !route.some((stop) => stop.id === phase.nextId) || !hasBody(phase.nextId)
-      || phase.nextId !== (transitionVersion !== null
+      || phase.nextId !== (inRouteTransition
         ? transitionDirection === 'inbound'
           ? predecessor(transitionIds, state.destinationId) : successor(transitionIds, state.destinationId)
         : direction === 'inbound' ? predecessor(cycleIds, state.destinationId)
@@ -545,7 +613,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       const completed = odometer.completedDistanceParts;
       if (!isReachDistanceParts(completed) || reachDistanceKm(completed) !== odometer.completedKm) return null;
       const cycleLegs = 2 * (route.length - 1);
-      const index = state.routeIndex as number;
+      const index = metricRouteExpanding ? routeIds.indexOf(state.destinationId as string) : state.routeIndex as number;
       const currentLegs = (direction === 'outbound' ? index : cycleLegs - index) - Number(phase.kind === 'cruise');
       if (currentLegs < 0 || (direction === 'inbound' && index === 0 && phase.kind !== 'cruise')
         || (direction === 'outbound' && index === route.length - 1 && phase.kind !== 'cruise')) return null;
@@ -562,7 +630,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     if (phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId
       || odometer.leg.toId !== phase.nextId
       : phase.kind === 'cruise' ? !record(odometer.leg)
-        || odometer.leg.fromId !== (transitionVersion !== null
+        || odometer.leg.fromId !== (inRouteTransition
           ? transitionDirection === 'inbound'
             ? successor(transitionIds, state.destinationId) : predecessor(transitionIds, state.destinationId)
           : direction === 'inbound' ? successor(cycleIds, state.destinationId)
@@ -605,11 +673,13 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   }
 
   const parsed = state as unknown as ReachJourneyState;
+  const remappedIndex = route.findIndex((stop) => stop.id === parsed.destinationId);
   return { ...parsed, itinerary: { id: routeId, version: routeVersion },
-    routeIndex: route.findIndex((stop) => stop.id === parsed.destinationId),
+    routeIndex: remappedIndex,
     ...(resolvedLeg && parsed.odometer ? { odometer: { ...parsed.odometer, leg: resolvedLeg } } : {}),
     direction, cycleItineraryVersion: productionRoute ? cycleVersion as number : routeVersion,
-    ...(transitionVersion !== null ? { transitionFromVersion: transitionVersion } : {}) };
+  ...(transitionVersion !== null ? { transitionFromVersion: transitionVersion } : {}),
+  ...(metricTransitionLength !== null ? { transitionFromRouteLength: metricTransitionLength } : {}) };
 }
 
 export function loadReachJourney(store: ReachJourneyStore, route: readonly ReachRouteStop[] | ReachRoute,
