@@ -46,6 +46,8 @@ import { isReachV17Encounter, REACH_V17_INFO, reachV17Pose, type ReachV17Encount
 import { isReachV17Body, isReachV17Stage3Encounter, reachV17Stage3Axes } from './ReachV17Stage3';
 import { isReachV17Stage4Encounter, reachV17Stage4Axes } from './ReachV17Stage4';
 import { isReachV18Batch1Encounter, reachV18Batch1Axes } from './ReachV18Batch1';
+import { bootesReachPoseFromChoreography } from './survey/BootesVoidChoreography';
+import { comaReachPoseFromChoreography } from './survey/ComaClusterChoreography';
 import { isReachV18Batch2Encounter } from './ReachV18Batch2';
 import { isReachV16Encounter, REACH_V16_INFO, reachV16Pose, type ReachV16Encounter } from './ReachV16Stage1';
 
@@ -134,9 +136,12 @@ export function reachEncounterEase(value: number): number {
 
 /** Author all poses in the same right/up/depth frame used by the point layers. */
 export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: Vector3,
-  radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3): { offset: Vector3; up: Vector3; aim?: Vector3; orientation: Matrix4 } {
-  if (encounter === 'coma-inside-crowd')
-    throw new Error('Coma encounter requires DESI population integration (Stage 03B)');
+  radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3,
+  options?: { choreographySeconds?: number }): { offset: Vector3; up: Vector3; aim?: Vector3; orientation: Matrix4 } {
+  if (encounter === 'coma-inside-crowd' && options?.choreographySeconds !== undefined)
+    return comaReachPoseFromChoreography(center, radius, options.choreographySeconds);
+  if (encounter === 'bootes-void' && options?.choreographySeconds !== undefined)
+    return bootesReachPoseFromChoreography(center, radius, options.choreographySeconds);
   if (isReachV14Stage3Encounter(encounter))
     return reachV14Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (encounter === ORC1_ENCOUNTER)

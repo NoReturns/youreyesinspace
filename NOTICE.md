@@ -12,6 +12,8 @@ streams the following third-party material, each under its own terms.
 | Spacecraft state vectors | `src/data/spacecraft.ts` | [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) (approximate, early 2025) | Public domain |
 | Galaxy catalogue | `src/galaxy/galaxies.ts` | NED / literature values | Facts; no copyright claimed |
 | Deep-sky landmarks (positions, distances, sizes, magnitudes) | `src/data/landmarks.ts` | Literature / SIMBAD / NED values | Facts; no copyright claimed |
+| Boötes Void DESI galaxy sample (integration bundle) | `reach-survey/bootes-void/` | DESI DR1 Iron v1.5 BGS Bright | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); see `src/reach/survey/DesiAttribution.ts` and manifest hash |
+| Coma cluster DESI galaxy sample (integration bundle, optional) | `reach-survey/coma-cluster/` | DESI DR1 Iron SV3 bright, 05B-3A membership | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); DESI-only; see `DesiAttribution.ts` and manifest hash |
 | Pulsars (periods, distances, ages, fields, companions) | `src/data/pulsars.ts` | ATNF Pulsar Catalogue (Manchester et al. 2005) / literature | Facts; no copyright claimed |
 | Black holes (masses, distances, S-star and binary orbital elements) | `src/data/blackholes.ts` | Literature values: GRAVITY Collaboration (S2), Gillessen et al. (S-stars), EHT Collaboration (Sgr A*, M87*), Miller-Jones et al. (Cygnus X-1), El-Badry et al. (Gaia BH1), Miller-Jones et al. (V404 Cygni), Cantrell et al. (A0620-00) | Facts; no copyright claimed |
 

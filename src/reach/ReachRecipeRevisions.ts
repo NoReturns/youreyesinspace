@@ -29,6 +29,14 @@ import { CAMERA_OBSERVATIONS_04C22 } from './recipes/CameraObservation04C22';
 import { CAMERA_OBSERVATIONS_04C23 } from './recipes/CameraObservation04C23';
 import { CAMERA_OBSERVATIONS_04C24 } from './recipes/CameraObservation04C24';
 import { CAMERA_OBSERVATIONS_04C1 } from './recipes/CameraObservation04C1';
+declare const __REACH_V18_INTEGRATION_CANDIDATE__: boolean | undefined;
+declare const __REACH_V18_INTEGRATION_COMA__: boolean | undefined;
+const REACH_V18_INTEGRATION_CANDIDATE: boolean =
+  typeof __REACH_V18_INTEGRATION_CANDIDATE__ !== 'undefined' && __REACH_V18_INTEGRATION_CANDIDATE__;
+const REACH_V18_INTEGRATION_COMA: boolean =
+  typeof __REACH_V18_INTEGRATION_COMA__ !== 'undefined' && __REACH_V18_INTEGRATION_COMA__;
+import { SURVEY_BOOTES_LEAVING_CROWD_ID } from './survey/SurveyBootesMotion';
+import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
 import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
 import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
@@ -195,6 +203,16 @@ for (const [destinationId, row] of Object.entries(destinations)) {
   const seconds = row[2];
   if (!seconds) continue;
   const recipeId = recipeIdFor(destinationId)!;
+  if (destinationId === 'l-v18-coma') {
+    if (!REACH_V18_INTEGRATION_COMA) continue;
+    register({ recipeId, revision: 1, destinationId, demonstrationSeconds: seconds,
+      observation: Object.freeze({ kind: 'encounter-motion', motion: SURVEY_COMA_INSIDE_CROWD_ID }),
+      status: 'candidate',
+      provenance: 'V18 integration Stage 03B: DESI-only Coma population and Inside the Crowd choreography '
+        + '(src/reach/survey/). Pending owner visual review.',
+      kind: 'spatial', encounterId: 'coma-inside-crowd' });
+    continue;
+  }
   // V18 scenes run one clock and one camera path through the demonstration, observation and departure.
   if (isV18Encounter(encounters[destinationId])) register({ recipeId, revision: 1, destinationId,
     demonstrationSeconds: seconds, observation: Object.freeze({ kind: 'encounter-motion', motion: 'v18-system:' + encounters[destinationId] }),
@@ -544,6 +562,22 @@ for (const [recipeId, motion] of Object.entries(CAMERA_OBSERVATIONS_04C24)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
 }
 
+if (REACH_V18_INTEGRATION_CANDIDATE) {
+  const accepted = registry.get('l-v14-bootes')?.get(1);
+  if (accepted?.kind !== 'spatial' || accepted.encounterId !== 'bootes-void' || registry.get('l-v14-bootes')?.has(3))
+    throw new Error('Boötes survey revision 3 does not match the accepted demonstration');
+  register({ ...accepted, revision: 3, status: 'candidate',
+    provenance: 'V18 integration Stage 03B: revision 1 demonstration plus DESI population and Leaving the Crowd choreography '
+      + '(src/reach/survey/). Pending owner visual review.',
+    observation: Object.freeze({ kind: 'encounter-motion', motion: SURVEY_BOOTES_LEAVING_CROWD_ID }) });
+  if (REACH_V18_INTEGRATION_COMA) {
+    const coma = registry.get('l-v18-coma')?.get(1);
+    if (coma?.kind !== 'spatial' || coma.encounterId !== 'coma-inside-crowd'
+      || coma.observation.kind !== 'encounter-motion' || coma.observation.motion !== SURVEY_COMA_INSIDE_CROWD_ID)
+      throw new Error('Coma survey revision 1 does not match the Stage 03B registration');
+  }
+}
+
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
 export const REACH_RECIPE_REVISIONS: ReadonlyMap<string, ReadonlyMap<number, RecipeRevision>> = registry;
 
@@ -665,6 +699,10 @@ export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.ke
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
   const recipeId = recipeIdFor(destinationId);
   if (!recipeId) return undefined;
+  if (REACH_V18_INTEGRATION_CANDIDATE && recipeId === 'l-v14-bootes' && channel !== 'accepted')
+    return registry.get(recipeId)?.get(3) ?? registry.get(recipeId)?.get(CHANNELS[channel][recipeId] ?? 1);
+  if (REACH_V18_INTEGRATION_CANDIDATE && REACH_V18_INTEGRATION_COMA && recipeId === 'l-v18-coma' && channel !== 'accepted')
+    return registry.get(recipeId)?.get(1);
   return registry.get(recipeId)?.get(CHANNELS[channel][recipeId] ?? 1);
 }
 

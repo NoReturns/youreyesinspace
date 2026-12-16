@@ -72,6 +72,11 @@ import { isReachV16Stage2Encounter, REACH_V16_STAGE2_LANDMARKS } from './reach/R
 import { REACH_STAGE2_LANDMARKS } from './reach/ReachStage2';
 import { reachEncounterEase, REACH_STAGE1_LANDMARKS } from './reach/ReachStage1';
 import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
+import { ReachSurveyEncounterView } from './reach/survey/ReachSurveyEncounterView';
+import { useBootesSurveyPopulation } from './reach/survey/SurveyBootesMotion';
+import { useComaSurveyPopulation } from './reach/survey/SurveyComaMotion';
+import type { ReachSurveyEncounter } from './reach/survey/ReachSurveyEncounterView';
+import { REACH_V18_INTEGRATION_CANDIDATE } from './reach/ReachV18IntegrationGate';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
 import { applyNearEarth, captureNearEarth } from './reach/ReachNearEarthPlacement';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
@@ -291,6 +296,7 @@ class App implements UIHost {
   private lastReachTestStatus = 0;
   private readonly encounterImage: ReachEncounterImageView | null;
   private readonly developerEncounterView: ReachDeveloperEncounterView | null;
+  private readonly surveyEncounterView: ReachSurveyEncounterView | null;
   private developerFrameSlot = -1;
   private readonly reachScale: ReachScaleComparison | null;
   private alphaMarkers: HTMLDivElement[] = [];
@@ -475,6 +481,10 @@ class App implements UIHost {
     this.developerEncounterView = REACH_SPATIAL_ENCOUNTERS ? new ReachDeveloperEncounterView(scene, this.engine) : null;
     if (this.developerEncounterView)
       window.addEventListener('pagehide', () => this.developerEncounterView!.dispose(), { once: true });
+    this.surveyEncounterView = REACH_SPATIAL_ENCOUNTERS && REACH_V18_INTEGRATION_CANDIDATE
+      ? new ReachSurveyEncounterView(scene, this.engine) : null;
+    if (this.surveyEncounterView)
+      window.addEventListener('pagehide', () => this.surveyEncounterView!.dispose(), { once: true });
     this.landmarkSprites = new LandmarkSprites(this.universe.landmarks, scene, photos);
     this.nebulaClouds = new NebulaClouds(this.universe.landmarks, scene, this.maxPointPx, photos);
     this.encounterImage = REACH_MODE && REACH_ROUTE.stops.some(stop => stop.encounterImage)
@@ -2139,8 +2149,19 @@ class App implements UIHost {
     const developerTargetId = shared?.targetId ?? this.reach?.cameraTargetId;
     const developerTarget = this.developerEncounterTarget(developerTargetId);
     // Departure ('CRUISE' countdown) already names the next stop, so preparation starts there.
-    this.developerEncounterView?.prepareUpcoming(developerTarget?.id ?? null,
-      developerTarget?.developerEncounter ?? null, visualPhase === 'NEXT' || visualPhase === 'CRUISE');
+    const subject = developerTarget && developerTarget.developerEncounter
+      ? (shared ? shared.encounterMotion !== undefined
+        ? { motion: shared.encounterMotion, seconds: shared.encounterSeconds ?? 0 } : null
+        : this.reach?.encounterSubject ?? null) : null;
+    const recipeRevision = this.reach?.activeRecipeKey?.split('@')[1];
+    const bootesSurvey = developerTarget?.developerEncounter === 'bootes-void'
+      && useBootesSurveyPopulation(recipeRevision ? Number(recipeRevision) : undefined, subject?.motion);
+    const comaSurvey = developerTarget?.developerEncounter === 'coma-inside-crowd'
+      && useComaSurveyPopulation(recipeRevision ? Number(recipeRevision) : undefined, subject?.motion);
+    const surveyEncounter: ReachSurveyEncounter | null = bootesSurvey ? 'bootes-void' : comaSurvey ? 'coma-inside-crowd' : null;
+    this.surveyEncounterView?.prepareUpcoming(surveyEncounter, !!surveyEncounter && (visualPhase === 'NEXT' || visualPhase === 'CRUISE'));
+    this.developerEncounterView?.prepareUpcoming(surveyEncounter ? null : developerTarget?.id ?? null,
+      surveyEncounter ? null : developerTarget?.developerEncounter ?? null, visualPhase === 'NEXT' || visualPhase === 'CRUISE');
     if (developerTarget && developerTarget.developerEncounter) {
       const ref = destinationRef(developerTarget);
       const progress = shared ? shared.encounterProgress ?? 0 : this.reach?.encounterProgress ?? 0;
@@ -2165,12 +2186,15 @@ class App implements UIHost {
           if (visualPhase === 'NEXT') reveal = reachEncounterEase((8 - remaining) / 4);
           if (visualPhase === 'CRUISE') reveal = reachEncounterEase(remaining / 2.5);
         }
-        // Stage 04B-1: a continued subject clock from the primary's director (absent = accepted timeline).
-        const subject = shared ? shared.encounterMotion !== undefined
-          ? { motion: shared.encounterMotion, seconds: shared.encounterSeconds ?? 0 } : null
-          : this.reach?.encounterSubject ?? null;
-        this.developerEncounterView!.update(developerTarget.developerEncounter, landmark.positionPc, landmark.def.radiusPc,
-          this.camPc, pxPerRad, eng.pixelRatio, progress, reveal, undefined, undefined, subject ?? undefined);
+        if (surveyEncounter) {
+          this.developerEncounterView?.dispose();
+          this.surveyEncounterView!.update(surveyEncounter, landmark.positionPc, landmark.def.radiusPc, this.camPc, pxPerRad,
+            eng.pixelRatio, reveal, subject?.seconds, eng.height);
+        } else {
+          this.surveyEncounterView?.dispose();
+          this.developerEncounterView!.update(developerTarget.developerEncounter, landmark.positionPc, landmark.def.radiusPc,
+            this.camPc, pxPerRad, eng.pixelRatio, progress, reveal, undefined, undefined, subject ?? undefined);
+        }
       } else if (isReachStage3Encounter(developerTarget.developerEncounter)) {
         const body = this.universe.get(developerTargetId!);
         if (body) {
@@ -2180,8 +2204,11 @@ class App implements UIHost {
             pxPerRad, eng.pixelRatio, progress);
         } else this.developerEncounterView!.dispose();
       }
-    } else this.developerEncounterView?.dispose();
-    const effectOpacity = this.developerEncounterView?.opacity ?? 0;
+    } else {
+      this.developerEncounterView?.dispose();
+      this.surveyEncounterView?.dispose();
+    }
+    const effectOpacity = Math.max(this.developerEncounterView?.opacity ?? 0, this.surveyEncounterView?.opacity ?? 0);
     const treatment = developerTarget && developerTarget.developerEncounter;
     // The review uses the Cepheid distance. Hide the inherited, farther NGC 55 sprite
     // while the authored view of the same galaxy is present.

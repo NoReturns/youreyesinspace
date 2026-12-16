@@ -11,6 +11,10 @@ const added = V18_PLACEMENTS.flatMap(({ ids, before, after }) => {
 export const REACH_TIMING_ROSTER: typeof catalogue = !V18_STOPS.length ? catalogue : {
   ...catalogue,
   destinations: { ...catalogue.destinations, ...Object.fromEntries(V18_STOPS.map(({ id, developerEncounter }) => {
+    if (developerEncounter === 'coma-inside-crowd') {
+      const hold = [480, 480] as const;
+      return [id, ['other authored field', 'observation', 46, hold, hold, hold, hold]];
+    }
     const seconds = REACH_V17_INFO[developerEncounter as ReachV17Encounter].hold, hold = [seconds, seconds];
     return [id, ['other authored field', 'observation', hold[0], hold, hold, hold, hold]];
   })) },

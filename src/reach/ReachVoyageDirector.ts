@@ -86,6 +86,11 @@ import { isReachV15Stage3Encounter, reachV15Stage3ObserveSeconds } from './Reach
 import { isReachV15Stage4Encounter, reachV15Stage4ObserveSeconds } from './ReachV15Stage4';
 import { REACH_STAGE2_STOPS } from './ReachStage2';
 import { REACH_STAGE1_STOPS, reachDeveloperPose, type ReachDeveloperEncounter } from './ReachStage1';
+import { BOOTES_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS } from './survey/BootesVoidChoreography';
+import { COMA_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS } from './survey/ComaClusterChoreography';
+import { SURVEY_BOOTES_LEAVING_CROWD_ID } from './survey/SurveyBootesMotion';
+import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
+import { REACH_V18_INTEGRATION_COMA } from './ReachV18ComaFlag';
 
 type Stop = ReachStop;
 export const REACH_ALPHA_DESTINATION_ID = 'alpha-centauri-ab';
@@ -1006,7 +1011,13 @@ export class ReachVoyageDirector {
     if (system) return system;
     if (this.stage === 'observe' && this.completedDemonstration > 0) {
       const motion = this.visitMotion;
-      return motion ? { motion: motion.id, seconds: Math.max(0, this.observeDuration - this.observeLeft) } : null;
+      if (!motion) return null;
+      const dwell = Math.max(0, this.observeDuration - this.observeLeft);
+      return motion.id === SURVEY_BOOTES_LEAVING_CROWD_ID
+        ? { motion: motion.id, seconds: BOOTES_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + dwell }
+        : motion.id === SURVEY_COMA_INSIDE_CROWD_ID
+          ? { motion: motion.id, seconds: COMA_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + dwell }
+          : { motion: motion.id, seconds: dwell };
     }
     if (this.stage === 'departure' && this.sourceMotion && this.departure)
       return { motion: this.sourceMotion.motion, seconds: this.sourceMotion.seconds + this.departure.elapsed };
@@ -1824,7 +1835,12 @@ export class ReachVoyageDirector {
     // A continued subject clock keeps running through the departure from where the observation left it.
     const motion = this.visitMotion;
     this.sourceMotion = motion && this.activeRecipe ? { revision: this.activeRecipe.revision, motion: motion.id,
-      seconds: this.completedDemonstration > 0 ? this.observeDuration : 0 } : null;
+      seconds: this.completedDemonstration > 0
+        ? motion.id === SURVEY_BOOTES_LEAVING_CROWD_ID
+          ? BOOTES_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + this.observeDuration
+          : motion.id === SURVEY_COMA_INSIDE_CROWD_ID
+            ? COMA_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + this.observeDuration
+            : this.observeDuration : 0 } : null;
     // A V18 system leaves with the camera still keeping pace with the orbit, so the departure eases that turn out.
     const encounter = this.stops[this.stop].developerEncounter;
     const system = isV18Encounter(encounter) ? encounter : undefined;
@@ -2192,8 +2208,27 @@ export class ReachVoyageDirector {
     const inbound = this.direction === 'inbound' && !turnaround;
     // A spatial revision with its own camera runs only that definition; revision 1 runs the accepted pose code.
     const camera = this.spatialCamera(stop);
+    const choreographySeconds = this.surveyChoreographySeconds(encounter);
     return camera ? camera.pose({ encounterId: encounter, center: absolute, radius, verticalFovRad: this.verticalFovRad,
-      progress, inbound, pole }) : reachDeveloperPose(encounter, absolute, radius, this.verticalFovRad, progress, inbound, pole);
+      progress, inbound, pole }) : reachDeveloperPose(encounter, absolute, radius, this.verticalFovRad, progress, inbound, pole,
+      choreographySeconds === undefined ? undefined : { choreographySeconds });
+  }
+
+  private surveyChoreographySeconds(encounter: ReachDeveloperEncounter): number | undefined {
+    const revision = this.activeRevision?.revision;
+    if (encounter === 'bootes-void' && revision === 3) {
+      if (this.stage === 'departure' && this.sourceMotion?.motion === SURVEY_BOOTES_LEAVING_CROWD_ID && this.departure)
+        return this.sourceMotion.seconds + this.departure.elapsed;
+      if (this.stage === 'observe' && this.completedDemonstration > 0)
+        return BOOTES_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + Math.max(0, this.observeDuration - this.observeLeft);
+    }
+    if (encounter === 'coma-inside-crowd' && REACH_V18_INTEGRATION_COMA && revision === 1) {
+      if (this.stage === 'departure' && this.sourceMotion?.motion === SURVEY_COMA_INSIDE_CROWD_ID && this.departure)
+        return this.sourceMotion.seconds + this.departure.elapsed;
+      if (this.stage === 'observe' && this.completedDemonstration > 0)
+        return COMA_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + Math.max(0, this.observeDuration - this.observeLeft);
+    }
+    return undefined;
   }
 
   /**
