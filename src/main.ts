@@ -566,8 +566,22 @@ class App implements UIHost {
       if (localTimer) {
         const config = (window as Window & { __reachLocalTiming?: string }).__reachLocalTiming;
         if (config) {
-          try { localTimer.replace(config); }
-          catch (error) { console.warn('Invalid local timing configuration. Using packaged defaults.', error); }
+          try {
+            localTimer.replace(typeof config === 'string' ? config : JSON.stringify(config));
+            Object.defineProperty(window, '__reachPlannerTimingStatus', {
+              value: () => ({
+                revision: localTimer.revision,
+                profileId: localTimer.profileId,
+                recipeChannel: localTimer.recipeChannel,
+              }),
+              configurable: false,
+            });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error('Invalid local timing configuration.', error);
+            if (REACH_V18_INTEGRATION_CANDIDATE) throw new Error('Integration planner timing bundle rejected: ' + message);
+            console.warn('Using packaged timing defaults.');
+          }
         }
       }
       this.reach = new ReachVoyageDirector(this.universe, this.camera, this.time,
@@ -681,6 +695,19 @@ class App implements UIHost {
         compositionShiftX: this.compositionShiftX,
         projection: this.engine.camera.projectionMatrix.elements,
         canvas: [this.engine.renderer.domElement.width, this.engine.renderer.domElement.height],
+        drawingBuffer: (() => {
+          const gl = this.engine.renderer.getContext();
+          const box = gl.getParameter(gl.VIEWPORT) as Int32Array | number[];
+          return {
+            width: gl.drawingBufferWidth,
+            height: gl.drawingBufferHeight,
+            viewport: [box[0], box[1], box[2], box[3]],
+            scissor: (() => {
+              const s = gl.getParameter(gl.SCISSOR_BOX) as Int32Array | number[];
+              return [s[0], s[1], s[2], s[3]];
+            })(),
+          };
+        })(),
         contract: this.panorama,
         developerProjection: this.engine.cylindricalStatus,
       }),
@@ -1830,6 +1857,25 @@ class App implements UIHost {
     return turn.bodyId === undefined ? { observationTurn: turn.degrees } : { observationTurn: turn.degrees, observationTurnBodyId: turn.bodyId };
   }
 
+  private panoramaStellarPhotosphere(destinationId: string,
+    phase: 'NEXT' | 'DEPART' | 'CRUISE'): import('./reach/ReachPanorama').ReachPanoramaStellarPhotosphere | undefined {
+    if (!REACH_V18_INTEGRATION_CANDIDATE || !this.reach) return undefined;
+    const visit = this.reach.integratedStellarPhotosphereVisit;
+    if (visit) {
+      return {
+        destinationId: visit.destinationId, revision: visit.revision, seconds: visit.seconds,
+        attached: this.reach.odometerStationary,
+      };
+    }
+    if (phase === 'NEXT' || phase === 'CRUISE') {
+      const upcoming = this.reach.integratedStellarPhotosphereUpcoming(destinationId);
+      if (upcoming) {
+        return { destinationId: upcoming.destinationId, revision: upcoming.revision, seconds: 0, attached: false };
+      }
+    }
+    return undefined;
+  }
+
   private frame = (now: number): void => {
     if (!REACH_FLICKER) requestAnimationFrame(this.frame);
     if ((this.developerEncounterView || REACH_ROUTE.stops.some(stop => stop.legacyMaintenance))
@@ -1940,6 +1986,8 @@ class App implements UIHost {
         cruiseElapsed: this.reach.cruiseElapsed,
         ...this.panoramaEncounterSubject(this.reach.encounterSubject),
         nearEarthPlacements: captureNearEarth(this.universe),
+        activeRecipeKey: this.reach.activeRecipeKey,
+        stellarPhotosphere: this.panoramaStellarPhotosphere(countdown.destinationId, countdown.phase),
       });
     }
     if (renderReadiness.enabled && this.reach) this.markObservationReadiness(fovRad);
@@ -2064,13 +2112,21 @@ class App implements UIHost {
     const starRadiusPx = starView?.apparentRadiusPx ?? 0;
     const starAppearance = reachPilotStarAppearance(this.universe.current.catalogIndex,
       starRadiusPx, !!starCruise, REACH_NO_CORONA_BLEND);
-    const visitRecipeRevision = Number(this.reach?.activeRecipeKey?.split('@')[1] ?? 1);
+    const activeRecipeKey = shared?.activeRecipeKey ?? this.reach?.activeRecipeKey;
+    const visitRecipeRevision = Number(activeRecipeKey?.split('@')[1] ?? 1);
     const presentation = nextRef?.kind === 'star' && this.universe.current.starId === nextRef.starId
       ? (REACH_V18_INTEGRATION_CANDIDATE && nextStop
         ? effectiveStarPresentation(nextStop, visitRecipeRevision) : nextStop?.starPresentation) : undefined;
-    const photosphereVisit = this.reach?.integratedStellarPhotosphereVisit ?? null;
-    const photosphereUpcoming = this.stellarPhotosphereHost && this.reach && (visualPhase === 'NEXT' || visualPhase === 'CRUISE')
-      ? this.reach.integratedStellarPhotosphereUpcoming(visualDestinationId ?? '') : null;
+    const syncedStellar = shared?.stellarPhotosphere;
+    const photosphereVisit = syncedStellar?.attached || (syncedStellar && syncedStellar.seconds > 0)
+      ? { destinationId: syncedStellar.destinationId, revision: syncedStellar.revision, seconds: syncedStellar.seconds }
+      : this.reach?.integratedStellarPhotosphereVisit ?? null;
+    const photosphereUpcomingBinding = syncedStellar && !syncedStellar.attached && syncedStellar.seconds === 0
+      ? stellarPhotosphereBinding(syncedStellar.destinationId, syncedStellar.revision)
+      : this.stellarPhotosphereHost && this.reach && (visualPhase === 'NEXT' || visualPhase === 'CRUISE')
+        ? this.reach.integratedStellarPhotosphereUpcoming(visualDestinationId ?? '') : null;
+    const photosphereShouldAttach = syncedStellar?.attached
+      ?? !!(photosphereVisit && this.reach?.odometerStationary);
     if (this.stellarPhotosphereHost) {
       const targetView = starView;
       const geo = targetView?.surface?.geometry as import('three').SphereGeometry | undefined;
@@ -2092,14 +2148,15 @@ class App implements UIHost {
           const viewGeo = (view.surface?.geometry ?? geo) as import('three').SphereGeometry;
           this.stellarPhotosphereHost.adopt(binding, view, viewGeo);
           this.stellarPhotosphereHost.preparePrograms();
-          if (this.reach!.odometerStationary) {
+          if (photosphereShouldAttach) {
             this.stellarPhotosphereHost.attach();
             this.stellarPhotosphereHost.update(photosphereVisit.seconds);
           }
         }
-      } else if (photosphereUpcoming && targetView?.surface && geo) {
-        const view = applyMeasured(photosphereUpcoming) ?? targetView;
-        this.stellarPhotosphereHost.adopt(photosphereUpcoming, view, (view.surface?.geometry ?? geo) as import('three').SphereGeometry);
+      } else if (photosphereUpcomingBinding && targetView?.surface && geo) {
+        const view = applyMeasured(photosphereUpcomingBinding) ?? targetView;
+        this.stellarPhotosphereHost.adopt(photosphereUpcomingBinding, view,
+          (view.surface?.geometry ?? geo) as import('three').SphereGeometry);
         this.stellarPhotosphereHost.preparePrograms();
       } else {
         clearMeasured();
@@ -2198,7 +2255,7 @@ class App implements UIHost {
       ? (shared ? shared.encounterMotion !== undefined
         ? { motion: shared.encounterMotion, seconds: shared.encounterSeconds ?? 0 } : null
         : this.reach?.encounterSubject ?? null) : null;
-    const recipeRevision = this.reach?.activeRecipeKey?.split('@')[1];
+    const recipeRevision = activeRecipeKey?.split('@')[1];
     const bootesSurvey = developerTarget?.developerEncounter === 'bootes-void'
       && useBootesSurveyPopulation(recipeRevision ? Number(recipeRevision) : undefined, subject?.motion);
     const comaSurvey = developerTarget?.developerEncounter === 'coma-inside-crowd'

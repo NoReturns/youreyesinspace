@@ -44,6 +44,18 @@ export interface ReachPanoramaFrame {
   encounterSeconds?: number;
   /** Primary's active ISS/Hubble presentation placements; absent = none. Followers never select their own. */
   nearEarthPlacements?: ReachNearEarthPlacement[];
+  /** Primary's active visit recipe (`recipeId@revision`); followers use this for survey and stellar binding. */
+  activeRecipeKey?: string;
+  /** Integrated stellar photosphere state mirrored to every panorama window. */
+  stellarPhotosphere?: ReachPanoramaStellarPhotosphere;
+}
+
+export interface ReachPanoramaStellarPhotosphere {
+  destinationId: string;
+  revision: number;
+  seconds: number;
+  /** True when the S2 host has attached and replaced the catalogue disc. */
+  attached: boolean;
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -134,7 +146,18 @@ export function validFrame(value: unknown): value is ReachPanoramaFrame {
     || ((value.encounterMotion === undefined) !== (value.encounterSeconds === undefined))
     || (value.encounterMotion !== undefined && (typeof value.encounterMotion !== 'string'
       || !/^[a-z0-9:-]{1,64}$/.test(value.encounterMotion) || typeof value.encounterSeconds !== 'number'
-      || !Number.isFinite(value.encounterSeconds) || value.encounterSeconds < 0 || value.encounterSeconds > 1e6))) return false;
+      || !Number.isFinite(value.encounterSeconds) || value.encounterSeconds < 0 || value.encounterSeconds > 1e6))
+    || (value.activeRecipeKey !== undefined && (typeof value.activeRecipeKey !== 'string'
+      || !/^[a-z0-9:-]+@[1-9]\d*$/.test(value.activeRecipeKey)))
+    || (value.stellarPhotosphere !== undefined && (() => {
+      const photo = value.stellarPhotosphere;
+      if (!record(photo) || typeof photo.destinationId !== 'string') return true;
+      const revision = photo.revision;
+      if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) return true;
+      const seconds = photo.seconds;
+      if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0 || seconds > 1e6) return true;
+      return typeof photo.attached !== 'boolean';
+    })())) return false;
   return true;
 }
 

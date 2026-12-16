@@ -8,7 +8,7 @@ import { V18_STOPS } from './ReachV18Registry';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
 import { REACH_V18_INTEGRATION_CANDIDATE } from './ReachV18IntegrationGate';
-import { integrationPreferredTimingRecipe, recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
+import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
 // Each batch build saves under its own names, so it can never read or replace another build's journey.

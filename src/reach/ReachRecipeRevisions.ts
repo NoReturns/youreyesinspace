@@ -38,6 +38,7 @@ const REACH_V18_INTEGRATION_COMA: boolean =
 import { SURVEY_BOOTES_LEAVING_CROWD_ID } from './survey/SurveyBootesMotion';
 import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
 import { integrationStellarRecipeRevision } from './ReachStellarPhotosphereIntegration';
+import type { DurationRange } from './ReachTiming';
 import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
 import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
@@ -577,12 +578,37 @@ if (REACH_V18_INTEGRATION_CANDIDATE) {
       || coma.observation.kind !== 'encounter-motion' || coma.observation.motion !== SURVEY_COMA_INSIDE_CROWD_ID)
       throw new Error('Coma survey revision 1 does not match the Stage 03B registration');
   }
-  for (const destinationId of ['star:c80155', 'sun'] as const) {
+  const holdMid = ([min, max]: DurationRange) => (min + max) / 2;
+  for (const destinationId of ['star:c80155', 'sun', 'star:c15247', 'star:c29786'] as const) {
+    const revision = integrationStellarRecipeRevision(destinationId, 'accepted');
+    if (revision === undefined || registry.get(destinationId)?.has(revision)) continue;
     const accepted = registry.get(destinationId)?.get(1);
-    if (!accepted || registry.get(destinationId)?.has(2)) continue;
-    register({ ...accepted, revision: 2, status: 'candidate',
-      provenance: 'V18 integration Stage 03C: accepted stellar photosphere S2 revision 2 (presentation only; timing unchanged).',
-      observation: accepted.observation });
+    if (accepted) {
+      register({ ...accepted, revision, status: revision === 1 ? 'accepted' : 'candidate',
+        provenance: 'V18 integration Stage 03C: stellar photosphere S2 revision ' + revision
+          + ' (presentation only; timing unchanged).',
+        observation: accepted.observation });
+      continue;
+    }
+    const row = destinations[destinationId];
+    const holdRange = row?.[3];
+    const demonstrationSeconds = row && typeof row[2] === 'number' && row[2] > 0
+      ? row[2]
+      : Array.isArray(holdRange) && holdRange.length === 2
+        ? holdMid([holdRange[0], holdRange[1]])
+        : 60;
+    register({
+      recipeId: destinationId,
+      revision,
+      destinationId,
+      demonstrationSeconds,
+      observation: HOLD,
+      status: revision === 1 ? 'accepted' : 'candidate',
+      provenance: 'V18 integration Stage 03C: stellar photosphere S2 revision ' + revision
+        + ' (observation hold; catalogue timing).',
+      kind: 'spatial',
+      encounterId: encounters[destinationId] ?? destinationId,
+    });
   }
 }
 
@@ -710,11 +736,14 @@ export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.ke
 /** Preferred executable revision for a new visit on the integration-candidate planner. */
 export function integrationPreferredTimingRecipe(destinationId: string): TimingRecipe | undefined {
   if (!REACH_V18_INTEGRATION_CANDIDATE) return undefined;
+  const stellarRev = integrationStellarRecipeRevision(destinationId, 'accepted');
+  if (stellarRev !== undefined) {
+    const stellarRecipeId = recipeIdFor(destinationId) ?? destinationId;
+    if (registry.get(stellarRecipeId)?.has(stellarRev))
+      return { recipeId: stellarRecipeId, revision: stellarRev };
+  }
   const recipeId = recipeIdFor(destinationId);
   if (!recipeId) return undefined;
-  const stellarRev = integrationStellarRecipeRevision(destinationId, 'accepted');
-  if (stellarRev !== undefined && registry.get(recipeId)?.has(stellarRev))
-    return { recipeId, revision: stellarRev };
   const accepted = selectRecipe(destinationId, 'accepted');
   const candidate = selectRecipe(destinationId, 'candidate');
   const acceptedKey = accepted ? recipeKey(accepted) : undefined;

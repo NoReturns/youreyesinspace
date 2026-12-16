@@ -59,7 +59,9 @@ export class StellarPhotosphereHost {
   preparePrograms(): void {
     if (!this.candidate || this.programsPrepared) return;
     this.programsPrepared = true;
-    this.engine.prepareEncounterProgram(this.candidate.probe())?.catch(() => {});
+    this.engine.prepareEncounterProgram(this.candidate.probe())?.catch((error: unknown) => {
+      console.error('Stellar photosphere program preparation failed.', error);
+    });
   }
 
   attach(): void {
