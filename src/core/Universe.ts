@@ -97,6 +97,8 @@ export class Universe {
   private readonly extraSystems = new Map<StarId, ExtraSystem>();
   /** measured parameters replacing the photometric estimates of some catalogue stars (X-ray binary hosts) */
   private readonly hostOverrides = new Map<StarId, HostStarOverride>();
+  /** Integration candidate: temporary measured Teff and radius for Barnard's Star photosphere revision 2. */
+  private readonly stellarMeasuredOverrides = new Map<StarId, HostStarOverride>();
   private readonly infoCache = new Map<StarId, StarInfo>();
   private readonly cache = new Map<StarId, StarSystem>();
   private readonly listeners: Array<(sys: StarSystem, prev: StarSystem) => void> = [];
@@ -232,8 +234,8 @@ export class Universe {
     const ex = this.extraSystems.get(id);
     if (ex) return ex.info;
     const ci = catalogIndexOf(id);
-    const ov = this.hostOverrides.get(id);
-    if (!ov) return ci >= 0 ? this.catalog.info(ci) : this.procStars.info(id);
+    const ov = { ...this.hostOverrides.get(id), ...this.stellarMeasuredOverrides.get(id) };
+    if (!Object.keys(ov).length) return ci >= 0 ? this.catalog.info(ci) : this.procStars.info(id);
     let info = this.infoCache.get(id);
     if (!info) {
       const base = ci >= 0 ? this.catalog.info(ci) : this.procStars.info(id);
@@ -256,7 +258,18 @@ export class Universe {
 
   /** `true` when the star's displayed parameters are measured values rather than photometric estimates */
   hasMeasuredInfo(id: StarId): boolean {
-    return this.hostOverrides.has(id);
+    return this.hostOverrides.has(id) || this.stellarMeasuredOverrides.has(id);
+  }
+
+  /**
+   * Stage 03C stellar photosphere integration. Clears cached star info and drops a generated system so radius and Teff
+   * reflect the override on the next `system()` call.
+   */
+  setStellarMeasuredOverride(id: StarId, override: HostStarOverride | null): void {
+    if (override) this.stellarMeasuredOverrides.set(id, override);
+    else this.stellarMeasuredOverrides.delete(id);
+    this.infoCache.delete(id);
+    if (this.cache.has(id) && id !== 'c0') this.cache.delete(id);
   }
 
   starName(id: StarId): string {

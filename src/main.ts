@@ -77,6 +77,8 @@ import { useBootesSurveyPopulation } from './reach/survey/SurveyBootesMotion';
 import { useComaSurveyPopulation } from './reach/survey/SurveyComaMotion';
 import type { ReachSurveyEncounter } from './reach/survey/ReachSurveyEncounterView';
 import { REACH_V18_INTEGRATION_CANDIDATE } from './reach/ReachV18IntegrationGate';
+import { StellarPhotosphereHost } from './render/stellar/StellarPhotosphereHost';
+import { effectiveStarPresentation, stellarPhotosphereBinding } from './reach/ReachStellarPhotosphereIntegration';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
 import { applyNearEarth, captureNearEarth } from './reach/ReachNearEarthPlacement';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
@@ -361,6 +363,7 @@ class App implements UIHost {
   /** Route stops whose system holds a black hole: the lensing program is prepared on the way there. */
   private lensingStopsCache: ReadonlySet<string> | null = null;
   private stellarProgramsRequested = false;
+  private stellarPhotosphereHost: StellarPhotosphereHost | null = null;
   /** Frames an eligible lensing pass waited for its program (readiness diagnostics only). */
   private lensingDeferred = 0;
   private readonly sgraFrameIntervals: number[] = [];
@@ -397,6 +400,7 @@ class App implements UIHost {
     }
     this.engine = new Engine(sceneCanvas,
       this.projectionMode === 'cylindrical' ? this.panorama! : undefined);
+    if (REACH_V18_INTEGRATION_CANDIDATE) this.stellarPhotosphereHost = new StellarPhotosphereHost(this.engine);
     initializeSpacecraftModelLoader(this.engine.renderer, REACH_MODE);
     if (this.panorama && this.projectionMode === 'rectilinear') this.engine.setPanorama(this.panorama);
     const scene = this.engine.scene;
@@ -2060,10 +2064,51 @@ class App implements UIHost {
     const starRadiusPx = starView?.apparentRadiusPx ?? 0;
     const starAppearance = reachPilotStarAppearance(this.universe.current.catalogIndex,
       starRadiusPx, !!starCruise, REACH_NO_CORONA_BLEND);
+    const visitRecipeRevision = Number(this.reach?.activeRecipeKey?.split('@')[1] ?? 1);
     const presentation = nextRef?.kind === 'star' && this.universe.current.starId === nextRef.starId
-      ? nextStop?.starPresentation : undefined;
+      ? (REACH_V18_INTEGRATION_CANDIDATE && nextStop
+        ? effectiveStarPresentation(nextStop, visitRecipeRevision) : nextStop?.starPresentation) : undefined;
+    const photosphereVisit = this.reach?.integratedStellarPhotosphereVisit ?? null;
+    const photosphereUpcoming = this.stellarPhotosphereHost && this.reach && (visualPhase === 'NEXT' || visualPhase === 'CRUISE')
+      ? this.reach.integratedStellarPhotosphereUpcoming(visualDestinationId ?? '') : null;
+    if (this.stellarPhotosphereHost) {
+      const targetView = starView;
+      const geo = targetView?.surface?.geometry as import('three').SphereGeometry | undefined;
+      const applyMeasured = (binding: NonNullable<ReturnType<typeof stellarPhotosphereBinding>>) => {
+        if (!binding.applyMeasured || !binding.profile.measured) return targetView;
+        const starId = this.universe.current.starId;
+        const m = binding.profile.measured;
+        this.universe.setStellarMeasuredOverride(starId, { temperature: m.temperatureK, radiusSolar: m.radiusSolar });
+        this.loadSystemRenderables(this.universe.system(starId));
+        return this.bodies.byId.get(star.id) ?? targetView;
+      };
+      const clearMeasured = () => {
+        this.universe.setStellarMeasuredOverride(this.universe.current.starId, null);
+      };
+      if (photosphereVisit && targetView?.surface && geo) {
+        const binding = stellarPhotosphereBinding(photosphereVisit.destinationId, photosphereVisit.revision);
+        if (binding) {
+          const view = applyMeasured(binding) ?? targetView;
+          const viewGeo = (view.surface?.geometry ?? geo) as import('three').SphereGeometry;
+          this.stellarPhotosphereHost.adopt(binding, view, viewGeo);
+          this.stellarPhotosphereHost.preparePrograms();
+          if (this.reach!.odometerStationary) {
+            this.stellarPhotosphereHost.attach();
+            this.stellarPhotosphereHost.update(photosphereVisit.seconds);
+          }
+        }
+      } else if (photosphereUpcoming && targetView?.surface && geo) {
+        const view = applyMeasured(photosphereUpcoming) ?? targetView;
+        this.stellarPhotosphereHost.adopt(photosphereUpcoming, view, (view.surface?.geometry ?? geo) as import('three').SphereGeometry);
+        this.stellarPhotosphereHost.preparePrograms();
+      } else {
+        clearMeasured();
+        this.stellarPhotosphereHost.dispose();
+      }
+    }
+    const photosphereActive = this.stellarPhotosphereHost?.active ?? false;
     // Wall-clock phase stays smooth when simulation time accelerates and agrees across panorama windows.
-    const [driftX, driftY, driftZ] = presentation ? reachStarVisualDrift(Date.now() / 1000) : [0, 0, 0];
+    const [driftX, driftY, driftZ] = presentation && !photosphereActive ? reachStarVisualDrift(Date.now() / 1000) : [0, 0, 0];
     if (star.data.appearance.kind === 'star' && starView?.surfaceMat) {
       starView.surfaceMat.uniforms.uIntensity.value = 0.75 * starAppearance.discScale;
       starView.surfaceMat.uniforms.uDrift.value.set(driftX, driftY, driftZ);

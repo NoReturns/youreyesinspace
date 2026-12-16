@@ -37,6 +37,7 @@ const REACH_V18_INTEGRATION_COMA: boolean =
   typeof __REACH_V18_INTEGRATION_COMA__ !== 'undefined' && __REACH_V18_INTEGRATION_COMA__;
 import { SURVEY_BOOTES_LEAVING_CROWD_ID } from './survey/SurveyBootesMotion';
 import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
+import { integrationStellarRecipeRevision } from './ReachStellarPhotosphereIntegration';
 import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
 import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
@@ -576,6 +577,13 @@ if (REACH_V18_INTEGRATION_CANDIDATE) {
       || coma.observation.kind !== 'encounter-motion' || coma.observation.motion !== SURVEY_COMA_INSIDE_CROWD_ID)
       throw new Error('Coma survey revision 1 does not match the Stage 03B registration');
   }
+  for (const destinationId of ['star:c80155', 'sun'] as const) {
+    const accepted = registry.get(destinationId)?.get(1);
+    if (!accepted || registry.get(destinationId)?.has(2)) continue;
+    register({ ...accepted, revision: 2, status: 'candidate',
+      provenance: 'V18 integration Stage 03C: accepted stellar photosphere S2 revision 2 (presentation only; timing unchanged).',
+      observation: accepted.observation });
+  }
 }
 
 /** Read-only view of every executable revision. Tests may add clearly synthetic revisions and remove them. */
@@ -699,6 +707,9 @@ export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.ke
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
   const recipeId = recipeIdFor(destinationId);
   if (!recipeId) return undefined;
+  const stellarRev = integrationStellarRecipeRevision(destinationId, channel);
+  if (stellarRev !== undefined && registry.get(recipeId)?.has(stellarRev))
+    return registry.get(recipeId)!.get(stellarRev);
   if (REACH_V18_INTEGRATION_CANDIDATE && recipeId === 'l-v14-bootes' && channel !== 'accepted')
     return registry.get(recipeId)?.get(3) ?? registry.get(recipeId)?.get(CHANNELS[channel][recipeId] ?? 1);
   if (REACH_V18_INTEGRATION_CANDIDATE && REACH_V18_INTEGRATION_COMA && recipeId === 'l-v18-coma' && channel !== 'accepted')

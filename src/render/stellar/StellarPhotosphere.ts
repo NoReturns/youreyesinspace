@@ -20,7 +20,7 @@ function direction(latDeg: number, lonDeg: number): Vector3 {
  * the production photosphere mesh is hidden while attached and restored on dispose; the corona, catalogue point and
  * everything else stay production. The view's geometry is shared and is never disposed here.
  *
- * Isolated development only. Nothing in production imports this module.
+ * Integrated on the V18 integration candidate for four accepted stars (Stage 03C); otherwise development-only.
  */
 export class StellarPhotosphere {
   readonly surface: Mesh;
