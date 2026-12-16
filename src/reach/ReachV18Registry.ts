@@ -6,10 +6,19 @@ import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
 import { isReachV18Batch2Encounter, REACH_V18_BATCH2_IDS, REACH_V18_BATCH2_INFO, REACH_V18_BATCH2_STOPS, v18Batch2Placements, v18BodyPose,
   type ReachV18Batch2Encounter } from './ReachV18Batch2';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
+import { REACH_V18_COMA_PLACEMENTS, REACH_V18_COMA_STOP } from './ReachV18Coma';
 
-/** What the isolated V18 batches add to the voyage. Both lists are empty in an ordinary build. */
-export const V18_STOPS = [...(REACH_V18_BATCH1 ? REACH_V18_BATCH1_STOPS : []), ...(REACH_V18_BATCH2 ? REACH_V18_BATCH2_STOPS : [])];
-export const V18_PLACEMENTS = [...(REACH_V18_BATCH1 ? v18Placements : []), ...(REACH_V18_BATCH2 ? v18Batch2Placements : [])];
+/** What the isolated V18 batches and optional Coma add to the voyage. Empty in an ordinary build. */
+export const V18_STOPS = [
+  ...(REACH_V18_BATCH1 ? REACH_V18_BATCH1_STOPS : []),
+  ...(REACH_V18_BATCH2 ? REACH_V18_BATCH2_STOPS : []),
+  ...(REACH_V18_COMA_STOP ? [REACH_V18_COMA_STOP] : []),
+];
+export const V18_PLACEMENTS = [
+  ...(REACH_V18_BATCH1 ? v18Placements : []),
+  ...(REACH_V18_BATCH2 ? v18Batch2Placements : []),
+  ...REACH_V18_COMA_PLACEMENTS,
+];
 /** New stops that follow a stop on the way out. */
 export const v18StopsAfter = (id: string) => (V18_PLACEMENTS.find(place => place.before === id)?.ids ?? [])
   .map(added => V18_STOPS.find(stop => stop.id === added)!);

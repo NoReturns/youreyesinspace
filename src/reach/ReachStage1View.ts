@@ -285,6 +285,7 @@ const buildSamples: Record<ReachDeveloperEncounter, (add: Append, rng: Rng, mode
   ...reachStage3Samples,
   'm82-wind': wind, 'sn1987a-shock': shock, 'markarian-chain': chain, 'v838-echo': lightEcho,
   'sagittarius-stream': tidalStream, 'ngc4650a-polar-ring': polarRing,
+  'coma-inside-crowd': () => {},
 };
 
 const visibleRadiusByEncounter: Partial<Record<ReachDeveloperEncounter, number>> = {

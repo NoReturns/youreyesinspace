@@ -3,10 +3,20 @@ import { REACH_METRIC_ROUTE_BASELINE_STOP_COUNT } from './JourneyState';
 import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
 import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
+import { REACH_V18_INTEGRATION_COMA } from './ReachV18ComaFlag';
 
-/** Isolated 257-stop successor remains development-gated until owner authorizes production catalogue activation. */
+declare const __REACH_V18_INTEGRATION_CANDIDATE__: boolean | undefined;
+
+/** Release-intended integration bundle (Batches 1–3 successor); still not ordinary production entry. */
+export const REACH_V18_INTEGRATION_CANDIDATE: boolean =
+  typeof __REACH_V18_INTEGRATION_CANDIDATE__ !== 'undefined' && __REACH_V18_INTEGRATION_CANDIDATE__;
+
+/** Isolated 257/258-stop successor remains development-gated until owner authorizes production catalogue activation. */
 export const REACH_V18_INTEGRATION_SUCCESSOR_ACTIVE: boolean =
   REACH_V18_BATCH1 && REACH_V18_BATCH2 && REACH_V18_BATCH3;
+
+/** Closed Batches 1–3 insertions only. Coma (+1) when integration coma flag is enabled and DESI-only pack ships. */
+export const REACH_V18_SUCCESSOR_STOP_COUNT: number = 250 + 7 + (REACH_V18_INTEGRATION_COMA ? 1 : 0);
 
 export const REACH_V18_INTEGRATION_ITINERARY_VERSION = 10;
 

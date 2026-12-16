@@ -54,7 +54,8 @@ import { isReachV16Stage3Encounter, REACH_V16_STAGE3_INFO, reachV16Stage3Pose, t
 import { isReachV16Stage2Encounter, REACH_V16_STAGE2_INFO, reachV16Stage2Pose, reachMilkyWayAxes, type ReachV16Stage2Encounter } from './ReachV16Stage2';
 
 export type ReachDeveloperEncounter = ReachV17Encounter | ReachV16Stage4Encounter | ReachV16Stage3Encounter | ReachV16Stage2Encounter | ReachV16Encounter | typeof ORC1_ENCOUNTER | ReachV15BatchEncounter | ReachV15Stage2Encounter | ReachV15Stage4Encounter | ReachV15Stage3Encounter | ReachV14Stage4Encounter | ReachV14Stage3Encounter | ReachV14Stage2Encounter | ReachV14Stage1Encounter | ReachV13Stage4Encounter | ReachV13Stage3Encounter | ReachV13Stage2Encounter | ReachV13Stage1Encounter | ReachV12Stage4Encounter | ReachV12Stage3Encounter | ReachV12Stage2Encounter | ReachV12Encounter
-  | 'whirlpool-companion' | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo';
+  | 'whirlpool-companion' | ReachStage3Encounter | ReachStage2Encounter | 'm82-wind' | 'sn1987a-shock' | 'markarian-chain' | 'v838-echo'
+  | 'coma-inside-crowd';
 
 export const REACH_STAGE1_LANDMARKS: readonly LandmarkDef[] = [
   {
@@ -111,6 +112,8 @@ export const REACH_DEVELOPER_INFO: Record<ReachDeveloperEncounter, {
     description: 'A lateral camera move separates the near and far galaxies. The model adjusts member scale, spacing and depth for visibility.' },
   'v838-echo': { kind: 'Stellar light echo', name: 'V838 Monocerotis', distance: 'About 20,000 light-years',
     description: 'As light from the outburst reaches different parts of the dust, the illuminated pattern moves. This model compresses the time between observations.' },
+  'coma-inside-crowd': { kind: 'Galaxy cluster', name: 'Coma Cluster — Inside the Crowd', distance: 'About 325 million light-years',
+    description: 'Cross from the outer field into a crowd of elliptical galaxies. Accepted Stage 05B-3B presentation; DESI-only population when integration flag ships.' },
 };
 
 export const REACH_STAGE1_STOPS: readonly ReachStop[] = [
@@ -132,6 +135,8 @@ export function reachEncounterEase(value: number): number {
 /** Author all poses in the same right/up/depth frame used by the point layers. */
 export function reachDeveloperPose(encounter: ReachDeveloperEncounter, center: Vector3,
   radius: number, verticalFovRad: number, progress: number, inbound: boolean, pole?: Vector3): { offset: Vector3; up: Vector3; aim?: Vector3; orientation: Matrix4 } {
+  if (encounter === 'coma-inside-crowd')
+    throw new Error('Coma encounter requires DESI population integration (Stage 03B)');
   if (isReachV14Stage3Encounter(encounter))
     return reachV14Stage3Pose(encounter, center, radius, verticalFovRad, progress, inbound);
   if (encounter === ORC1_ENCOUNTER)
