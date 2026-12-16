@@ -258,12 +258,48 @@ export interface ReachJourneyStore {
 
 export interface ReachRouteStop extends ReachStop {}
 
+export const REACH_PRE_EXPANSION_RECOVERY_SCHEMA = 1;
+
+export type ReachPreExpansionRecoveryRecord = {
+  schema: typeof REACH_PRE_EXPANSION_RECOVERY_SCHEMA;
+  journeyKey: string;
+  itinerary: { id: string; version: number };
+  metric: typeof REACH_RECALIBRATED_METRIC;
+  checkpointBytes: string;
+  capturedAtMs: number;
+};
+
+export function reachPreExpansionRecoveryKey(journeyKey: string): string {
+  return `${journeyKey}:pre-expansion-recovery:v1`;
+}
+
+export function reachRejectedCheckpointKey(journeyKey: string): string {
+  return `${journeyKey}:rejected-checkpoint:v1`;
+}
+
+export function isMetricRouteExpanding(route: ReachRoute): boolean {
+  if (route.navigation?.metric !== REACH_RECALIBRATED_METRIC) return false;
+  if (route.id !== REACH_LOCAL_ROUTE_ID || route.version !== 10) return false;
+  const ids = route.stops.map((stop) => stop.id);
+  return ids.length > REACH_METRIC_ROUTE_BASELINE_STOP_COUNT
+    && isSubsequenceExpansion(REACH_METRIC_ROUTE_BASELINE_STOP_IDS, ids);
+}
+
 export class LocalStorageReachJourneyStore implements ReachJourneyStore {
   constructor(private readonly key = REACH_JOURNEY_KEY) {}
+  get journeyKey(): string { return this.key; }
   static forDevelopmentRoute(route: ReachRoute): LocalStorageReachJourneyStore {
     return new LocalStorageReachJourneyStore(reachDevelopmentJourneyKey(route));
   }
   read(): string | null { return window.localStorage.getItem(this.key); }
+  readRecovery(): string | null { return window.localStorage.getItem(reachPreExpansionRecoveryKey(this.key)); }
+  writeRecovery(json: string): void {
+    window.localStorage.setItem(reachPreExpansionRecoveryKey(this.key), json);
+  }
+  readRejected(): string | null { return window.localStorage.getItem(reachRejectedCheckpointKey(this.key)); }
+  writeRejected(json: string): void {
+    window.localStorage.setItem(reachRejectedCheckpointKey(this.key), json);
+  }
   write(json: string): void {
     if (this.key === REACH_JOURNEY_KEY && JSON.parse(json).schema === 2)
       throw new Error('Timing checkpoints require an isolated journey key');
@@ -700,4 +736,89 @@ export function inspectReachJourneyStore(store: ReachJourneyStore, route: ReachR
 export function saveReachJourney(store: ReachJourneyStore, state: ReachJourneyState): boolean {
   if (state.schema === 2 && !isExpeditionTimingRoute(state.itinerary.id)) return false;
   try { store.write(JSON.stringify(state)); return true; } catch { return false; }
+}
+
+function recoveryCapable(store: ReachJourneyStore): store is LocalStorageReachJourneyStore {
+  return store instanceof LocalStorageReachJourneyStore
+    || (typeof (store as LocalStorageReachJourneyStore).readRecovery === 'function'
+      && typeof (store as LocalStorageReachJourneyStore).writeRecovery === 'function');
+}
+
+export function readPreExpansionRecovery(store: ReachJourneyStore): ReachPreExpansionRecoveryRecord | null {
+  const raw = recoveryCapable(store) ? store.readRecovery() : null;
+  if (raw === null) return null;
+  let value: unknown;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!record(value) || value.schema !== REACH_PRE_EXPANSION_RECOVERY_SCHEMA
+    || value.metric !== REACH_RECALIBRATED_METRIC || !record(value.itinerary)
+    || typeof value.checkpointBytes !== 'string' || !finite(value.capturedAtMs)) return null;
+  return value as ReachPreExpansionRecoveryRecord;
+}
+
+export function shouldCapturePreExpansionRecovery(raw: string | null, route: ReachRoute,
+  hasBody: (id: string) => boolean, store: ReachJourneyStore): boolean {
+  if (raw === null || !isMetricRouteExpanding(route)) return false;
+  if (readPreExpansionRecovery(store) !== null) return false;
+  const state = parseReachJourney(raw, route, hasBody);
+  if (state === null) return false;
+  let parsed: Record<string, unknown>;
+  try { parsed = JSON.parse(raw); } catch { return false; }
+  const remapped = parsed.routeIndex !== state.routeIndex;
+  const transitionAdded = state.transitionFromRouteLength !== undefined
+    && !Object.hasOwn(parsed, 'transitionFromRouteLength');
+  return remapped || transitionAdded;
+}
+
+export function capturePreExpansionRecovery(store: ReachJourneyStore, raw: string,
+  route: ReachRoute): boolean {
+  if (!recoveryCapable(store)) return false;
+  const journeyKey = store instanceof LocalStorageReachJourneyStore ? store.journeyKey
+    : reachDevelopmentJourneyKey(route);
+  const payload: ReachPreExpansionRecoveryRecord = {
+    schema: REACH_PRE_EXPANSION_RECOVERY_SCHEMA,
+    journeyKey,
+    itinerary: { id: route.id, version: route.version },
+    metric: REACH_RECALIBRATED_METRIC,
+    checkpointBytes: raw,
+    capturedAtMs: Date.now(),
+  };
+  try {
+    const json = JSON.stringify(payload);
+    store.writeRecovery(json);
+    const readback = store.readRecovery();
+    return readback === json && JSON.parse(readback).checkpointBytes === raw;
+  } catch { return false; }
+}
+
+/** Guards the first expanded-route persistence behind a verified pre-migration byte copy. */
+export function saveReachJourneyCheckpoint(store: ReachJourneyStore, route: ReachRoute,
+  state: ReachJourneyState, hasBody: (id: string) => boolean): boolean {
+  const raw = store.read();
+  const outgoing = JSON.stringify(state);
+  if (raw !== null && raw !== outgoing
+    && shouldCapturePreExpansionRecovery(raw, route, hasBody, store)
+    && !capturePreExpansionRecovery(store, raw, route)) return false;
+  return saveReachJourney(store, state);
+}
+
+/** Explicit owner recovery: restore the archived pre-expansion bytes to the active journey key. */
+export function restorePreExpansionRecoveryCheckpoint(store: ReachJourneyStore): boolean {
+  if (!recoveryCapable(store)) return false;
+  const recovery = readPreExpansionRecovery(store);
+  if (!recovery) return false;
+  try {
+    store.write(recovery.checkpointBytes);
+    return store.read() === recovery.checkpointBytes;
+  } catch { return false; }
+}
+
+/** Keep one unreadable checkpoint sample for diagnosis; not a rollback source. */
+export function preserveRejectedReachCheckpoint(store: LocalStorageReachJourneyStore): void {
+  const raw = store.read();
+  if (raw === null || store.readRejected() !== null) return;
+  try {
+    store.writeRejected(JSON.stringify({
+      schema: 1, capturedAtMs: Date.now(), checkpointBytes: raw,
+    }));
+  } catch { /* storage must not stop the voyage */ }
 }

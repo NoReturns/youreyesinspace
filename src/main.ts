@@ -75,7 +75,8 @@ import { ReachDeveloperEncounterView } from './reach/ReachStage1View';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
 import { applyNearEarth, captureNearEarth } from './reach/ReachNearEarthPlacement';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
-import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, saveReachJourney, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
+import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, preserveRejectedReachCheckpoint, saveReachJourney, saveReachJourneyCheckpoint, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
+import type { ReachRoute } from './reach/ReachDestinations';
 import { ReachTiming } from './reach/ReachTiming';
 import { ReachArrivalTrace } from './reach/ReachArrivalTrace';
 import { suppressProximaPlanetMeshes } from './reach/ReachPlanetMeshIsolation';
@@ -301,6 +302,8 @@ class App implements UIHost {
   private compositionShiftX = 0;
   private compositionInitialized = false;
   private readonly reachStore: ReachJourneyStore | null;
+  private readonly reachPersistenceRoute: ReachRoute | null;
+  private readonly reachCheckpointHasBody: ((id: string) => boolean) | null;
   private createReachStore(route: typeof REACH_ROUTE): ReachJourneyStore | null {
     return REACH_MODE && !REACH_FLICKER
     && this.projectionMode === 'rectilinear'
@@ -374,6 +377,8 @@ class App implements UIHost {
       const index = catalog.hips.indexOf(hip);
       if (index >= 0) this.duplicateCatalogueStars.set(id, index);
     }
+    this.reachPersistenceRoute = null;
+    this.reachCheckpointHasBody = null;
     if (this.arrivalTrace) {
       (window as Window & { __reachArrivalReport?: () => string }).__reachArrivalReport =
         () => this.arrivalTrace!.report();
@@ -408,31 +413,37 @@ class App implements UIHost {
     // Register preferred endpoints before validating a restored observation dwell.
     const localTimer = LOCAL_171 && this.panorama?.isPrimaryDisplay !== false ? localProductionTiming() : undefined;
     this.reachStore = this.createReachStore(route);
+    const hasCheckpointBody = (id: string) => {
+      const stop = REACH_ROUTE.stops.find((candidate) => candidate.id === id);
+      if (stop) {
+        const ref = destinationRef(stop);
+        if (ref.kind === 'landmark') return !!this.universe.landmark(ref.landmarkId);
+        if (ref.kind === 'galaxy') {
+          try { reachGalaxyIndex(this.universe.galaxies, ref.galaxyId); return true; } catch { return false; }
+        }
+        const system = this.universe.system(ref.kind === 'star' ? ref.starId : ref.systemId);
+        return !!(ref.kind === 'star' ? system.star : system.get(ref.bodyId));
+      }
+      if (this.universe.get(id) || this.universe.system('c0').get(id)) return true;
+      if (id === ALPHA_BARY_ID || id === `s${ALPHA_A_INDEX}-star`
+        || id === `s${ALPHA_B_INDEX}-star`)
+        return !!this.universe.system(ALPHA_SYSTEM_ID).get(id);
+      return REACH_ROUTE.stops.some((candidate) => {
+        const ref = destinationRef(candidate);
+        return ref.kind === 'star' && this.universe.system(ref.starId).star?.id === id;
+      });
+    };
+    this.reachCheckpointHasBody = this.reachStore ? hasCheckpointBody : null;
+    this.reachPersistenceRoute = this.reachStore ? route : null;
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
-      const stored = inspectReachJourneyStore(this.reachStore, route, (id) => {
-        const stop = REACH_ROUTE.stops.find((candidate) => candidate.id === id);
-        if (stop) {
-          const ref = destinationRef(stop);
-          if (ref.kind === 'landmark') return !!this.universe.landmark(ref.landmarkId);
-          if (ref.kind === 'galaxy') {
-            try { reachGalaxyIndex(this.universe.galaxies, ref.galaxyId); return true; } catch { return false; }
-          }
-          const system = this.universe.system(ref.kind === 'star' ? ref.starId : ref.systemId);
-          return !!(ref.kind === 'star' ? system.star : system.get(ref.bodyId));
-        }
-        if (this.universe.get(id) || this.universe.system('c0').get(id)) return true;
-        if (id === ALPHA_BARY_ID || id === `s${ALPHA_A_INDEX}-star`
-          || id === `s${ALPHA_B_INDEX}-star`)
-          return !!this.universe.system(ALPHA_SYSTEM_ID).get(id);
-        return REACH_ROUTE.stops.some((candidate) => {
-          const ref = destinationRef(candidate);
-          return ref.kind === 'star' && this.universe.system(ref.starId).star?.id === id;
-        });
-      });
+      const stored = inspectReachJourneyStore(this.reachStore, route, hasCheckpointBody);
       if (!savedJourney && !REACH_TRACE_FRESH) savedJourney = stored.state;
       this.reachCheckpointWritable = stored.canWrite;
-      if (!stored.canWrite) console.warn('Reach checkpoint was not replaced because it could not be restored');
+      if (!stored.canWrite) {
+        console.warn('Reach checkpoint was not replaced because it could not be restored');
+        if (this.reachStore instanceof LocalStorageReachJourneyStore) preserveRejectedReachCheckpoint(this.reachStore);
+      }
     }
     if (savedJourney) {
       this.time.setRate(savedJourney.simulation.rate);
@@ -793,7 +804,12 @@ class App implements UIHost {
 
   private checkpointReach(): void {
     if (!this.reach || !this.reachStore || !this.reachCheckpointWritable) return;
-    try { saveReachJourney(this.reachStore, this.reach.capture()); } catch { /* storage must not stop the voyage */ }
+    try {
+      const state = this.reach.capture();
+      if (this.reachPersistenceRoute && this.reachCheckpointHasBody) {
+        saveReachJourneyCheckpoint(this.reachStore, this.reachPersistenceRoute, state, this.reachCheckpointHasBody);
+      } else saveReachJourney(this.reachStore, state);
+    } catch { /* storage must not stop the voyage */ }
     this.lastReachSave = performance.now();
   }
 
