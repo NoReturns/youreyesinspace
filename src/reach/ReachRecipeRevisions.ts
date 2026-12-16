@@ -601,7 +601,7 @@ export function recipeRevision(recipe: TimingRecipe | undefined, destinationId?:
  * revision. `candidate` selects the Stage 03 pilot candidates and is available only in isolated
  * development. A channel never affects restoration: a saved visit always uses its saved revision.
  */
-export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5' | 'candidate-04c-1' | 'candidate-04c-2' | 'candidate-04c-3' | 'candidate-04c-4' | 'candidate-04c-5' | 'candidate-04c-6' | 'candidate-04c-7' | 'candidate-04c-8' | 'candidate-04c-9' | 'candidate-04c-10' | 'candidate-04c-11' | 'candidate-04c-12' | 'candidate-04c-13' | 'candidate-04c-14' | 'candidate-04c-15' | 'candidate-04c-16' | 'candidate-04c-17' | 'candidate-04c-18' | 'candidate-04c-19' | 'candidate-04c-20' | 'candidate-04c-21' | 'candidate-04c-22' | 'candidate-04c-23' | 'candidate-04c-24' | 'candidate-04c-25';
+export type RecipeChannel = 'accepted' | 'candidate' | 'candidate-04a' | 'candidate-04a-r' | 'candidate-04b-1' | 'candidate-04b-2' | 'candidate-04b-3' | 'candidate-04b-4' | 'candidate-04b-5' | 'candidate-04c-1' | 'candidate-04c-2' | 'candidate-04c-3' | 'candidate-04c-4' | 'candidate-04c-5' | 'candidate-04c-6' | 'candidate-04c-7' | 'candidate-04c-8' | 'candidate-04c-9' | 'candidate-04c-10' | 'candidate-04c-11' | 'candidate-04c-12' | 'candidate-04c-13' | 'candidate-04c-14' | 'candidate-04c-15' | 'candidate-04c-16' | 'candidate-04c-17' | 'candidate-04c-18' | 'candidate-04c-19' | 'candidate-04c-20' | 'candidate-04c-21' | 'candidate-04c-22' | 'candidate-04c-23' | 'candidate-04c-24' | 'candidate-04c-25' | 'integration-candidate-planner';
 const PRIOR_CHANNELS = {
   accepted: Object.freeze({}),
   candidate: Object.freeze({ 'comet-67p': 2, 'alpha-binary': 2, 'sagittarius-a': 2 }),
@@ -702,9 +702,32 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
   'candidate-04c-24': CANDIDATE_04C24,
   'candidate-04c-25': Object.freeze({ ...CANDIDATE_04C24, arrokoth: 2,
     ...Object.fromEntries(Object.keys(PERIODIC_04C25).map(id => [id, 2])) }),
+  // Isolated V18 integration planner and timing fixtures only.
+  'integration-candidate-planner': Object.freeze({}),
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
+
+/** Preferred executable revision for a new visit on the integration-candidate planner. */
+export function integrationPreferredTimingRecipe(destinationId: string): TimingRecipe | undefined {
+  if (!REACH_V18_INTEGRATION_CANDIDATE) return undefined;
+  const recipeId = recipeIdFor(destinationId);
+  if (!recipeId) return undefined;
+  const stellarRev = integrationStellarRecipeRevision(destinationId, 'accepted');
+  if (stellarRev !== undefined && registry.get(recipeId)?.has(stellarRev))
+    return { recipeId, revision: stellarRev };
+  const accepted = selectRecipe(destinationId, 'accepted');
+  const candidate = selectRecipe(destinationId, 'candidate');
+  const acceptedKey = accepted ? recipeKey(accepted) : undefined;
+  const candidateKey = candidate ? recipeKey(candidate) : undefined;
+  const chosen = candidateKey && candidateKey !== acceptedKey ? candidate : accepted;
+  return chosen && { recipeId: chosen.recipeId, revision: chosen.revision };
+}
+
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
+  if (REACH_V18_INTEGRATION_CANDIDATE && channel === 'integration-candidate-planner') {
+    const preferred = integrationPreferredTimingRecipe(destinationId);
+    return preferred ? recipeRevision(preferred, destinationId) : undefined;
+  }
   const recipeId = recipeIdFor(destinationId);
   if (!recipeId) return undefined;
   const stellarRev = integrationStellarRecipeRevision(destinationId, channel);

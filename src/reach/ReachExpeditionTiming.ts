@@ -7,7 +7,8 @@ import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 import { V18_STOPS } from './ReachV18Registry';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
-import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
+import { REACH_V18_INTEGRATION_CANDIDATE } from './ReachV18IntegrationGate';
+import { integrationPreferredTimingRecipe, recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
 // Each batch build saves under its own names, so it can never read or replace another build's journey.
@@ -187,8 +188,23 @@ const localEndpoints = new Set<string>([
 const approvals = new Set<string>();
 export const REACH_TIMING_APPROVED_ENDPOINTS: ReadonlySet<string> = approvals;
 
+/** Register integration-candidate preferred endpoints for the isolated planner and timing fixtures. */
+export function integrationPlannerTiming(): ReachExpeditionTiming {
+  const timer = new ReachExpeditionTiming('screensaver', undefined, 'integration-candidate-planner');
+  const selected = new Set<string>();
+  for (const id of Object.keys(destinations)) {
+    const recipe = timer.selectRecipe(id);
+    if (recipe) selected.add(recipeKey(recipe));
+  }
+  const authored = Object.keys(destinations).filter(id => timer.selectRecipe(id)).length;
+  if (selected.size !== authored) throw new Error('Integration candidate recipe inventory mismatch');
+  for (const key of selected) approvals.add(key);
+  return timer;
+}
+
 /** Reconcile the frozen roster before opening a local journey. No external configuration grants approval. */
 export function localProductionTiming(): ReachExpeditionTiming {
+  if (REACH_V18_INTEGRATION_CANDIDATE) return integrationPlannerTiming();
   const timer = new ReachExpeditionTiming('screensaver', undefined, 'candidate-04c-25');
   const selected = new Set<string>();
   for (const id of Object.keys(destinations)) {
