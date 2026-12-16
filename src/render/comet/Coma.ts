@@ -205,6 +205,9 @@ uniform vec3 spans;         // half-width of the box, km, in x
 uniform int steps;
 varying vec3 vWorld;
 ` + common + gasMarch + `
+// Built-in asinh is log(x + sqrt(x*x + 1)) on some drivers (ANGLE/D3D): for large negative x that
+// cancels to log(0) = -Inf, and the march then samples NaN positions, which bloom spreads into a block.
+float asinhStable(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 void main() {
   #include <logdepthbuf_fragment>
   vec3 dir = normalize(vWorld), o = toScene * (-uBodyPos), d = toScene * dir;
@@ -220,7 +223,7 @@ void main() {
   if (disc > 0.0) { float hit = (-B - sqrt(disc)) / A; if (hit > 0.0) far_ = min(far_, hit); }
   float tc = clamp(-dot(o, d), near_, far_), b = max(length(o + d * tc), 0.6);
   // Steps spread as sinh about the closest approach: fine near the nucleus, coarse far out.
-  float u0 = asinh((near_ - tc) / b), u1 = asinh((far_ - tc) / b);
+  float u0 = asinhStable((near_ - tc) / b), u1 = asinhStable((far_ - tc) / b);
   float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   vec3 light = vec3(0.0); float depth = 0.0;
   for (int i = 0; i < 96; i++) {

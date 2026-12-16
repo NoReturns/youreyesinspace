@@ -93,6 +93,9 @@ import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
 import { REACH_V18_INTEGRATION_COMA } from './ReachV18ComaFlag';
 import { effectiveStarPresentation, STELLAR_PHOTOSPHERE_MOTION_ID, stellarPhotosphereBinding } from './ReachStellarPhotosphereIntegration';
 
+/** Seconds of the integrated photosphere's presentation clock that run during the final approach. */
+const STELLAR_CLOCK_LEAD = 20;
+
 type Stop = ReachStop;
 export const REACH_ALPHA_DESTINATION_ID = 'alpha-centauri-ab';
 const nearbyStar = (id: string, starId: string, label: string): Stop => ({
@@ -1007,16 +1010,29 @@ export class ReachVoyageDirector {
    * seconds since its demonstration ended. Null when the accepted timeline applies (revision 1, the
    * demonstration itself except when a candidate needs its presentation identity before dwell).
    */
-  /** Active integrated photosphere visit during observation or its departure leg. */
-  get integratedStellarPhotosphereVisit(): { destinationId: string; revision: number; seconds: number } | null {
+  /**
+   * Revision of the integrated photosphere visit for the stop the camera is at or approaching. During departure the
+   * leaving star's revision is the one its observation used (`activeRecipe` already names the next stop by then).
+   */
+  private get stellarVisitRevision(): number | null {
     const stop = this.stops[this.stop];
+    if (this.stage === 'departure')
+      return this.sourceMotion?.motion === STELLAR_PHOTOSPHERE_MOTION_ID ? this.sourceMotion.revision : null;
+    if (this.stage !== 'observe' && this.stage !== 'cruise') return null;
     const revision = this.activeRecipe?.revision ?? this.recipeFor(stop)?.revision ?? 1;
-    if (!stellarPhotosphereBinding(stop.id, revision)) return null;
-    if (this.stage === 'observe' || (this.stage === 'departure' && this.sourceMotion?.motion === STELLAR_PHOTOSPHERE_MOTION_ID)) {
-      const seconds = this.stellarPresentationSeconds ?? 0;
-      return { destinationId: stop.id, revision, seconds };
-    }
-    return null;
+    return stellarPhotosphereBinding(stop.id, revision) ? revision : null;
+  }
+
+  /**
+   * Active integrated photosphere visit, from the final approach through observation and its departure leg. The
+   * photosphere is the star's appearance for the whole visit, so it never changes implementation when the observation
+   * timer starts. `approach` marks the cruise leg.
+   */
+  get integratedStellarPhotosphereVisit(): { destinationId: string; revision: number; seconds: number; approach: boolean } | null {
+    const revision = this.stellarVisitRevision;
+    const seconds = this.stellarPresentationSeconds;
+    if (revision === null || seconds === null) return null;
+    return { destinationId: this.stops[this.stop].id, revision, seconds, approach: this.stage === 'cruise' };
   }
 
   /** Photosphere binding to prepare while cruising toward `countdown.destinationId`. */
@@ -1027,14 +1043,20 @@ export class ReachVoyageDirector {
     return stellarPhotosphereBinding(destinationId, revision);
   }
 
-  /** Presentation seconds for an integrated stellar photosphere visit, or null when inactive. */
+  /**
+   * Presentation seconds of the integrated stellar photosphere, or null when inactive. One clock runs from
+   * STELLAR_CLOCK_LEAD seconds before arrival (held at 0 earlier in the cruise, while the star is far) through
+   * observation and departure, so the surface never restarts or jumps between phases.
+   */
   get stellarPresentationSeconds(): number | null {
-    const stop = this.stops[this.stop];
-    const revision = this.activeRecipe?.revision ?? this.recipeFor(stop)?.revision ?? 1;
-    if (!stellarPhotosphereBinding(stop.id, revision)) return null;
-    if (this.stage === 'observe') return this.observeDuration - this.observeLeft;
-    if (this.stage === 'departure' && this.sourceMotion?.motion === STELLAR_PHOTOSPHERE_MOTION_ID && this.departure)
-      return this.sourceMotion.seconds + this.departure.elapsed;
+    if (this.stellarVisitRevision === null) return null;
+    if (this.stage === 'cruise') {
+      const flight = this.camera.autopilot;
+      return flight ? STELLAR_CLOCK_LEAD + Math.max(-STELLAR_CLOCK_LEAD, flight.t - flight.duration) : null;
+    }
+    if (this.stage === 'observe') return STELLAR_CLOCK_LEAD + this.observeDuration - this.observeLeft;
+    if (this.stage === 'departure' && this.departure)
+      return STELLAR_CLOCK_LEAD + this.sourceMotion!.seconds + this.departure.elapsed;
     return null;
   }
 
@@ -1706,6 +1728,9 @@ export class ReachVoyageDirector {
     const observing = this.stops[this.stop];
     const system = observing.developerEncounter;
     if (system && isV18Encounter(system)) this.updateSystemPose(observing, system);
+    // Survey choreographies are absolute functions of their clock, through demonstration and dwell alike.
+    else if (system && this.completedDemonstration > 0 && this.surveyChoreographySeconds(system) !== undefined)
+      this.updateDeveloperPose(observing, 1);
     else if (this.completedDemonstration === 0) this.updateObservationPose(observing, elapsed);
     else this.updateObservationComposition(elapsed, this.observeDuration - this.observeLeft);
     if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1)) {
@@ -2267,6 +2292,10 @@ export class ReachVoyageDirector {
         return this.sourceMotion.seconds + this.departure.elapsed;
       if (this.stage === 'observe' && this.completedDemonstration > 0)
         return COMA_CHOREOGRAPHY_DEMO_BRIDGE_SECONDS + Math.max(0, this.observeDuration - this.observeLeft);
+      // Coma has no earlier accepted pose: the approach, arrival and 46 s demonstration
+      // run the 05B-3B path from its start, so the dwell bridge at 46 s is continuous.
+      if (this.stage === 'observe') return Math.max(0, this.observeDuration - this.observeLeft);
+      return 0;
     }
     return undefined;
   }

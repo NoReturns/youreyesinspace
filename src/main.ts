@@ -364,6 +364,12 @@ class App implements UIHost {
   private lensingStopsCache: ReadonlySet<string> | null = null;
   private stellarProgramsRequested = false;
   private stellarPhotosphereHost: StellarPhotosphereHost | null = null;
+  /** System whose stellar measured override is set for an integrated photosphere visit. */
+  private stellarMeasuredSystem: string | null = null;
+  /** Integration diagnostics: frames actually rendered and the state they were rendered with. */
+  private integrationFrames = 0;
+  private readonly integrationTrace: { destinationId: string | null; phase: string | null; recipe: string | null } =
+    { destinationId: null, phase: null, recipe: null };
   /** Frames an eligible lensing pass waited for its program (readiness diagnostics only). */
   private lensingDeferred = 0;
   private readonly sgraFrameIntervals: number[] = [];
@@ -711,6 +717,27 @@ class App implements UIHost {
         contract: this.panorama,
         developerProjection: this.engine.cylindricalStatus,
       }),
+      configurable: false,
+    });
+    if (REACH_V18_INTEGRATION_CANDIDATE) Object.defineProperty(window, '__reachIntegrationStatus', {
+      // On demand only: reads live state, so it reports what is drawn rather than what was configured.
+      value: () => {
+        const starView = this.bodies.byId.get(this.universe.star.id);
+        return {
+          frames: this.integrationFrames,
+          destinationId: this.integrationTrace.destinationId,
+          phase: this.integrationTrace.phase,
+          recipe: this.integrationTrace.recipe,
+          starId: this.universe.current.starId,
+          cameraPc: this.camPc.toArray().map(x => Math.round(x * 1e3) / 1e3),
+          stellar: this.stellarPhotosphereHost ? {
+            ...this.stellarPhotosphereHost.status,
+            legacySurfaceVisible: starView?.surface?.visible ?? null,
+            measuredSystem: this.stellarMeasuredSystem,
+          } : null,
+          survey: this.surveyEncounterView?.status ?? null,
+        };
+      },
       configurable: false,
     });
     const start = (): void => {
@@ -1864,7 +1891,7 @@ class App implements UIHost {
     if (visit) {
       return {
         destinationId: visit.destinationId, revision: visit.revision, seconds: visit.seconds,
-        attached: this.reach.odometerStationary,
+        attached: this.stellarPhotosphereHost?.active ?? false,
       };
     }
     if (phase === 'NEXT' || phase === 'CRUISE') {
@@ -2113,53 +2140,67 @@ class App implements UIHost {
     const starAppearance = reachPilotStarAppearance(this.universe.current.catalogIndex,
       starRadiusPx, !!starCruise, REACH_NO_CORONA_BLEND);
     const activeRecipeKey = shared?.activeRecipeKey ?? this.reach?.activeRecipeKey;
+    this.integrationTrace.destinationId = visualDestinationId ?? null;
+    this.integrationTrace.phase = visualPhase ?? null;
+    this.integrationTrace.recipe = activeRecipeKey ?? null;
     const visitRecipeRevision = Number(activeRecipeKey?.split('@')[1] ?? 1);
     const presentation = nextRef?.kind === 'star' && this.universe.current.starId === nextRef.starId
       ? (REACH_V18_INTEGRATION_CANDIDATE && nextStop
         ? effectiveStarPresentation(nextStop, visitRecipeRevision) : nextStop?.starPresentation) : undefined;
     const syncedStellar = shared?.stellarPhotosphere;
-    const photosphereVisit = syncedStellar?.attached || (syncedStellar && syncedStellar.seconds > 0)
+    // The photosphere belongs to its own star: bind it only while that star's system is the one drawn, never to
+    // the departing system's star during the countdown before an interstellar switch.
+    const stellarStarCurrent = (destinationId: string) => {
+      const stop = REACH_ROUTE.stops.find(entry => entry.id === destinationId);
+      return !!stop && destinationSystem(stop) === this.universe.current.starId;
+    };
+    const photosphereVisit = syncedStellar && (syncedStellar.attached || syncedStellar.seconds > 0)
       ? { destinationId: syncedStellar.destinationId, revision: syncedStellar.revision, seconds: syncedStellar.seconds }
-      : this.reach?.integratedStellarPhotosphereVisit ?? null;
+      : shared ? null : this.reach?.integratedStellarPhotosphereVisit ?? null;
     const photosphereUpcomingBinding = syncedStellar && !syncedStellar.attached && syncedStellar.seconds === 0
       ? stellarPhotosphereBinding(syncedStellar.destinationId, syncedStellar.revision)
-      : this.stellarPhotosphereHost && this.reach && (visualPhase === 'NEXT' || visualPhase === 'CRUISE')
+      : !shared && this.stellarPhotosphereHost && this.reach && (visualPhase === 'NEXT' || visualPhase === 'CRUISE')
         ? this.reach.integratedStellarPhotosphereUpcoming(visualDestinationId ?? '') : null;
-    const photosphereShouldAttach = syncedStellar?.attached
-      ?? !!(photosphereVisit && this.reach?.odometerStationary);
+    // Followers attach when the primary has; the primary attaches as soon as the compiled photosphere is ready,
+    // from the final approach on, so the observation timer never swaps the star's implementation.
+    const photosphereShouldAttach = shared ? !!syncedStellar?.attached : !!photosphereVisit;
     if (this.stellarPhotosphereHost) {
-      const targetView = starView;
+      // Barnard's measured temperature and radius replace the catalogue values for its visit. The override is set
+      // once, normally while cruising toward the star so the system is generated with it at the switch; it is
+      // cleared only after the system has been left. Reapplying it each frame would regenerate the system and
+      // every body view per frame, leaving the photosphere bound to a disposed view.
+      const measuredFor = (photosphereVisit ? stellarPhotosphereBinding(photosphereVisit.destinationId, photosphereVisit.revision) : null)
+        ?? photosphereUpcomingBinding;
+      const measuredStop = measuredFor?.applyMeasured && measuredFor.profile.measured
+        ? REACH_ROUTE.stops.find(entry => entry.id === measuredFor.destinationId) : undefined;
+      const measuredSystem = measuredStop ? destinationSystem(measuredStop) : null;
+      if (measuredSystem && this.stellarMeasuredSystem !== measuredSystem) {
+        const m = measuredFor!.profile.measured!;
+        if (this.stellarMeasuredSystem && this.stellarMeasuredSystem !== this.universe.current.starId)
+          this.universe.setStellarMeasuredOverride(this.stellarMeasuredSystem, null);
+        this.universe.setStellarMeasuredOverride(measuredSystem, { temperature: m.temperatureK, radiusSolar: m.radiusSolar });
+        this.stellarMeasuredSystem = measuredSystem;
+        // Already inside the system (a restored visit): rebuild its renderables once.
+        if (measuredSystem === this.universe.current.starId) this.loadSystemRenderables(this.universe.system(measuredSystem));
+      } else if (!measuredSystem && this.stellarMeasuredSystem && this.stellarMeasuredSystem !== this.universe.current.starId) {
+        this.universe.setStellarMeasuredOverride(this.stellarMeasuredSystem, null);
+        this.stellarMeasuredSystem = null;
+      }
+      const targetView = this.bodies.byId.get(star.id) ?? starView;
       const geo = targetView?.surface?.geometry as import('three').SphereGeometry | undefined;
-      const applyMeasured = (binding: NonNullable<ReturnType<typeof stellarPhotosphereBinding>>) => {
-        if (!binding.applyMeasured || !binding.profile.measured) return targetView;
-        const starId = this.universe.current.starId;
-        const m = binding.profile.measured;
-        this.universe.setStellarMeasuredOverride(starId, { temperature: m.temperatureK, radiusSolar: m.radiusSolar });
-        this.loadSystemRenderables(this.universe.system(starId));
-        return this.bodies.byId.get(star.id) ?? targetView;
-      };
-      const clearMeasured = () => {
-        this.universe.setStellarMeasuredOverride(this.universe.current.starId, null);
-      };
-      if (photosphereVisit && targetView?.surface && geo) {
-        const binding = stellarPhotosphereBinding(photosphereVisit.destinationId, photosphereVisit.revision);
-        if (binding) {
-          const view = applyMeasured(binding) ?? targetView;
-          const viewGeo = (view.surface?.geometry ?? geo) as import('three').SphereGeometry;
-          this.stellarPhotosphereHost.adopt(binding, view, viewGeo);
-          this.stellarPhotosphereHost.preparePrograms();
-          if (photosphereShouldAttach) {
-            this.stellarPhotosphereHost.attach();
-            this.stellarPhotosphereHost.update(photosphereVisit.seconds);
-          }
-        }
-      } else if (photosphereUpcomingBinding && targetView?.surface && geo) {
-        const view = applyMeasured(photosphereUpcomingBinding) ?? targetView;
-        this.stellarPhotosphereHost.adopt(photosphereUpcomingBinding, view,
-          (view.surface?.geometry ?? geo) as import('three').SphereGeometry);
+      const visitBinding = photosphereVisit && stellarStarCurrent(photosphereVisit.destinationId)
+        ? stellarPhotosphereBinding(photosphereVisit.destinationId, photosphereVisit.revision) : null;
+      const upcomingBinding = !visitBinding && photosphereUpcomingBinding
+        && stellarStarCurrent(photosphereUpcomingBinding.destinationId) ? photosphereUpcomingBinding : null;
+      const binding = visitBinding ?? upcomingBinding;
+      if (binding && targetView?.surface && geo) {
+        this.stellarPhotosphereHost.adopt(binding, targetView, geo);
         this.stellarPhotosphereHost.preparePrograms();
+        if (visitBinding && photosphereShouldAttach && this.stellarPhotosphereHost.ready) {
+          this.stellarPhotosphereHost.attach();
+          this.stellarPhotosphereHost.update(photosphereVisit!.seconds);
+        }
       } else {
-        clearMeasured();
         this.stellarPhotosphereHost.dispose();
       }
     }
@@ -2418,6 +2459,7 @@ class App implements UIHost {
     // Render
     const renderStarted = this.arrivalTrace ? performance.now() : 0;
     eng.render();
+    this.integrationFrames++;
     const renderMs = renderStarted ? performance.now() - renderStarted : 0;
 
     if (this.wantScreenshot) {

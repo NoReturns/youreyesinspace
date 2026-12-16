@@ -23,7 +23,9 @@ function galaxySourceFromMembers(rows: readonly SurveyMemberRow[]): GalaxySource
     radius[i] = m.r;
     absMag[i] = -21 - 2.5 * Math.log10(Math.max(m.light, 1e-6));
     type[i] = m.type;
-    seed[i] = m.id;
+    // The accepted 04B member batch seeds each sprite from the pack fingerprint (Stage 01 used id+1801 only
+    // where no fingerprint existed).
+    seed[i] = m.seed;
     m.Y.toArray(normal, i * 3);
     m.X.toArray(major, i * 3);
     axisRatio[i] = m.type === 0 ? m.axis : m.type === 4 ? 0.5 : 0.1;
@@ -47,12 +49,51 @@ function galaxySourceFromMembers(rows: readonly SurveyMemberRow[]): GalaxySource
   };
 }
 
-/** Scenic Stage 04B member layer (individual galaxies only). */
+function exactlyOnce(source: string, anchor: string, label: string): void {
+  const first = source.indexOf(anchor);
+  if (first < 0 || source.indexOf(anchor, first + 1) >= 0) throw new Error(`Survey ${label} boundary`);
+}
+
+/**
+ * Accepted Stage 01 member batch (development/v18-stage01 fixture `batch`, individual galaxies). The 04B scenic layer and
+ * both accepted survey encounters (05B-2B Boötes, 05B-3B Coma) were built on top of these edits, so they come first.
+ */
+function applyStage01MemberBatch(material: ShaderMaterial): void {
+  let vertex = material.vertexShader;
+  const replace = (from: string, to: string) => {
+    exactlyOnce(vertex, from, 'Stage 01 vertex');
+    vertex = vertex.replace(from, () => to);
+  };
+  replace('float px = uPxPerRad * radius / d;', 'float px = uPxPerRad * radius / max(-mv.z*d/uSkyRadius, 1.0);');
+  replace('float pxDraw = max(px, mix(1.0, 3.5, uBoost));', `float pxDraw = sqrt(3.24+px*px);
+   float blend = smoothstep(1.5,5.0,px);
+   float lum = pow(10.0,-0.4*(absMag+21.0));
+   peak = lum*uTierFade*mix(1.4/(pxDraw*pxDraw),gtype<0.5?1.65:1.2,blend);
+   if(gindex<0.5)peak*=1.0-cloudWeight;`);
+  replace('uniform vec3 uCamPc;', 'uniform float cloudWeight; uniform vec3 uCamPc;');
+  replace('vScale = spritePx / pxDraw;', 'vScale = spritePx / (2.0*pxDraw);');
+  replace('peak < 0.002', 'peak <= 0.0');
+  material.vertexShader = vertex;
+  material.uniforms.cloudWeight = { value: 0 };
+  let fragment = material.fragmentShader;
+  for (const [from, to] of [
+    ['col = mix(col, uTint.rgb, vProc);', 'col = mix(col, vColor, small);'],
+    ['vec3(0.72, 0.8, 1.0)', 'vec3(0.38,0.65,1.0)'],
+    ['vec3(1.0, 0.85, 0.65)', 'vec3(1.0,0.74,0.44)'],
+  ] as const) {
+    exactlyOnce(fragment, from, 'Stage 01 fragment');
+    fragment = fragment.replace(from, () => to);
+  }
+  material.fragmentShader = fragment;
+}
+
+/** Scenic Stage 04B member layer (individual galaxies only), on the accepted Stage 01 member batch. */
 export function createSurveyMemberSprites(scene: Scene, maxPointPx: number, rows: readonly SurveyMemberRow[],
   cylindrical: boolean): GalaxySprites {
   const sprites = new GalaxySprites(galaxySourceFromMembers(rows), scene, maxPointPx, 0, cylindrical);
   const material = sprites.points.material as ShaderMaterial;
   const geo = sprites.points.geometry;
+  applyStage01MemberBatch(material);
   const setAttr = (key: string, fn: (r: SurveyMemberRow) => number | number[], size: number) => {
     const data = rows.flatMap(r => {
       const v = fn(r);
@@ -79,7 +120,7 @@ export function createSurveyMemberSprites(scene: Scene, maxPointPx: number, rows
   float dot0 = uDot*clamp(pow(glow, 0.2), 0.8, 2.0);
   float pxDraw = sqrt(dot0*dot0 + px*px);
   float blend = smoothstep(1.5, 5.0, px);
-  float core = uGain*glow*dot0*dot0/(pxDraw*pxDraw);
+  float core = uGain*glow*uDot*uDot/(pxDraw*pxDraw);
   peak = uTierFade*mix(core/(1.0 + core/1.15), uDisc*pow(shine, 0.3)*(gtype<0.5?1.25:1.0), blend);
   ` + vertex.slice(spritePx);
 
