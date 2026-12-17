@@ -219,6 +219,12 @@ export class BodyView {
    * stay set so the globe's ring shadow, which that renderer re-points to its own tables, still runs.
    */
   ringsReplaced = false;
+  /**
+   * The atmosphere shell is not drawn (Stage 03D-R1, Saturn integration). The shell is a sphere of the equatorial radius,
+   * so on a strongly oblate globe (Saturn, flattening 0.098) it stands up to a tenth of a radius off the polar limb as a
+   * second, detached rim and veils the rings; the globe shader's own limb term already follows the oblate limb.
+   */
+  shellHidden = false;
   corona?: Mesh;
   coronaMat?: ShaderMaterial;
   /** procedural (primitive-built) model whose GPU resources belong to this view */
@@ -811,7 +817,7 @@ export class BodyView {
     }
 
     if (this.atmosphere && this.atmosphereMat) {
-      const on = settings.atmospheres && this.meshVisible && this.apparentRadiusPx > 1.5;
+      const on = settings.atmospheres && this.meshVisible && this.apparentRadiusPx > 1.5 && !this.shellHidden;
       this.atmosphere.visible = on;
       if (on) {
         this.atmosphere.position.copy(this.relPos);

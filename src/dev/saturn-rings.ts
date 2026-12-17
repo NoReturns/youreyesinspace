@@ -127,7 +127,8 @@ engine.setFov(50);
 const renderer = engine.renderer;
 const view = new BodyView(body, new SphereGeometry(1, 128, 96), 695_700, renderer.capabilities.getMaxAnisotropy());
 view.addTo(engine.scene);
-const settings: RenderSettings = { atmospheres: true, clouds: true, rings: true, shadows: true, imagery: false };
+// Development (Stage 03D-R1 halo diagnosis): atmos=0 hides the atmosphere shell, limb=0 the globe shader's limb term.
+const settings: RenderSettings = { atmospheres: params.get('atmos') !== '0', clouds: true, rings: true, shadows: true, imagery: false };
 
 // A fixed, seeded background of faint stars, identical in both modes (fixture scenery, not a catalogue).
 function starfield(): Points {
@@ -182,6 +183,7 @@ function buildCandidate(n: number): void {
 }
 if (mode === 'candidate') {
   if (!view.surfaceMat) throw new Error('Saturn has no globe material');
+  if (params.get('limb') === '0') view.surfaceMat.uniforms.uAtmDensity.value = 0;
   textures = new RingTextures(renderer.capabilities.maxTextureSize);
   patchGlobeShadow(view.surfaceMat, textures);
   buildCandidate(swarms);

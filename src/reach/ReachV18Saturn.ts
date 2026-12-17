@@ -20,8 +20,23 @@ import { REACH_V18_INTEGRATION_SATURN } from './ReachV18SaturnFlag';
 export const SATURN_RINGS_ENCOUNTER = 'saturn-rings' as const;
 export type ReachV18SaturnEncounter = typeof SATURN_RINGS_ENCOUNTER;
 export const SATURN_RINGS_TREATMENT = TREATMENTS.c;
-/** Encounter length: the accepted S2 plan for a 240 s observation. Beyond it the camera holds its last place. */
+/** Encounter length: the accepted S2 plan for a 240 s observation. Beyond it the camera drifts (SATURN_RINGS_DRIFT). */
 export const SATURN_RINGS_HOLD = 240;
+/**
+ * Stage 03D-R1: after the sequence the camera drifts on around Saturn's pole, prograde, for however long the observation
+ * lasts. The retreat ends at rest, the drift's rate rises from zero over `ease` seconds to `rate`, and the whole camera turns
+ * with it (position, view and up), so the view's angular velocity is continuous and a departure inherits the turn
+ * (saturnRingsTurnRate). Nothing repeats or speeds up; the distance from Saturn stays the retreat's.
+ */
+export const SATURN_RINGS_DRIFT = { rate: 0.1 * Math.PI / 180, ease: 40 } as const;
+/** Drift angle (rad) `seconds` after arrival. */
+export function saturnRingsDriftAngle(seconds: number): number {
+  const s = seconds - SATURN_RINGS_PLAN.total, { rate, ease } = SATURN_RINGS_DRIFT;
+  if (s <= 0) return 0;
+  if (s >= ease) return rate * (s - ease / 2);
+  const u = s / ease;
+  return rate * ease * (u * u * u - u * u * u * u / 2);
+}
 export const SATURN_RINGS_PLAN = planPath(SATURN_RINGS_TREATMENT, SATURN_RINGS_HOLD);
 /** Departure: out past the main rings and Mimas's orbit, at the Batch 2 pace. */
 export const SATURN_RINGS_LEAVES = 520_000;
@@ -98,6 +113,11 @@ export function saturnRingsPose(toSun: Vector3, seconds: number) {
   const offset = new Vector3(anchor[0] + local[0], anchor[1] + local[1], anchor[2] + local[2]).applyMatrix3(poleBasis);
   const ahead = new Vector3(forward[0], forward[1], forward[2]).applyMatrix3(poleBasis).normalize();
   const above = new Vector3(up[0], up[1], up[2]).applyMatrix3(poleBasis).normalize();
+  const drift = saturnRingsDriftAngle(seconds);
+  if (drift > 0) {
+    const turn = new Matrix4().makeRotationAxis(new Vector3().setFromMatrix3Column(poleBasis, 1).normalize(), drift);
+    offset.applyMatrix4(turn); ahead.transformDirection(turn); above.transformDirection(turn);
+  }
   const aim = offset.clone().addScaledVector(ahead, offset.length());
   return { offset, up: above, aim, orientation: new Matrix4().lookAt(offset, aim, above), eye: offset.clone(), path: p, frame };
 }

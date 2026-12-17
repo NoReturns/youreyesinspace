@@ -5,7 +5,7 @@
  * computed relative to the camera in that frame, so metre-scale particles keep full float precision.
  */
 import { CHUNK, LIGHT, WAKE_CANT } from '../SaturnRings';
-import { SHAPE_AREA } from './treatments';
+import { PULL_PERIODS, SHAPE_AREA } from './treatments';
 
 const WN = `vec2(${Math.cos(WAKE_CANT).toFixed(6)}, ${Math.sin(WAKE_CANT).toFixed(6)})`;
 
@@ -81,16 +81,20 @@ float wakeOne(vec2 xy, float age, float cycle, out vec2 pull) {
   pull = -k * sin(psi) * g / max(dot(g, g), 1e-6);
   return sqrt(1.0 - k * k) / (1.0 - k * cos(psi));
 }
-float wakeDensity(vec2 xy, out vec2 pull) {
-  float P = uDyn.z, t = uDyn.y;
+// Two generations of period P crossfade. eased: smoothstep weights, so a particle carried by the pull has no velocity kink
+// when a generation peaks or vanishes.
+float wakeGenerations(vec2 xy, float P, bool eased, out vec2 pull) {
+  float t = uDyn.y;
   float a0 = mod(t, P), a1 = mod(t + 0.5 * P, P);
   float c0 = floor(t / P), c1 = floor((t + 0.5 * P) / P) + 0.5;
   float w0 = 1.0 - abs(2.0 * a0 / P - 1.0);
+  if (eased) w0 = w0 * w0 * (3.0 - 2.0 * w0);
   vec2 p0, p1;
   float d0 = wakeOne(xy, a0 - 0.5 * P, c0, p0), d1 = wakeOne(xy, a1 - 0.5 * P, c1, p1);
   pull = w0 * p0 + (1.0 - w0) * p1;
   return w0 * d0 + (1.0 - w0) * d1;
 }
+float wakeDensity(vec2 xy, out vec2 pull) { return wakeGenerations(xy, uDyn.z, false, pull); }
 // Density of the layer relative to its mean, seen with a footprint of foot km: illustrative intermediate clumping octaves
 // from uFbmTop down to two wake wavelengths, then the wakes. Each component fades as it becomes smaller than the footprint.
 float clumpDensity(vec2 xy, float foot) {
@@ -263,34 +267,50 @@ Particle particleAt(int id) {
   // +-0.4 H and a vertical oscillation of 0.1 H.
   if (layers > 1.5) { z0 = -0.4 * uH + (float(iz) + u3) * ch * 0.8; amp = min(0.1 * uH, 0.4 * ch) * cool; }
   else { z0 = (u3 - 0.5) * 0.8 * uH; amp = 0.1 * uH * cool; }
-  vec3 p = vec3(x0 + e * cos(pe + Om * tt), y0 - 1.5 * Om * x0 * tt - 2.0 * e * sin(pe + Om * tt), z0 + amp * sin(pz + Om * tt));
-  // The wakes gather particles of every size, but the pull drifts as the wakes shear and renew: on the largest fragments
-  // that drift reads as a loop, so it is softened with the epicycle (SAT-02).
-  vec2 pull; wakeDensity(p.xy, pull);
-  p.xy += pull * mix(0.4, 1.0, cool);
-  // Orientation: a random rotation, tumbling slowly about a random axis.
+  // Guiding centre (Keplerian shear relative to the co-orbiting anchor) and the peculiar motion about it.
+  vec3 gc = vec3(x0, y0 - 1.5 * Om * x0 * tt, z0);
+  vec3 pec = vec3(e * cos(pe + Om * tt), -2.0 * e * sin(pe + Om * tt), amp * sin(pz + Om * tt));
+  // The wakes gather particles of every size (softened on the largest, SAT-02). Stage 03D-R1: the particles follow the wake
+  // generations on a period PULL_PERIODS times the unresolved layer's, with eased weights. On the layer's 29 s renewal, with
+  // a linear crossfade, the pull carried each particle around a small loop with a kink twice a period: a rock circling an
+  // empty point. Displacement amplitude (the wake contrast) is unchanged; its rate falls to the random-velocity scale.
+  vec2 pull; wakeGenerations(gc.xy + pec.xy, ${PULL_PERIODS.toFixed(1)} * uDyn.z, true, pull);
+  float pullScale = mix(0.4, 1.0, cool);
+  pec.xy += pull * pullScale;
+  // Orientation: a random rotation, tumbling slowly about a random axis. Stage 03D-R1: spin follows near-equipartition of
+  // rotational energy, so it falls with size (rate ~ 1/a): the smallest drawn particles tumble at uSpin times the orbital
+  // rate, the largest blocks at about the orbital rate, as ring-particle spin models give for metre-to-decametre bodies.
   vec4 q0 = normalize(vec4(pdraw() - 0.5, pdraw() - 0.5, pdraw() - 0.5, pdraw() - 0.5) + 1e-4);
   float sz = 2.0 * pdraw() - 1.0, sa = 6.2831853 * pdraw();
   vec3 spinAxis = vec3(sqrt(1.0 - sz * sz) * cos(sa), sqrt(1.0 - sz * sz) * sin(sa), sz);
-  float spin = uSpin * Om * (0.5 + pdraw()) * (pdraw() < 0.5 ? -1.0 : 1.0);
+  float spin = (1.0 + (uSpin - 1.0) * cool * cool) * Om * (0.5 + pdraw()) * (pdraw() < 0.5 ? -1.0 : 1.0);
   P.rot = axisAngle(spinAxis, spin * tt) * quatMat(q0);
   P.tone = pdraw();
   P.seed = vec2(pdraw(), pdraw()) * 113.0;
-  float side = 6.2831853 * pdraw();
+  float side = pdraw();
   P.bound = 1.3 * max(axes.x, max(axes.y, axes.z));
-  // Clearance: particles near the camera's path through the layer are moved out of a tube around it (illustrative).
+  vec3 p = gc + pec;
+  // Clearance (illustrative): particles near the camera's straight path through the layer are deflected out of a tube around
+  // it. Stage 03D-R1: the deflection is across the shear flow only. In the plane normal to the path, u follows the
+  // Keplerian shear (along which guiding centres move) and v is normal to it, so a guiding centre's v never changes and the
+  // side it passes on is fixed: rocks stream past above or below the path. The former radial push swung a rock around the
+  // path whenever it sheared past the axis (the second "orbit about an empty point").
   if (uClearDir.w > 0.5) {
-    vec3 v = p - uClear.xyz;
-    float along = dot(v, uClearDir.xyz);
-    vec3 perp = v - uClearDir.xyz * along;
-    float rho = length(perp), need = uClear.w + P.bound, R = 3.0 * need;
-    if (rho < R) {
-      vec3 n1 = normalize(cross(uClearDir.xyz, abs(uClearDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
-      vec3 n2 = cross(uClearDir.xyz, n1);
-      vec3 fixedSide = cos(side) * n1 + sin(side) * n2;
-      vec3 dir = normalize(mix(fixedSide, perp / max(rho, 1e-12), smoothstep(0.0, 0.5 * need, rho)) + 1e-6 * fixedSide);
-      p = uClear.xyz + uClearDir.xyz * along + dir * (need + rho * (R - need) / R);
-    }
+    vec3 D = uClearDir.xyz;
+    vec3 U = normalize(vec3(0.0, 1.0, 0.0) - D * D.y), V = cross(D, U);
+    float need = uClear.w + P.bound, R = 3.0 * need, core = 0.5 * need;
+    float vg = dot(gc - uClear.xyz, V);
+    // Peculiar motion across the flow is limited near the path so that it cannot carry a particle past the axis: v keeps
+    // the sign of its guiding centre's beyond the core, and inside the core it is the guiding centre's.
+    float pecMax = length(V.xy) * (e * 2.0 + length(pull) * pullScale) + abs(V.z) * amp + 1e-9;
+    float pv = dot(pec, V);
+    p -= V * pv * (1.0 - min(1.0, max(0.0, abs(vg) - core) / pecMax));
+    vec3 rel = p - uClear.xyz;
+    float u = dot(rel, U), v = dot(rel, V);
+    float s = abs(vg) < core ? (side < 0.5 ? -1.0 : 1.0) : sign(vg);
+    float t = s * v;                                         // at least -core
+    float lifted = t < R ? need + (t + core) * (R - need) / (R + core) : t;
+    p += V * ((s * lifted - v) * (1.0 - smoothstep(need, R, abs(u))));
   }
   P.p = p; P.a = a; P.axes = axes; P.exists = 1.0; P.bin = float(b);
   P.dist = length(p - uCamL);

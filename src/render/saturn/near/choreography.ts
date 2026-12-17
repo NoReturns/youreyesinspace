@@ -3,7 +3,8 @@
  * the observation length and the presentation clock, in the corridor's local frame (km): x radially outward, y prograde, z north.
  *
  * Path: from 40,000 km out and above, an exponential approach that slows to the treatment's glide speed; a straight glide
- * through the layer at constant speed (the clearance line); an exponential retreat below the rings, looking back up at them.
+ * through the layer at constant speed (the clearance line); an exponential retreat below the rings, looking back up at them,
+ * that eases to rest at its end (Stage 03D-R1).
  * Camera direction is halfway between Saturn and the direction of travel, turning to look back up at the rings once below.
  */
 import type { Treatment } from './treatments';
@@ -24,6 +25,23 @@ const E_IN = 30 * DEG, E_OUT = 50 * DEG;
 
 export interface PathPlan { total: number; tMid: number; glide: number; tauIn: number; tauOut: number; sigmaG: number }
 
+/**
+ * Stage 03D-R1: the retreat eases to rest over its last EASE_OUT seconds instead of stopping at full speed. Its clock is warped,
+ * g' = 1 - smoothstep, so speed and acceleration both reach zero at the end, and tauOut is solved for the shortened clock so
+ * the retreat still ends 30,000 km out.
+ */
+export const EASE_OUT = 14;
+function retreatClock(x: number, span: number): number {
+  const start = span - EASE_OUT;
+  if (x <= start) return x;
+  const u = Math.min(1, (x - start) / EASE_OUT);
+  return start + EASE_OUT * (u - u * u * u + u * u * u * u / 2);
+}
+const retreatRate = (x: number, span: number) => {
+  const u = Math.min(1, Math.max(0, (x - (span - EASE_OUT)) / EASE_OUT));
+  return 1 - u * u * (3 - 2 * u);
+};
+
 function solveTau(distance: number, v: number, span: number): number {
   // distance = v tau (exp(span / tau) - 1): bisection on log tau.
   let lo = 0.05, hi = span;
@@ -40,7 +58,7 @@ export function planPath(t: Treatment, observation = 240): PathPlan {
   const tMid = 0.52 * total;
   const sigmaG = t.speed * glide / 2;
   const tauIn = solveTau(START - sigmaG, t.speed, tMid - glide / 2);
-  const tauOut = solveTau(END - sigmaG, t.speed, total - tMid - glide / 2);
+  const tauOut = solveTau(END - sigmaG, t.speed, total - tMid - glide / 2 - EASE_OUT / 2);
   return { total, tMid, glide, tauIn, tauOut, sigmaG };
 }
 
@@ -49,8 +67,8 @@ export function pathSigma(plan: PathPlan, t: Treatment, time: number): [number, 
   const v = t.speed, d = time - plan.tMid;
   if (Math.abs(d) <= plan.glide / 2) return [-v * d, v];
   if (d < 0) { const x = -d - plan.glide / 2; return [plan.sigmaG + v * plan.tauIn * Math.expm1(x / plan.tauIn), v * Math.exp(x / plan.tauIn)]; }
-  const x = d - plan.glide / 2;
-  return [-(plan.sigmaG + v * plan.tauOut * Math.expm1(x / plan.tauOut)), v * Math.exp(x / plan.tauOut)];
+  const span = plan.total - plan.tMid - plan.glide / 2, x = d - plan.glide / 2, g = retreatClock(x, span);
+  return [-(plan.sigmaG + v * plan.tauOut * Math.expm1(g / plan.tauOut)), v * Math.exp(g / plan.tauOut) * retreatRate(x, span)];
 }
 
 const smoother = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * c * (c * (6 * c - 15) + 10); };

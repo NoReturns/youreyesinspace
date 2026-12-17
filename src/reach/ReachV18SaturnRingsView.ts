@@ -101,6 +101,7 @@ export class ReachV18SaturnRingsView {
       // Back to the view's own globe material and rings, if the view lives on.
       if (this.view.surface) this.view.surface.material = this.view.surfaceMat!;
       this.view.ringsReplaced = false;
+      this.view.shellHidden = false;
     }
     this.rings?.dispose(false);
     this.textures?.dispose();
@@ -129,6 +130,8 @@ export class ReachV18SaturnRingsView {
         this.engine.scene.add(rings.group);
         view.surface!.material = globe;
         view.ringsReplaced = true;
+        // The spherical atmosphere shell around the oblate globe read as a second, detached halo (Stage 03D-R1).
+        view.shellHidden = true;
         this.ringsReady = true;
       });
     } catch (error) {

@@ -41,7 +41,8 @@ export interface Treatment {
   speed: number; glide: number; clearance: number;
   /** Acceleration of local orbital dynamics (shear, epicycles, vertical oscillation, wake renewal) over real time. */
   dynamics: number;
-  /** Particle tumbling: rate in units of the (accelerated) orbital frequency. */
+  /** Particle tumbling of the smallest drawn particles, in units of the (accelerated) orbital frequency. Larger particles tumble
+   *  more slowly (rate ~ 1/a, near-equipartition), down to about the orbital rate for the largest (Stage 03D-R1). */
   spin: number;
   /** Short statement for the card. */
   disclosure: string;
@@ -140,6 +141,13 @@ export function blockFor(bin: Bin, distance: number): [number, number, number] {
 }
 /** Instances of a block. */
 export const blockInstances = (b: [number, number, number]) => (2 * b[0] + 1) * (2 * b[1] + 1) * b[2] * SLOTS;
+
+/**
+ * Particles follow the wake generations on this many renewal periods of the unresolved layer, with eased weights
+ * (Stage 03D-R1, SAT-02): the same contrast, gathered and released at about the layer's random-velocity scale instead of
+ * looping around each guiding centre every renewal.
+ */
+export const PULL_PERIODS = 3;
 
 /** Wake renewal period (s): the pattern is advected by the (accelerated) shear until it has turned by 0.35 rad, then renewed. */
 export function wakePeriod(t: Treatment): number { return 0.35 / (1.5 * CORRIDOR_OMEGA * t.dynamics); }

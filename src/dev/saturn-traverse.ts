@@ -13,6 +13,7 @@ import { patchGlobeShadow, RingTextures, SaturnRings } from '../render/saturn/Sa
 import { RingTraversal } from '../render/saturn/near/RingTraversal';
 import { CORRIDOR, CORRIDOR_OMEGA, TREATMENTS, type TreatmentId } from '../render/saturn/near/treatments';
 import { pathPose, planPath } from '../render/saturn/near/choreography';
+import { saturnRingsDriftAngle } from '../reach/ReachV18Saturn';
 import type { ReachPanoramaContract } from '../reach/ReachPanorama';
 
 const params = new URLSearchParams(location.search);
@@ -119,7 +120,11 @@ function applyForce(): void {
 }
 build(swarms);
 
-const plan = planPath(treatment, Number(params.get('observation') ?? '240'));
+// Stage 03D-R1: the production plan (the 240 s sequence) and an observation of any length: after the sequence the camera
+// drifts (saturnRingsDriftAngle) until the observation ends, then the fixture loops. The observation no longer stretches the
+// choreography.
+const plan = planPath(treatment, 240);
+let observation = Math.max(240, Number(params.get('observation') ?? '240'));
 const card = document.getElementById('card')!;
 const PHASE: Record<string, string> = {
   approach: 'Approaching the A ring', descent: 'Descending into the ring plane', within: 'Within the ring plane',
@@ -158,8 +163,15 @@ function place(t: number): void {
   const L = (v: number[]) => [c * v[0] - s * v[1], v[2], -s * v[0] - c * v[1]];
   const cl = p.camera, cr = L(cl);
   _ring.set(CORRIDOR.r0 * c + cr[0], cr[1], -CORRIDOR.r0 * s + cr[2]);
-  _camW.copy(_ring).applyMatrix3(_basis);
   const f = L(p.forward), u = L(p.up);
+  // Stage 03D-R1: the production drift about Saturn's pole after the sequence (prograde: a right-handed turn about ring y).
+  const drift = override || params.get('drift') === '0' ? 0 : saturnRingsDriftAngle(t);
+  if (drift > 0) {
+    const dc = Math.cos(drift), ds = Math.sin(drift), turn = (v: number[]) => [v[0] * dc + v[2] * ds, v[1], -v[0] * ds + v[2] * dc];
+    const r = turn([_ring.x, _ring.y, _ring.z]); _ring.set(r[0], r[1], r[2]);
+    f.splice(0, 3, ...turn(f)); u.splice(0, 3, ...turn(u));
+  }
+  _camW.copy(_ring).applyMatrix3(_basis);
   _fw.set(f[0], f[1], f[2]).applyMatrix3(_basis);
   _up.set(u[0], u[1], u[2]).applyMatrix3(_basis);
   _sun.set(Math.cos(SUN_ELEVATION), Math.sin(SUN_ELEVATION), 0).applyMatrix3(_basis).multiplyScalar(SUN_DISTANCE);
@@ -187,7 +199,7 @@ function frame(now: number): void {
   if (intervals.length > 20_000) intervals.splice(0, 10_000);
   last = now;
   const begin = performance.now();
-  place(hold ? heldAt : (heldAt + (now - clockStart) / 1000) % plan.total);
+  place(hold ? heldAt : (heldAt + (now - clockStart) / 1000) % observation);
   engine.render();
   cpuTotal += performance.now() - begin;
   cpuFrames++;
@@ -216,7 +228,7 @@ const api = {
       allocation: { ...rings.allocation(), ...(corridor?.allocation() ?? {}) }, current,
       backend: (() => { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
         return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })(),
-      size: [engine.width, engine.height, engine.pixelRatio], observation: plan.total,
+      size: [engine.width, engine.height, engine.pixelRatio], observation, sequence: plan.total,
     };
   },
   resetStats() { intervals.length = 0; cpuTotal = 0; cpuFrames = 0; last = 0; return true; },
@@ -248,7 +260,7 @@ async function start(): Promise<void> {
       const config = await (await fetch('/__reach_timing/config.json', { cache: 'no-store' })).json();
       for (const set of Object.values(config.ruleSets ?? {}) as { destinationOverrides?: Record<string, { observationSeconds?: number[] }> }[]) {
         const o = set.destinationOverrides?.saturn?.observationSeconds?.[0];
-        if (typeof o === 'number') Object.assign(plan, planPath(treatment, o));
+        if (typeof o === 'number') observation = Math.max(240, o);
       }
     } catch { /* default observation */ }
   }
