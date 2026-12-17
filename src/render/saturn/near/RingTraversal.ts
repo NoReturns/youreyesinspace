@@ -216,10 +216,11 @@ export class RingTraversal {
    * Place the corridor for a frame. `cameraRing` is the camera relative to Saturn's centre in the ring frame (x, pole, z) in
    * double precision; `poleBasis` maps the ring frame to world; `sunRel` is the Sun relative to the camera (world);
    * `anchorAzimuth0` the anchor's ring-frame azimuth at time zero (it co-orbits at the Keplerian rate of its radius).
-   * The S1 rings must have been updated for the same frame first.
+   * The S1 rings must have been updated for the same frame first. `side` is +1 when the glide descends from the north face
+   * (the accepted fixture) and -1 when it is mirrored to descend from the south face (Stage 03D, the Sun south of the rings).
    */
   update(cameraRing: Vector3, poleBasis: Matrix3, sunRel: Vector3, seconds: number, anchorAzimuth0: number, sectorAzimuth: number,
-    glide: boolean): void {
+    glide: boolean, side: 1 | -1 = 1): void {
     const u = this.uniforms;
     const phi = this.anchorAzimuth = (anchorAzimuth0 + CORRIDOR_OMEGA * seconds) % (2 * Math.PI);
     const c = Math.cos(phi), s = Math.sin(phi);
@@ -260,7 +261,7 @@ export class RingTraversal {
     u.uThick.value = 1 - smooth(20 * H, 200 * H, above);
     (u.uClearDir.value as Vector4).w = glide ? 1 : 0;
     const g = this.treatment.glide, yaw = 18 * Math.PI / 180;
-    (u.uClearDir.value as Vector4).set(Math.cos(g) * Math.cos(yaw), -Math.cos(g) * Math.sin(yaw), Math.sin(g), glide ? 1 : 0);
+    (u.uClearDir.value as Vector4).set(Math.cos(g) * Math.cos(yaw), -Math.cos(g) * Math.sin(yaw), side * Math.sin(g), glide ? 1 : 0);
     // Resolved levels only near the layer.
     this.particles.visible = above < this.maxResolve * 1.05 && u.uForce.value.x < 0.5;
     this.fragments.visible = above < this.maxMesh * 1.05 && u.uForce.value.x < 0.5;

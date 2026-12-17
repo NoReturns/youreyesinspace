@@ -214,6 +214,11 @@ export class BodyView {
   atmosphereMat?: ShaderMaterial;
   rings?: Mesh;
   ringsMat?: ShaderMaterial;
+  /**
+   * Another renderer draws this body's rings (Stage 03D Saturn integration). The annulus stays hidden; the ring uniforms
+   * stay set so the globe's ring shadow, which that renderer re-points to its own tables, still runs.
+   */
+  ringsReplaced = false;
   corona?: Mesh;
   coronaMat?: ShaderMaterial;
   /** procedural (primitive-built) model whose GPU resources belong to this view */
@@ -722,7 +727,7 @@ export class BodyView {
     _v.copy(sunPos).sub(camPos);
 
     const ringsOn = !!this.rings && settings.rings;
-    if (this.rings) this.rings.visible = ringsOn;
+    if (this.rings) this.rings.visible = ringsOn && !this.ringsReplaced;
     if (this.clouds) {
       // ease the deck in/out over ~2.5 s of real time
       const now = performance.now();

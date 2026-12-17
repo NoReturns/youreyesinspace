@@ -23,7 +23,7 @@ const empty = (add: Append) => add(0, 0, 0, .0001, 0, 0, 0, 0, 0);
 export const reachV17Samples: Record<ReachV17Encounter, (add: Append, rng: Rng) => void> =
   { ...reachV17Stage1Samples, ...reachV17Stage2Samples, hh211: empty, ss433: empty, epsaur: empty, arrokoth: empty, comet67p: empty,
     radcliffe: empty, threec75: empty, j1531: empty, africa: empty, slug: empty,
-    wd1856: empty, trappist1: empty, kepler16: empty, didymos: empty, hyperion: empty, chariklo: empty, atlas3i: empty };
+    wd1856: empty, trappist1: empty, kepler16: empty, didymos: empty, hyperion: empty, chariklo: empty, atlas3i: empty, 'saturn-rings': empty };
 export const makeReachV17Layers = (id: ReachV17Encounter, shared: FrameUniforms): ShaderMaterial[] =>
   isReachV18Batch1Encounter(id) ? makeReachV18Batch1Materials(id, shared) : isReachV17Stage1Encounter(id) ? makeReachV17Materials(id, shared) : isReachBodyEncounter(id) ? []
     : isReachV17Stage3Encounter(id) ? makeReachV17Stage3Materials(id, shared)

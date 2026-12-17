@@ -101,6 +101,15 @@ function powerMoment(lo: number, hi: number, q: number, k: number): number {
 /** Share of the optical depth in material smaller than aMin (never drawn individually). */
 export const fineShare = (t: Treatment) => powerMoment(t.aFine, t.aMin, t.q, 2) / powerMoment(t.aFine, t.aMax, t.q, 2);
 
+/**
+ * Mean projected area of the drawn particle shapes over the equal-volume sphere's (Stage 03D, SAT-04). By Cauchy's formula a
+ * convex body's mean projected area over random orientations is a quarter of its surface area; for the triaxial shapes of
+ * particleAt (axes 1 : U(0.68, 0.95) : U(0.46, 0.76), equal volume) the mean is 1.0415 (Monte Carlo, Thomsen's area formula).
+ * Slots are filled that much less often and each particle is lit that much more, so transmission matches the unresolved layer
+ * it replaces while radiance (area times brightness) is unchanged. The particle grid and identities are unchanged.
+ */
+export const SHAPE_AREA = 1.0415;
+
 /** Size bins (factor 2 in radius) of a treatment, at optical depth tau. Deterministic in the treatment alone. */
 export function binsFor(t: Treatment, tau = CORRIDOR_TAU): Bin[] {
   const bins: Bin[] = [];
@@ -115,7 +124,7 @@ export function binsFor(t: Treatment, tau = CORRIDOR_TAU): Bin[] {
     const layers = cube < t.thickness / 2 ? Math.max(1, Math.round(t.thickness / cube)) : 1;
     const cellHeight = t.thickness / layers;
     const cell = Math.sqrt(PER_CELL / (density * cellHeight));
-    const occupancy = Math.min(1, density * cell * cell * cellHeight / SLOTS);
+    const occupancy = Math.min(1, density * cell * cell * cellHeight / SLOTS / SHAPE_AREA);
     const mid = Math.sqrt(lo * hi);
     bins.push({ aLo: lo, aHi: hi, share, meanA2, density, cell, layers, cellHeight, occupancy,
       resolve: 2 * mid / (RESOLVE_PX * THETA_REF), mesh: 2 * mid / (MESH_PX * THETA_REF) });

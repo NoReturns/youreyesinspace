@@ -7,12 +7,14 @@ import { isReachV18Batch2Encounter, REACH_V18_BATCH2_IDS, REACH_V18_BATCH2_INFO,
   type ReachV18Batch2Encounter } from './ReachV18Batch2';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
 import { REACH_V18_COMA_PLACEMENTS, REACH_V18_COMA_STOP } from './ReachV18Coma';
+import { REACH_V18_SATURN_STOP, SATURN_RINGS_ENCOUNTER, saturnRingsTurnRate } from './ReachV18Saturn';
 
 /** What the isolated V18 batches and optional Coma add to the voyage. Empty in an ordinary build. */
 export const V18_STOPS = [
   ...(REACH_V18_BATCH1 ? REACH_V18_BATCH1_STOPS : []),
   ...(REACH_V18_BATCH2 ? REACH_V18_BATCH2_STOPS : []),
   ...(REACH_V18_COMA_STOP ? [REACH_V18_COMA_STOP] : []),
+  ...(REACH_V18_BATCH2 && REACH_V18_SATURN_STOP ? [REACH_V18_SATURN_STOP] : []),
 ];
 export const V18_PLACEMENTS = [
   ...(REACH_V18_BATCH1 ? v18Placements : []),
@@ -45,6 +47,7 @@ export function v18BodyClock(motion: string | undefined, seconds: number | undef
 }
 /** How fast the camera turns about the pole, in radians per second, so a departure can ease it out. */
 export function v18BodyTurnRate(id: ReachV18Batch2Encounter, toSun: Vector3, toParent: Vector3, seconds: number): number {
+  if (id === SATURN_RINGS_ENCOUNTER) return saturnRingsTurnRate(toSun, seconds);
   const a = v18BodyPose(id, toSun, toParent, seconds).eye, b = v18BodyPose(id, toSun, toParent, seconds + .05).eye;
   return Math.atan2(b.x * a.z - b.z * a.x, b.x * a.x + b.z * a.z) / .05;
 }

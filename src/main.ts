@@ -27,6 +27,7 @@ import { REACH_LOCAL_ROUTE_ID } from './reach/ReachNavigation';
 import { renewV18Orbits, v18BodyState, type ReachV18Batch2Encounter } from './reach/ReachV18Batch2';
 import { REACH_V18_BATCH2 } from './reach/ReachV18Batch2Flag';
 import { isReachBodyEncounter, V18_STOPS, v18BodyClock } from './reach/ReachV18Registry';
+import { reachNavigationAnchorId } from './reach/ReachV18Saturn';
 import { V18_CLOCK_LEAD } from './reach/ReachV18Batch1';
 import { localProductionTiming } from './reach/ReachExpeditionTiming';
 import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
@@ -78,6 +79,9 @@ import { useComaSurveyPopulation } from './reach/survey/SurveyComaMotion';
 import type { ReachSurveyEncounter } from './reach/survey/ReachSurveyEncounterView';
 import { REACH_V18_INTEGRATION_CANDIDATE } from './reach/ReachV18IntegrationGate';
 import { StellarPhotosphereHost } from './render/stellar/StellarPhotosphereHost';
+import { REACH_V18_INTEGRATION_SATURN } from './reach/ReachV18SaturnFlag';
+import { ReachV18SaturnRingsView } from './reach/ReachV18SaturnRingsView';
+import { SATURN_RINGS_ENCOUNTER } from './reach/ReachV18Saturn';
 import { effectiveStarPresentation, stellarPhotosphereBinding } from './reach/ReachStellarPhotosphereIntegration';
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
 import { applyNearEarth, captureNearEarth } from './reach/ReachNearEarthPlacement';
@@ -174,7 +178,7 @@ if (reachTimingArrival && reachEndpointReview !== null
 // Authored review can use the D-H route's existing compatibility geometry for an uncalibrated stop.
 if (pilotToken !== null && (!REACH_ASTRONOMICAL_PILOT || !pilotDestination
   || !((REACH_LONG_EPHEMERIS ? REACH_CONSOLIDATED_CATALOGUE : REACH_EXTENDED_CATALOGUE).has(pilotDestination.id)
-    || solarEphemeris?.has(pilotDestination.id)
+    || solarEphemeris?.has(reachNavigationAnchorId(pilotDestination.id))
     || (pilotReviewRecipe && reachEndpointReview === recipeKey(pilotReviewRecipe)))))
   throw new Error('Select a calibrated destination token');
 const reachTurnaroundTest = reachTestPreview !== null && REACH_V14_TURNAROUND_REVIEWS.has(reachTestPreview);
@@ -364,6 +368,8 @@ class App implements UIHost {
   private lensingStopsCache: ReadonlySet<string> | null = null;
   private stellarProgramsRequested = false;
   private stellarPhotosphereHost: StellarPhotosphereHost | null = null;
+  /** Stage 03D: Saturn's reconstructed rings and the A-ring traversal (integration candidate only). */
+  private saturnRings: ReachV18SaturnRingsView | null = null;
   /** System whose stellar measured override is set for an integrated photosphere visit. */
   private stellarMeasuredSystem: string | null = null;
   /** Integration diagnostics: frames actually rendered and the state they were rendered with. */
@@ -407,6 +413,7 @@ class App implements UIHost {
     this.engine = new Engine(sceneCanvas,
       this.projectionMode === 'cylindrical' ? this.panorama! : undefined);
     if (REACH_V18_INTEGRATION_CANDIDATE) this.stellarPhotosphereHost = new StellarPhotosphereHost(this.engine);
+    if (REACH_V18_INTEGRATION_SATURN) this.saturnRings = new ReachV18SaturnRingsView(this.engine);
     initializeSpacecraftModelLoader(this.engine.renderer, REACH_MODE);
     if (this.panorama && this.projectionMode === 'rectilinear') this.engine.setPanorama(this.panorama);
     const scene = this.engine.scene;
@@ -736,6 +743,7 @@ class App implements UIHost {
             measuredSystem: this.stellarMeasuredSystem,
           } : null,
           survey: this.surveyEncounterView?.status ?? null,
+          saturn: this.saturnRings?.status ?? null,
         };
       },
       configurable: false,
@@ -2095,6 +2103,8 @@ class App implements UIHost {
       fill: this.fillOut.size ? this.fillOut : null,
       ghost: g ? { id: g.body.id, alpha: g.alpha * g.alpha * (3 - 2 * g.alpha) } : null,
     });
+    this.saturnRings?.update(this.bodies.byId.get('saturn'), { camPos, sunPos: star.position, sunColor: this.sunColor, rings: s.rings,
+      simSeconds: this.time.t, encounterSeconds: bodyClock?.id === SATURN_RINGS_ENCOUNTER ? bodyClock.seconds : null });
     this.surfacePreview?.render(this.bodies.byId.get('mars'), this.bodies.byId.get('perseverance'));
     const eligibleMeshes = this.arrivalTrace && this.universe.current.starId === 'c64548'
       ? this.bodies.views.filter((view) => view.meshVisible).map((view) => view.body.id).join(',') : '';
@@ -2587,7 +2597,7 @@ class App implements UIHost {
         ? this.projectScenePoint(camPos.clone().add(this.universe.current.origin).normalize().multiplyScalar(-1e11)) : undefined;
       const wallUtcMs = Date.now();
       const solarRanges = solarEphemeris && observation
-        ? solarEphemeris.cardRows(observation.stop.id, reachUtcMsToJdTdb(wallUtcMs, REACH_LONG_EPHEMERIS), wallUtcMs)
+        ? solarEphemeris.cardRows(reachNavigationAnchorId(observation.stop.id), reachUtcMsToJdTdb(wallUtcMs, REACH_LONG_EPHEMERIS), wallUtcMs)
         : undefined;
       this.ui.updateReachInfo(body ?? null, target?.kind === 'star' && body ? target.starId : null,
         placement, opacity, landmarkIndex >= 0 ? landmarkIndex : null, galaxyIndex,

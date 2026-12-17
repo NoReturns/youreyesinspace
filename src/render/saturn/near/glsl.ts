@@ -5,6 +5,7 @@
  * computed relative to the camera in that frame, so metre-scale particles keep full float precision.
  */
 import { CHUNK, LIGHT, WAKE_CANT } from '../SaturnRings';
+import { SHAPE_AREA } from './treatments';
 
 const WN = `vec2(${Math.cos(WAKE_CANT).toFixed(6)}, ${Math.sin(WAKE_CANT).toFixed(6)})`;
 
@@ -154,11 +155,14 @@ vec4 hazeMarch(vec3 c, vec3 d, float ta, float tb, int n, bool detail) {
     vec2 at = vec2(satU(pa.x), 0.5);
     if (at.x <= 0.0 || at.x >= 1.0) continue;
     float foot = tm * uPixel;
-    float lod = log2(max(max(foot, dt * length(d.xy)) / uKmTexel, 1.0));
+    // Horizontal span this sample stands for: its pixel footprint or its step along the ray, whichever is larger. Structure
+    // finer than that fades to its mean, so sparse samples of the wakes cannot alias into moving moire (Stage 03D, SAT-01).
+    float sampleKm = max(foot, dt * length(d.xy));
+    float lod = log2(max(sampleKm / uKmTexel, 1.0));
     vec4 ta4 = textureLod(uSatT0, at, lod), tb4 = textureLod(uSatT1, at, lod);
     float tau = -satLogT(ta4, tb4, 1.0);
     float keep = 1.0 - uL1.x * l1Weight(pa.x, pa.y, foot);
-    float tauL = tau * keep * (detail ? fineDensity(p.xy, foot) : 1.0);
+    float tauL = tau * keep * (detail ? fineDensity(p.xy, sampleKm) : 1.0);
     float kappa = tauL / uH * (1.0 - resolvedShare(tm));
     float depthSun = clamp((0.5 * uH - p.z * side) / uH, 0.0, 1.0);
     float Tsun = exp(-tauL * depthSun / mu0);
@@ -248,16 +252,22 @@ Particle particleAt(int id) {
   float a = pow(pow(A.x, e1) + ua * (pow(A.y, e1) - pow(A.x, e1)), 1.0 / e1);
   float sb = 0.68 + 0.27 * pdraw(), sc = 0.46 + 0.3 * pdraw();
   vec3 axes = vec3(1.0, sb, sc) * a / pow(sb * sc, 1.0 / 3.0);
-  // Epicycle and vertical oscillation (Hill's equations), on the accelerated local clock.
-  float e = 0.25 * uH * pdraw(), pe = 6.2831853 * pdraw(), pz = 6.2831853 * pdraw();
+  // Epicycle and vertical oscillation (Hill's equations), on the accelerated local clock. Larger particles are dynamically
+  // cooler (smaller random velocities, as in the rings' near-equipartition), so their epicycles shrink with size: on the 60x
+  // clock a full-size epicycle reads as a large fragment orbiting a point (Stage 03D, SAT-02). cool is 1 for the smallest
+  // drawn sizes and falls as 1/sqrt(a) above 2 m, to about a quarter at 29 m.
+  float cool = min(1.0, sqrt(0.002 / max(a, 1e-6)));
+  float e = 0.25 * uH * cool * pdraw(), pe = 6.2831853 * pdraw(), pz = 6.2831853 * pdraw();
   float z0, amp;
   // Nearly uniform through the thickness, as the unresolved layer (and the S1 sheet) assume: mean heights spread over
   // +-0.4 H and a vertical oscillation of 0.1 H.
-  if (layers > 1.5) { z0 = -0.4 * uH + (float(iz) + u3) * ch * 0.8; amp = min(0.1 * uH, 0.4 * ch); }
-  else { z0 = (u3 - 0.5) * 0.8 * uH; amp = 0.1 * uH; }
+  if (layers > 1.5) { z0 = -0.4 * uH + (float(iz) + u3) * ch * 0.8; amp = min(0.1 * uH, 0.4 * ch) * cool; }
+  else { z0 = (u3 - 0.5) * 0.8 * uH; amp = 0.1 * uH * cool; }
   vec3 p = vec3(x0 + e * cos(pe + Om * tt), y0 - 1.5 * Om * x0 * tt - 2.0 * e * sin(pe + Om * tt), z0 + amp * sin(pz + Om * tt));
+  // The wakes gather particles of every size, but the pull drifts as the wakes shear and renew: on the largest fragments
+  // that drift reads as a loop, so it is softened with the epicycle (SAT-02).
   vec2 pull; wakeDensity(p.xy, pull);
-  p.xy += pull;
+  p.xy += pull * mix(0.4, 1.0, cool);
   // Orientation: a random rotation, tumbling slowly about a random axis.
   vec4 q0 = normalize(vec4(pdraw() - 0.5, pdraw() - 0.5, pdraw() - 0.5, pdraw() - 0.5) + 1e-4);
   float sz = 2.0 * pdraw() - 1.0, sa = 6.2831853 * pdraw();
@@ -323,7 +333,8 @@ void particleLight(Particle P, out vec4 light, out vec3 tint) {
   // Diffuse light varies as (0.55 + 0.45 n.z) toward the Sun's side; divided by its mean over the disc seen from here, so a
   // particle averages to the haze it replaces.
   float seen = 0.55 + 0.3 * V.z * side;
-  light = vec4(uGain * resp * colour.a * norm * lit * shade * uDev.z, uGain * resp * M / seen * uDev.y, side, 0.0);
+  // SHAPE_AREA: slots are filled less often by the shapes' extra projected area, and each particle is lit that much more (SAT-04).
+  light = vec4(uGain * resp * colour.a * norm * lit * shade * uDev.z, uGain * resp * M / seen * uDev.y, side, 0.0) * vec4(vec2(${SHAPE_AREA.toFixed(4)}), 1.0, 1.0);
 }
 // Shade a surface point with normal n (local), including the haze between it and the camera (fog: rgb radiance, a transmission).
 vec3 particleColour(vec3 n, vec4 light, vec3 tint, vec4 fog) {
@@ -331,8 +342,14 @@ vec3 particleColour(vec3 n, vec4 light, vec3 tint, vec4 fog) {
   float diffuse = light.y * (0.55 + 0.45 * n.z * light.z);
   return tint * (direct + diffuse) * fog.a + fog.rgb;
 }
-// Cheap 3D value noise for surface relief.
-float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+// Cheap 3D value noise for surface relief. Lattice values from an integer hash: the earlier fract-of-products hash was
+// quasi-periodic, so the same blocky pattern recurred on every fragment's relief and shape (Stage 03D, SAT-01).
+float h3(vec3 p) {
+  uvec3 q = uvec3(ivec3(floor(p)) + 32768);
+  uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2798796415u;
+  h = (h ^ (h >> 16)) * 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
+  return float(h >> 8) / 16777216.0;
+}
 float n3(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
@@ -409,7 +426,8 @@ void main() {
     float az = atan(P.y, uR0 + P.x), pixelKm = tp * perPixel;
     float l1 = l1Weight(r, az, pixelKm);
     float inS1 = sectorWeight(r, wrapAngle(az - uSectorRel)) * scaleWeight(pixelKm);
-    float keep = (1.0 - uL1.x * (inS1 + l1)) * fineDensity(P.xy, tp * uPixel / max(abs(d.z), 0.02));
+    // Fine structure is filtered over the pixel's whole slanted footprint, down to grazing views (Stage 03D, SAT-01).
+    float keep = (1.0 - uL1.x * (inS1 + l1)) * fineDensity(P.xy, tp * uPixel / max(abs(d.z), 1e-4));
     vec2 gd = vec2(r, r * az) / uL1.y;
     vec2 gp = vec2(dot(gd, vec2(${Math.sin(WAKE_CANT).toFixed(4)}, ${(-Math.cos(WAKE_CANT)).toFixed(4)})) / 1.15, dot(gd, vec2(${Math.cos(WAKE_CANT).toFixed(4)}, ${Math.sin(WAKE_CANT).toFixed(4)})) / 0.62);
     float grain = (grainNoise(gp * 0.9) - 0.5) + 0.6 * (grainNoise(gp * 2.1 + 17.0) - 0.5);

@@ -4,6 +4,7 @@ import { REACH_V18_BATCH1 } from './ReachV18Batch1Flag';
 import { REACH_V18_BATCH2 } from './ReachV18Batch2Flag';
 import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 import { REACH_V18_INTEGRATION_COMA } from './ReachV18ComaFlag';
+import { REACH_V18_INTEGRATION_SATURN } from './ReachV18SaturnFlag';
 
 declare const __REACH_V18_INTEGRATION_CANDIDATE__: boolean | undefined;
 
@@ -15,8 +16,9 @@ export const REACH_V18_INTEGRATION_CANDIDATE: boolean =
 export const REACH_V18_INTEGRATION_SUCCESSOR_ACTIVE: boolean =
   REACH_V18_BATCH1 && REACH_V18_BATCH2 && REACH_V18_BATCH3;
 
-/** Closed Batches 1–3 insertions only. Coma (+1) when integration coma flag is enabled and DESI-only pack ships. */
-export const REACH_V18_SUCCESSOR_STOP_COUNT: number = 250 + 7 + (REACH_V18_INTEGRATION_COMA ? 1 : 0);
+/** Closed Batches 1–3 insertions only. Coma (+1) when integration coma flag is enabled and DESI-only pack ships;
+ * Saturn's A-ring traversal (+1) when the Stage 03D flag is enabled. */
+export const REACH_V18_SUCCESSOR_STOP_COUNT: number = 250 + 7 + (REACH_V18_INTEGRATION_COMA ? 1 : 0) + (REACH_V18_INTEGRATION_SATURN ? 1 : 0);
 
 export const REACH_V18_INTEGRATION_ITINERARY_VERSION = 10;
 

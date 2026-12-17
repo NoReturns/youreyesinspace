@@ -9,6 +9,9 @@ import { REACH_V18_BATCH3_INFO, REACH_V18_BATCH3_SCENES, renewAtlasPath, v18Batc
 import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 import { orbitAt, systemPose, systemWorldPose, type Orbit, type SystemPath } from './ReachV18Systems';
 import { Tumble } from './ReachV18Tumble';
+import { REACH_V18_SATURN_INFO, REACH_V18_SATURN_PLACEMENTS, SATURN_RINGS_ENCOUNTER, SATURN_RINGS_LEAVES, saturnRingsPole,
+  saturnRingsPose } from './ReachV18Saturn';
+import { REACH_V18_INTEGRATION_SATURN } from './ReachV18SaturnFlag';
 
 /**
  * V18 Batch 2: three small worlds of the Solar System, drawn at true size in their true places. Sources and
@@ -214,17 +217,22 @@ const batch2Info = {
   reconstructed: string; artistic: string; scale: string; hold: number; motion: [string, string] }>;
 
 // The isolated Batch 3 build adds 3I/ATLAS to the same body scenes. Every other build holds the three Batch 2 scenes only.
-const info = (REACH_V18_BATCH3 ? { ...batch2Info, ...REACH_V18_BATCH3_INFO } : batch2Info) as typeof batch2Info & typeof REACH_V18_BATCH3_INFO;
+// The Stage 03D integration build adds Saturn's A-ring traversal, whose subject is Saturn itself (no scene of its own).
+const info = { ...batch2Info, ...(REACH_V18_BATCH3 ? REACH_V18_BATCH3_INFO : {}), ...(REACH_V18_INTEGRATION_SATURN ? REACH_V18_SATURN_INFO : {}) } as
+  typeof batch2Info & typeof REACH_V18_BATCH3_INFO & typeof REACH_V18_SATURN_INFO;
+const isSaturnRings = (id: string): id is typeof SATURN_RINGS_ENCOUNTER => REACH_V18_INTEGRATION_SATURN && id === SATURN_RINGS_ENCOUNTER;
 const scenes = (REACH_V18_BATCH3 ? { ...batch2Scenes, ...REACH_V18_BATCH3_SCENES } : batch2Scenes) as Record<keyof typeof info, BodyScene>;
 export type ReachV18Batch2Encounter = keyof typeof info;
 export const REACH_V18_BATCH2_INFO = info;
 export const REACH_V18_BATCH2_IDS = Object.keys(info) as ReachV18Batch2Encounter[];
 export const isReachV18Batch2Encounter = (id: string | undefined): id is ReachV18Batch2Encounter => id !== undefined && Object.hasOwn(info, id);
 /** Tokens follow this order. */
-export const REACH_V18_BATCH2_STOPS: readonly ReachStop[] = REACH_V18_BATCH2_IDS.map(id => ({
+/** Saturn's A ring is not listed here: its stop comes last of all V18 stops (ReachV18Registry), so earlier tokens keep their numbers. */
+export const REACH_V18_BATCH2_STOPS: readonly ReachStop[] = REACH_V18_BATCH2_IDS.filter(id => !isSaturnRings(id)).map(id => ({
   id, label: info[id].name, profile: 'small', developerEncounter: id }));
-/** Catalogue records, present only in the isolated build. */
-export const REACH_V18_BATCH2_BODIES: readonly BodyData[] = REACH_V18_BATCH2 ? REACH_V18_BATCH2_IDS.map(id => scenes[id].data) : [];
+/** Catalogue records, present only in the isolated build. Saturn's rings add none: their subject is Saturn. */
+export const REACH_V18_BATCH2_BODIES: readonly BodyData[] = REACH_V18_BATCH2
+  ? REACH_V18_BATCH2_IDS.filter(id => !isSaturnRings(id)).map(id => scenes[id].data) : [];
 const GM_SUN = 132712440041.28, GM_SATURN = 37931206.23; // km3/s2, of JPL DE440 and NAIF sat441
 /**
  * Fit the orbit of each body to the ephemeris for the day of `jd`. Titan keeps bending Hyperion's orbit, so one
@@ -257,16 +265,18 @@ export const v18Batch2Placements: readonly { readonly before: string; readonly i
   { before: 'titan', ids: ['hyperion'], after: 'iapetus' },
   { before: 'halley', ids: ['chariklo'], after: 'uranus' },
   ...(REACH_V18_BATCH3 ? v18Batch3Placements : []),
+  ...REACH_V18_SATURN_PLACEMENTS,
 ];
 
 /** Scene axes: the pole, and the Sun's direction laid into the plane. */
 export function v18BodyAxes(id: ReachV18Batch2Encounter, toSun: Vector3) {
-  const up = poleToScene(scenes[id].pole);
+  const up = isSaturnRings(id) ? saturnRingsPole(toSun) : poleToScene(scenes[id].pole);
   const direction = toSun.clone().addScaledVector(up, -toSun.dot(up)).normalize();
   return { up, direction, right: new Vector3().crossVectors(up, direction) };
 }
 /** Camera pose `seconds` after arrival, relative to the body. `toParent` matters only to a moon. */
 export function v18BodyPose(id: ReachV18Batch2Encounter, toSun: Vector3, toParent: Vector3, seconds: number) {
+  if (isSaturnRings(id)) return saturnRingsPose(toSun, seconds);
   const scene = scenes[id], axes = v18BodyAxes(id, toSun), sun = toSun.clone().normalize();
   const local = (v: Vector3) => new Vector3(v.dot(axes.right), v.dot(axes.up), v.dot(axes.direction));
   const light = local(sun).multiplyScalar(1e7), parent = local(toParent);
@@ -275,9 +285,10 @@ export function v18BodyPose(id: ReachV18Batch2Encounter, toSun: Vector3, toParen
   return { ...systemWorldPose(pose, axes, scene.unit), eye: pose.eye };
 }
 export const V18_BODY_DEPARTURE_SECONDS = 24;
-export const v18BodyLeaves = (id: ReachV18Batch2Encounter) => scenes[id].leaves;
+export const v18BodyLeaves = (id: ReachV18Batch2Encounter) => isSaturnRings(id) ? SATURN_RINGS_LEAVES : scenes[id].leaves;
 /** Where the members of the scene are and how they are turned, in km and scene coordinates. */
 export function v18BodyState(id: ReachV18Batch2Encounter, toSun: Vector3, seconds: number): SmallBodyState {
+  if (isSaturnRings(id)) throw new Error('Saturn has no small-body members');
   const { right, up, direction } = v18BodyAxes(id, toSun);
   const basis = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, direction));
   const dust = scenes[id].dust?.(seconds);

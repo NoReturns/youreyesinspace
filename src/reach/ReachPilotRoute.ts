@@ -14,6 +14,7 @@ import { REACH_LAST_CONFIRMED_UTC_MS, REACH_SOLAR_REFERENCE_JD_TDB, reachUtcMsTo
 
 import acceptedOrder from './ReachAudit02Order.json';
 import { V18_PLACEMENTS } from './ReachV18Registry';
+import { reachNavigationAnchorId } from './ReachV18Saturn';
 
 const audit02Order = V18_PLACEMENTS.reduce((order, { before, ids, after }) => {
   const at = order.indexOf(before);
@@ -111,7 +112,9 @@ export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4
   const navigation = reachPilotNavigation(compatibility, catalogue);
   if ((stage === '4F' || longCoverage) && !solar) throw new Error('This route requires bundled solar ephemerides');
   if (longCoverage && !solar?.kernel) throw new Error('Stage 4G requires bundled kernel coefficients');
-  const anchorFor = (id: string, jd: number) => {
+  const anchorFor = (stopId: string, jd: number) => {
+    // A stop that shares another stop's navigation anchor (Saturn's A-ring traversal) is measured at that anchor.
+    const id = reachNavigationAnchorId(stopId);
     if (!solar?.has(id)) return navigation.anchorFor(id, jd);
     return solar.point(id, jd) ?? solar.point(id, REACH_SOLAR_REFERENCE_JD_TDB)
       ?? compatibility(id, REACH_SOLAR_REFERENCE_JD_TDB);
@@ -121,7 +124,8 @@ export function reachAstronomicalPilotRoute(universe: Universe, stage: '4A' | '4
   const reference = longCoverage && solar ? new ReachSolarEphemeris(solar.data) : undefined;
   const referencePoint = (id: string) => reference?.point(id, REACH_SOLAR_REFERENCE_JD_TDB)
     ?? (solar?.has(id) ? compatibility(id, REACH_SOLAR_REFERENCE_JD_TDB) : navigation.anchorFor(id, REACH_SOLAR_REFERENCE_JD_TDB));
-  const snapshotLeg = (fromId: string, toId: string, jd: number): ReachLegSnapshot => {
+  const snapshotLeg = (fromStop: string, toStop: string, jd: number): ReachLegSnapshot => {
+    const fromId = reachNavigationAnchorId(fromStop), toId = reachNavigationAnchorId(toStop);
     const current = (id: string) => solar!.has(id) ? solar!.point(id, jd) : navigation.anchorFor(id, jd);
     const from = current(fromId);
     const to = current(toId);
