@@ -20,13 +20,15 @@ import {
   type ReachV18Batch1Encounter,
 } from './ReachV18Batch1';
 import { isReachV18Batch2Encounter, REACH_V18_BATCH2_INFO, type ReachV18Batch2Encounter } from './ReachV18Batch2';
+import { REACH_V18_COMA_LANDMARK } from './ReachV18Coma';
 
 /** One registry for the V17 stages and the isolated V18 batches, which only an isolated build can visit. */
 export type ReachV17Encounter = ReachV17Stage1Encounter | ReachV17Stage2Encounter | ReachV17Stage3Encounter | ReachV17Stage4Encounter | ReachV18Batch1Encounter | ReachV18Batch2Encounter;
 export const isReachV17Encounter = (id: string): id is ReachV17Encounter =>
   isReachV17Stage1Encounter(id) || isReachV17Stage2Encounter(id) || isReachV17Stage3Encounter(id) || isReachV17Stage4Encounter(id) || isReachV18Batch1Encounter(id) || isReachV18Batch2Encounter(id);
 export const REACH_V17_INFO = { ...REACH_V17_STAGE1_INFO, ...REACH_V17_STAGE2_INFO, ...REACH_V17_STAGE3_INFO, ...REACH_V17_STAGE4_INFO, ...REACH_V18_BATCH1_INFO, ...REACH_V18_BATCH2_INFO };
-export const REACH_V17_LANDMARKS = [...REACH_V17_STAGE1_LANDMARKS, ...REACH_V17_STAGE2_LANDMARKS, ...REACH_V17_STAGE3_LANDMARKS, ...REACH_V17_STAGE4_LANDMARKS, ...REACH_V18_BATCH1_LANDMARKS];
+export const REACH_V17_LANDMARKS = [...REACH_V17_STAGE1_LANDMARKS, ...REACH_V17_STAGE2_LANDMARKS, ...REACH_V17_STAGE3_LANDMARKS, ...REACH_V17_STAGE4_LANDMARKS, ...REACH_V18_BATCH1_LANDMARKS,
+  ...(REACH_V18_COMA_LANDMARK ? [REACH_V18_COMA_LANDMARK] : [])];
 
 export const reachV17Hold = (id: ReachV17Encounter) =>
   isReachV17Stage1Encounter(id) ? reachV17Stage1Hold(id) : REACH_V17_INFO[id].hold;
