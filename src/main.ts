@@ -86,12 +86,12 @@ import { effectiveStarPresentation, stellarPhotosphereBinding } from './reach/Re
 import { ReachPanoramaSync, readReachPanorama, reachCompositionTarget, type ReachPanoramaFrame } from './reach/ReachPanorama';
 import { applyNearEarth, captureNearEarth } from './reach/ReachNearEarthPlacement';
 import { readReachDeveloperProjection } from './reach/ReachDeveloperProjection';
-import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, preserveRejectedReachCheckpoint, saveReachJourney, saveReachJourneyCheckpoint, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
+import { LocalStorageReachJourneyStore, REACH_PROXIMA_PILOT_KEY, inspectReachJourneyStore, preserveRejectedReachCheckpoint, primeUniverseForReachCheckpoint, reachCheckpointHasBody, saveReachJourney, saveReachJourneyCheckpoint, type ReachJourneyState, type ReachJourneyStore } from './reach/JourneyState';
 import type { ReachRoute } from './reach/ReachDestinations';
 import { ReachTiming } from './reach/ReachTiming';
 import { ReachArrivalTrace } from './reach/ReachArrivalTrace';
 import { suppressProximaPlanetMeshes } from './reach/ReachPlanetMeshIsolation';
-import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID,
+import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_SYSTEM_ID,
   alphaPointDirection, createAlphaCentauriPreviewSystem } from './reach/ReachAlphaCentauri';
 import { preparePlanetResources } from './reach/ReachPlanetResourcePreparation';
 import { renderReadiness } from './render/RenderReadiness';
@@ -436,30 +436,12 @@ class App implements UIHost {
     // Register preferred endpoints before validating a restored observation dwell.
     const localTimer = LOCAL_171 && this.panorama?.isPrimaryDisplay !== false ? localProductionTiming() : undefined;
     this.reachStore = this.createReachStore(route);
-    const hasCheckpointBody = (id: string) => {
-      const stop = REACH_ROUTE.stops.find((candidate) => candidate.id === id);
-      if (stop) {
-        const ref = destinationRef(stop);
-        if (ref.kind === 'landmark') return !!this.universe.landmark(ref.landmarkId);
-        if (ref.kind === 'galaxy') {
-          try { reachGalaxyIndex(this.universe.galaxies, ref.galaxyId); return true; } catch { return false; }
-        }
-        const system = this.universe.system(ref.kind === 'star' ? ref.starId : ref.systemId);
-        return !!(ref.kind === 'star' ? system.star : system.get(ref.bodyId));
-      }
-      if (this.universe.get(id) || this.universe.system('c0').get(id)) return true;
-      if (id === ALPHA_BARY_ID || id === `s${ALPHA_A_INDEX}-star`
-        || id === `s${ALPHA_B_INDEX}-star`)
-        return !!this.universe.system(ALPHA_SYSTEM_ID).get(id);
-      return REACH_ROUTE.stops.some((candidate) => {
-        const ref = destinationRef(candidate);
-        return ref.kind === 'star' && this.universe.system(ref.starId).star?.id === id;
-      });
-    };
+    const hasCheckpointBody = reachCheckpointHasBody(this.universe, route.stops);
     this.reachCheckpointHasBody = this.reachStore ? hasCheckpointBody : null;
     this.reachPersistenceRoute = this.reachStore ? route : null;
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
+      primeUniverseForReachCheckpoint(this.universe, this.reachStore.read(), this.time.t);
       const stored = inspectReachJourneyStore(this.reachStore, route, hasCheckpointBody);
       if (!savedJourney && !REACH_TRACE_FRESH) savedJourney = stored.state;
       this.reachCheckpointWritable = stored.canWrite;

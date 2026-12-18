@@ -9,7 +9,8 @@ import { LANDMARKS, isSystemLandmark } from '../data/landmarks';
 import { destinationRef, destinationSystem, type ReachRoute, type ReachStop } from './ReachDestinations';
 import reachAudit02Baseline from './ReachAudit02Order.json';
 import { REACH_LOCAL_ROUTE_ID } from './ReachNavigation';
-import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, alphaShotSeconds } from './ReachAlphaCentauri';
+import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, alphaShotSeconds } from './ReachAlphaCentauri';
+import { reachGalaxyIndex } from './ReachGalaxyEncounter';
 
 export const REACH_V8_JOURNEY_KEY = 'the-reach:journey:v1';
 export const REACH_V9_JOURNEY_KEY = 'the-reach:journey:v9';
@@ -716,6 +717,61 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     direction, cycleItineraryVersion: productionRoute ? cycleVersion as number : routeVersion,
   ...(transitionVersion !== null ? { transitionFromVersion: transitionVersion } : {}),
   ...(metricTransitionLength !== null ? { transitionFromRouteLength: metricTransitionLength } : {}) };
+}
+
+/** Minimal frame hints from stored checkpoint bytes so the universe can load gateway star bodies before validation. */
+export function reachCheckpointStarFrame(raw: string | null): { starId: string; jd: number } | null {
+  if (raw === null) return null;
+  try {
+    const state = JSON.parse(raw);
+    if (!record(state) || !record(state.frame) || typeof state.frame.starId !== 'string') return null;
+    if (!record(state.simulation) || !finite(state.simulation.jd)
+      || state.simulation.jd < 2_000_000 || state.simulation.jd > 3_000_000) return null;
+    return { starId: state.frame.starId, jd: state.simulation.jd };
+  } catch { return null; }
+}
+
+export type ReachCheckpointUniverse = {
+  get(id: string): unknown;
+  system(id: string): { get(id: string): unknown; star?: { id: string } };
+  landmark(id: string): unknown;
+  galaxies: Parameters<typeof reachGalaxyIndex>[0];
+  current: { starId: string };
+  switchTo(starId: string, jd: number, t: number): void;
+  update(jd: number, t: number): void;
+};
+
+/** Resolve checkpoint body ids against the active route, mirroring production journey restore. */
+export function reachCheckpointHasBody(universe: ReachCheckpointUniverse,
+  routeStops: readonly ReachStop[]): (id: string) => boolean {
+  return (id: string) => {
+    const stop = routeStops.find((candidate) => candidate.id === id);
+    if (stop) {
+      const ref = destinationRef(stop);
+      if (ref.kind === 'landmark') return !!universe.landmark(ref.landmarkId);
+      if (ref.kind === 'galaxy') {
+        try { reachGalaxyIndex(universe.galaxies, ref.galaxyId); return true; } catch { return false; }
+      }
+      const system = universe.system(ref.kind === 'star' ? ref.starId : ref.systemId);
+      return !!(ref.kind === 'star' ? system.star : system.get(ref.bodyId));
+    }
+    if (universe.get(id) || universe.system('c0').get(id)) return true;
+    if (id === ALPHA_BARY_ID || id === `s${ALPHA_A_INDEX}-star` || id === `s${ALPHA_B_INDEX}-star`)
+      return !!universe.system(ALPHA_SYSTEM_ID).get(id);
+    return routeStops.some((candidate) => {
+      const ref = destinationRef(candidate);
+      return ref.kind === 'star' && universe.system(ref.starId).star?.id === id;
+    });
+  };
+}
+
+export function primeUniverseForReachCheckpoint(universe: ReachCheckpointUniverse, raw: string | null,
+  timeSeconds: number): void {
+  const frameHint = reachCheckpointStarFrame(raw);
+  if (frameHint === null) return;
+  if (universe.current.starId !== frameHint.starId)
+    universe.switchTo(frameHint.starId, frameHint.jd, timeSeconds);
+  universe.update(frameHint.jd, timeSeconds);
 }
 
 export function loadReachJourney(store: ReachJourneyStore, route: readonly ReachRouteStop[] | ReachRoute,
