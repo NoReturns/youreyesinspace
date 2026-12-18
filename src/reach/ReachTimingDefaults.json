@@ -139,6 +139,11 @@
           "travelSeconds": 72.5,
           "reason": "Allow the ISS exit and Earth globe to re-establish. D model only."
         },
+        "l-v14-herculesa|earth": {
+          "kind": "local",
+          "travelSeconds": 90,
+          "reason": "Direct Earth return after the terminal expedition stop; uses ordinary cruise presentation."
+        },
         "mars|phobos": {
           "kind": "local",
           "travelSeconds": 60,
@@ -256,6 +261,14 @@
             600
           ]
         }
+      },
+      "cosmicScaleFinale": {
+        "enabled": true,
+        "outwardSeconds": 2700,
+        "horizonSeconds": 20,
+        "returnSeconds": 2700,
+        "allowSkipOnError": true,
+        "expeditionFinaleLifecycle": true
       }
     },
     "game-example": {

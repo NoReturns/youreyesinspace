@@ -8,6 +8,7 @@ import { V18_STOPS } from './ReachV18Registry';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
 import { REACH_V18_INTEGRATION_CANDIDATE, REACH_V18_PRODUCTION_SUCCESSOR } from './ReachV18IntegrationGate';
+import type { CosmicScaleFinaleConfig } from './cosmicScale/ReachCosmicScaleFinale';
 import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
@@ -23,6 +24,9 @@ export const REACH_TIMING_REVIEW_ROUTE_ID = family ? family + '-review' : 'devel
 export const isExpeditionTimingRoute = (id: string): boolean =>
   id === REACH_LOCAL_ROUTE_ID || id === REACH_TIMING_ROUTE_ID || id === REACH_GAME_TIMING_ROUTE_ID || id === REACH_TIMING_REVIEW_ROUTE_ID;
 export const REACH_TIMING_LIMITS = { cruise: 86400, dwell: 3600, legacy: 1000 } as const;
+/** Upper bounds for accepted owner-local R3 cosmic-scale finale timing (seconds). */
+export const REACH_COSMIC_SCALE_FINALE_LIMITS = { outwardMax: 7200, horizonMax: 3600, returnMax: 7200,
+  phaseMax: 7200 } as const;
 export type TimingMode = 'screensaver' | 'game';
 type AuditProfile = 'A' | 'B' | 'C' | 'D';
 type Classification = 'local' | 'coincident' | 'ordinary';
@@ -272,6 +276,15 @@ interface Sequence extends Fields, TimingRecipe { dwellPolicy: 'hold-final-if-ap
 interface Finale extends Fields, TimingRecipe {
   enabled: boolean; routeId: string; destinationId: string; direction: string; event: string;
 }
+interface CosmicScaleFinaleTiming {
+  enabled: boolean;
+  outwardSeconds: number;
+  horizonSeconds: number;
+  returnSeconds: number;
+  allowSkipOnError?: boolean;
+  /** FINALE-04: terminal stop → direct Earth return → finale (not inbound catalogue traversal). */
+  expeditionFinaleLifecycle?: boolean;
+}
 interface Rules {
   observationSeconds: DurationRange;
   categoryObservationSeconds: Record<string, DurationRange>;
@@ -282,6 +295,7 @@ interface Rules {
   directedLegOverrides: Record<string, Directed>;
   sequenceOverrides: Record<string, Sequence>;
   finaleOverrides: Record<string, Finale>;
+  cosmicScaleFinale?: CosmicScaleFinaleTiming;
 }
 type Profile = { mode: 'audit'; legacyTable: AuditProfile }
   | { mode: TimingMode; rules: string; travel: TravelRule };
@@ -365,7 +379,7 @@ function validateBundle(value: unknown): Bundle {
     const rule = object(data, path);
     keys(rule, ['observationSeconds', 'categoryObservationSeconds', 'categoryOverrides', 'destinationOverrides',
       'departureSeconds', 'flybyPolicy', 'authoredPolicy', 'coincidentDefaultSeconds', 'directedLegOverrides',
-      'sequenceOverrides', 'finaleOverrides'], path);
+      'sequenceOverrides', 'finaleOverrides', 'cosmicScaleFinale'], path);
     range(rule.observationSeconds, minPositive, REACH_TIMING_LIMITS.dwell, path + '.observationSeconds');
     check(rule.flybyPolicy === 'accepted-control-range' && rule.authoredPolicy === 'accepted-fixed-duration', path + ' policies');
     const departure = object(rule.departureSeconds, path + '.departureSeconds');
@@ -420,6 +434,21 @@ function validateBundle(value: unknown): Bundle {
           if (entry.enabled) activeEvents.add(event);
         }
       }
+    }
+    if (Object.hasOwn(rule, 'cosmicScaleFinale')) {
+      const finale = object(rule.cosmicScaleFinale, path + '.cosmicScaleFinale');
+      keys(finale, ['enabled', 'outwardSeconds', 'horizonSeconds', 'returnSeconds', 'allowSkipOnError', 'expeditionFinaleLifecycle'], path + '.cosmicScaleFinale');
+      if (Object.hasOwn(finale, 'expeditionFinaleLifecycle'))
+        check(typeof finale.expeditionFinaleLifecycle === 'boolean', path + '.cosmicScaleFinale.expeditionFinaleLifecycle');
+      check(typeof finale.enabled === 'boolean', path + '.cosmicScaleFinale.enabled');
+      finite(finale.outwardSeconds, 20, REACH_COSMIC_SCALE_FINALE_LIMITS.outwardMax,
+        path + '.cosmicScaleFinale.outwardSeconds');
+      finite(finale.horizonSeconds, 5, REACH_COSMIC_SCALE_FINALE_LIMITS.horizonMax,
+        path + '.cosmicScaleFinale.horizonSeconds');
+      finite(finale.returnSeconds, 20, REACH_COSMIC_SCALE_FINALE_LIMITS.returnMax,
+        path + '.cosmicScaleFinale.returnSeconds');
+      if (Object.hasOwn(finale, 'allowSkipOnError'))
+        check(typeof finale.allowSkipOnError === 'boolean', path + '.cosmicScaleFinale.allowSkipOnError');
     }
     if (Object.hasOwn(rule, 'coincidentDefaultSeconds'))
       finite(rule.coincidentDefaultSeconds, minPositive, REACH_TIMING_LIMITS.cruise, path + '.coincidentDefaultSeconds');
@@ -539,6 +568,27 @@ export class ReachExpeditionTiming {
     check(profile && (profile.mode === this.mode || profile.mode === 'audit' && this.mode === 'screensaver'),
       'profile ' + id + ' (unknown or incompatible selection)');
     return profile;
+  }
+
+  private activeRules(bundle = this.bundle): Rules {
+    const profile = this.profile(bundle);
+    check(profile.mode !== 'audit', 'active timing rules');
+    const rules = own(bundle.ruleSets, profile.rules);
+    check(rules, 'rule set ' + profile.rules);
+    return rules;
+  }
+
+  /** Terminal-expedition cosmic-scale finale (R3), independent of ordinary cruise and observation timing. */
+  cosmicScaleFinale(): CosmicScaleFinaleConfig | null {
+    const rules = this.activeRules();
+    if (!Object.hasOwn(rules, 'cosmicScaleFinale')) return null;
+    const entry = object(rules.cosmicScaleFinale, 'cosmicScaleFinale');
+    if (!entry.enabled) return null;
+    return { enabled: true,
+      durations: { outward: entry.outwardSeconds as number, observation: entry.horizonSeconds as number,
+        back: entry.returnSeconds as number },
+      allowSkipOnError: (entry.allowSkipOnError as boolean | undefined) !== false,
+      expeditionFinaleLifecycle: entry.expeditionFinaleLifecycle === true };
   }
 
   resolve(context: TimingContext, sample?: number): TimingResolution {

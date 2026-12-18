@@ -30,6 +30,9 @@ import { isReachBodyEncounter, V18_STOPS, v18BodyClock } from './reach/ReachV18R
 import { reachNavigationAnchorId } from './reach/ReachV18Saturn';
 import { V18_CLOCK_LEAD } from './reach/ReachV18Batch1';
 import { localProductionTiming } from './reach/ReachExpeditionTiming';
+import { syncFollowerCosmicScale, syncPrimaryCosmicScale, cosmicScaleOrbitLineScale,
+  type CosmicScaleHost } from './reach/cosmicScale/ReachCosmicScaleRuntime';
+import type { CosmicScaleFinaleHandle } from './reach/cosmicScale/ReachCosmicScaleFinale';
 import { ReachTimingDevelopment } from './reach/ReachTimingDevelopment';
 import { REACH_TIMING_ROUTE_ID, REACH_GAME_TIMING_ROUTE_ID, REACH_TIMING_REVIEW_ROUTE_ID,
   enableSyntheticEndpointReview } from './reach/ReachExpeditionTiming';
@@ -77,7 +80,8 @@ import { ReachSurveyEncounterView } from './reach/survey/ReachSurveyEncounterVie
 import { useBootesSurveyPopulation } from './reach/survey/SurveyBootesMotion';
 import { useComaSurveyPopulation } from './reach/survey/SurveyComaMotion';
 import type { ReachSurveyEncounter } from './reach/survey/ReachSurveyEncounterView';
-import { REACH_V18_INTEGRATION_CANDIDATE, REACH_V18_SUCCESSOR_RUNTIME } from './reach/ReachV18IntegrationGate';
+import { REACH_COSMIC_SCALE_FINALE, REACH_V18_INTEGRATION_CANDIDATE, REACH_V18_PRODUCTION_SUCCESSOR,
+  REACH_V18_SUCCESSOR_RUNTIME } from './reach/ReachV18IntegrationGate';
 import { StellarPhotosphereHost } from './render/stellar/StellarPhotosphereHost';
 import { REACH_V18_INTEGRATION_SATURN } from './reach/ReachV18SaturnFlag';
 import { ReachV18SaturnRingsView } from './reach/ReachV18SaturnRingsView';
@@ -327,6 +331,8 @@ class App implements UIHost {
       : REACH_PILOT ? REACH_PROXIMA_PILOT_KEY : undefined) : null;
   }
   private lastReachSave = performance.now();
+  cosmicFinaleRef: CosmicScaleFinaleHandle | null = null;
+  setCosmicFinaleRef(value: CosmicScaleFinaleHandle | null): void { this.cosmicFinaleRef = value; }
   private reachCheckpointWritable = true;
   private readonly arrivalTrace = REACH_TRACE
     ? new ReachArrivalTrace(REACH_NO_CORONA_BLEND, REACH_HIDE_ENCOUNTER_PLANETS) : null;
@@ -426,15 +432,16 @@ class App implements UIHost {
       REACH_MODE && REACH_ROUTE.stops.some(stop => stop.id === 'galaxy:' + CARTWHEEL_GALAXY_ID),
       REACH_MODE && REACH_ROUTE.stops.some(stop =>
         stop.id === 'galaxy:' + QUINTET_GALAXY_ID || stop.id === 'galaxy:' + HORSESHOE_GALAXY_ID), REACH_SPATIAL_LANDMARKS);
-    const baseRoute = LOCAL_171 || REACH_ASTRONOMICAL_PILOT
+    const baseRoute = LOCAL_171 || REACH_ASTRONOMICAL_PILOT || REACH_COSMIC_SCALE_FINALE
       ? reachAstronomicalPilotRoute(this.universe, LOCAL_171 || REACH_AUDIT02_DH ? 'D-H'
         : REACH_LONG_EPHEMERIS ? '4G' : solarEphemeris ? '4F' : '4E', solarEphemeris)
       : REACH_ROUTE;
-    const route = LOCAL_171 ? { ...baseRoute, id: REACH_LOCAL_ROUTE_ID } : reachTimingProfile ? { ...baseRoute,
+    const route = LOCAL_171 || REACH_COSMIC_SCALE_FINALE ? { ...baseRoute, id: REACH_LOCAL_ROUTE_ID } : reachTimingProfile ? { ...baseRoute,
       id: reachTimingMode === 'game' ? REACH_GAME_TIMING_ROUTE_ID
         : reachEndpointReview !== null ? REACH_TIMING_REVIEW_ROUTE_ID : REACH_TIMING_ROUTE_ID } : baseRoute;
     // Register preferred endpoints before validating a restored observation dwell.
-    const localTimer = LOCAL_171 && this.panorama?.isPrimaryDisplay !== false ? localProductionTiming() : undefined;
+    const localTimer = (LOCAL_171 || REACH_COSMIC_SCALE_FINALE) && this.panorama?.isPrimaryDisplay !== false
+      ? localProductionTiming() : undefined;
     this.reachStore = this.createReachStore(route);
     const hasCheckpointBody = reachCheckpointHasBody(this.universe, route.stops);
     this.reachCheckpointHasBody = this.reachStore ? hasCheckpointBody : null;
@@ -644,6 +651,25 @@ class App implements UIHost {
         if (document.hidden) this.checkpointReach();
       });
       this.checkpointReach();
+      if (REACH_COSMIC_SCALE_FINALE && this.reach) Object.defineProperty(window, '__reachFinaleIntegrationStatus', {
+        value: () => ({
+          routeId: route.id,
+          itineraryStopCount: this.reach!.itineraryStopCount,
+          productionSuccessor: REACH_V18_PRODUCTION_SUCCESSOR,
+          cosmicScaleFinaleEnabled: localTimer?.cosmicScaleFinale()?.enabled ?? false,
+          simulationPaused: this.time.paused,
+          cosmicSkipOnAssetFailure: this.reach!.cosmicScaleAssetSkipEnabled,
+          cosmicPresentationLinked: this.cosmicFinaleRef === this.reach!.cosmicScalePresentation,
+          phase: this.reach!.capture().phase,
+          cosmic: this.cosmicFinaleRef ? {
+            error: this.cosmicFinaleRef.presentationError,
+            ready: this.cosmicFinaleRef.presentationReady,
+            covers: this.cosmicFinaleRef.covers,
+            seconds: this.cosmicFinaleRef.seconds,
+          } : (window as Window & { __reachCosmic?: { status: () => Record<string, unknown> } }).__reachCosmic?.status() ?? null,
+        }),
+        configurable: false,
+      });
     } else {
       this.surfacePreview = null;
       this.reach = null;
@@ -1814,6 +1840,10 @@ class App implements UIHost {
       const dx = g.positions[i * 3] - camPc.x, dy = g.positions[i * 3 + 1] - camPc.y, dz = g.positions[i * 3 + 2] - camPc.z;
       if (Math.sqrt(dx * dx + dy * dy + dz * dz) < g.radius[i] * 18) wanted.add(i);
     }
+    if (this.cosmicFinaleRef) for (let i = 0; i < g.count; i++) {
+      if (Math.hypot(g.positions[i * 3] - camPc.x, g.positions[i * 3 + 1] - camPc.y,
+        g.positions[i * 3 + 2] - camPc.z) < g.radius[i] * 18) wanted.add(i);
+    }
     const slots = reachGalaxyCloudSlots(wanted, [...this.clouds.keys()], this.reach?.galaxyTargetIndex ?? null);
     for (const [i, c] of this.clouds) if (!slots.includes(i)) { c.dispose(scene); this.clouds.delete(i); }
     for (const i of slots) {
@@ -1895,9 +1925,10 @@ class App implements UIHost {
 
   private frame = (now: number): void => {
     if (!REACH_FLICKER) requestAnimationFrame(this.frame);
-    if ((this.developerEncounterView || REACH_ROUTE.stops.some(stop => stop.legacyMaintenance))
+    if ((this.reach?.cosmicScaleActive || this.cosmicFinaleRef
+      || this.developerEncounterView || REACH_ROUTE.stops.some(stop => stop.legacyMaintenance))
       && this.panorama?.isPrimaryDisplay !== false) {
-      const slot = Math.floor(now * 30 / 1000);
+      const slot = Math.floor(now * ((this.reach?.cosmicScaleActive || this.cosmicFinaleRef) ? 60 : 30) / 1000);
       if (slot === this.developerFrameSlot) return;
       this.developerFrameSlot = slot;
     }
@@ -1922,8 +1953,13 @@ class App implements UIHost {
       applyNearEarth(this.universe, shared.nearEarthPlacements);
     }
 
+    const cosmicHost = this as unknown as CosmicScaleHost;
+    const cosmicFinale = follower
+      ? syncFollowerCosmicScale(cosmicHost, shared ?? null, dt)
+      : syncPrimaryCosmicScale(cosmicHost, shared ?? null, dt);
+
     // Simulation
-    if (!follower) this.time.advance(dt);
+    if (!cosmicFinale && !follower) this.time.advance(dt);
     this.missions.update(this.time.jd, this.time.t);
     this.universe.update(this.time.jd, this.time.t);
     this.tours.update(dt);
@@ -1958,6 +1994,9 @@ class App implements UIHost {
         try { this.reach.update(dt, this.time.paused); }
         catch (error) { this.reportReachQueueError(error); }
       }
+      cosmicFinale?.move(this);
+    } else if (cosmicFinale) {
+      cosmicFinale.move(this);
     } else {
       this.camera.update(this.reach && this.time.paused ? 0 : dt, this.input, eng.width, eng.height, fovRad);
       if (!this.reachQueueError) {
@@ -1977,7 +2016,7 @@ class App implements UIHost {
         const lmcClose = REACH_ROUTE.stops.some(stop => stop.legacyMaintenance
           && stop.blackHolePresentation && stop.id === targetId);
         const fullWidth = view?.totalPanoramaWidth ?? eng.width;
-        const target = lmcClose ? primaryCenter - fullWidth / 2
+        const target = lmcClose || cosmicFinale ? primaryCenter - fullWidth / 2
           : reachCompositionTarget(this.reach!.countdown.destinationId, primaryWidth, primaryCenter, fullWidth);
         this.compositionShiftX = this.compositionInitialized
           ? this.compositionShiftX + (target - this.compositionShiftX) * (1 - Math.exp(-dt / 2))
@@ -1999,6 +2038,7 @@ class App implements UIHost {
         destinationId: countdown.destinationId, phase: countdown.phase, secondsLeft: countdown.secondsLeft,
         compositionShiftX: this.compositionShiftX,
         encounterProgress: this.reach.encounterProgress,
+        finale: cosmicFinale?.seconds,
         ...this.panoramaBodyTurn(this.reach.bodyPresentationTurn),
         cruiseElapsed: this.reach.cruiseElapsed,
         ...this.panoramaEncounterSubject(this.reach.encounterSubject),
@@ -2437,20 +2477,25 @@ class App implements UIHost {
       sp.update(this.camPc, pxPerRad, eng.pixelRatio, this.galaxyBoost, -1);
     });
     const orbitStarted = this.arrivalTrace ? performance.now() : 0;
+    const charikloLines = REACH_V18_BATCH2 ? 1 - MathUtils.smoothstep(this.bodies.byId.get('chariklo')?.apparentRadiusPx ?? 0, 6, 40) : 1;
     this.orbits.update(camPos, !(REACH_MODE && this.universe.current.starId === ALPHA_SYSTEM_ID)
-      && !hideGeneratedBodies && !lmcPair
+      && !hideGeneratedBodies && !lmcPair && !this.cosmicFinaleRef
       && (ov.orbits ?? (s.orbits || this.backdrop || this.backdropPending)),
       ov.moonOrbits ?? s.moonOrbits, pxPerRad, (id) => this.bodies.byId.get(id)?.apparentRadiusPx ?? 0,
       this.selected?.id ?? null, REACH_MODE && this.universe.current.starId === 'c0',
-      // Guide lines of other orbits would cross Chariklo's rings like scratches. They fade out as it comes close.
-      REACH_V18_BATCH2 ? 1 - MathUtils.smoothstep(this.bodies.byId.get('chariklo')?.apparentRadiusPx ?? 0, 6, 40) : 1);
+      cosmicScaleOrbitLineScale(this.cosmicFinaleRef, charikloLines));
     const orbitMs = orbitStarted ? performance.now() - orbitStarted : 0;
     this.trajectories.update(camPos, this.time.jd, this.missions.lookup, s.orbits, eng.width * eng.pixelRatio, eng.height * eng.pixelRatio);
     this.belts.update(this.time.t, sunRel, eng.pixelRatio, s.belts && !hideGeneratedBodies);
 
+    this.cosmicFinaleRef?.sense(this);
+
     // Render
     const renderStarted = this.arrivalTrace ? performance.now() : 0;
-    eng.render();
+    if (!this.cosmicFinaleRef?.covers) eng.render();
+    this.cosmicFinaleRef?.draw(this);
+    if (this.reach?.cosmicScaleActive && this.cosmicFinaleRef?.presentationError)
+      this.reach.noteCosmicScaleAssetFailure();
     this.integrationFrames++;
     const renderMs = renderStarted ? performance.now() - renderStarted : 0;
 
@@ -2573,7 +2618,7 @@ class App implements UIHost {
           eng.width, eng.height, this.reachInfoSide);
       })() : null;
       if (placement) this.reachInfoSide = placement.side;
-      const opacity = reachInfoOpacity(observation);
+      const opacity = this.cosmicFinaleRef ? 0 : reachInfoOpacity(observation);
       // Catalogue scene coordinates are Sun-relative. At this scale Earth's orbit is unresolved.
       const earthLocator = placement && spatial === 'milky-way-exterior' && opacity > 0
         ? this.projectScenePoint(camPos.clone().add(this.universe.current.origin).normalize().multiplyScalar(-1e11)) : undefined;

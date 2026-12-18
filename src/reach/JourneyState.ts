@@ -166,7 +166,7 @@ export function nextReachStopId(version: number, destinationId: string): string 
 }
 export const REACH_PROXIMA_PILOT_KEY = 'the-reach:journey:pilot-proxima:v4';
 
-import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_TIMING_LIMITS, timingRecipe,
+import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_COSMIC_SCALE_FINALE_LIMITS, REACH_TIMING_LIMITS, timingRecipe,
   type TimingRecipe } from './ReachExpeditionTiming';
 import { recipeRevision, recipeIdFor, type RecipeRevision } from './ReachRecipeRevisions';
 /** Upper bound of a held subject clock (Stage 04B-1): far beyond any configurable observation budget. */
@@ -206,6 +206,7 @@ export type JourneyPhase =
         */
        encounterMotion?: { revision: number; seconds: number } } & TimedPhase)
   | ({ kind: 'cruise' } & TimedPhase)
+  | ({ kind: 'cosmicScale'; simulationEpoch: number } & TimedPhase)
   | ({ kind: 'binary'; shot: string; entryPosition: Vec3; entryTarget: Vec3;
        side: Vec3; up: Vec3 } & TimedPhase);
 
@@ -249,6 +250,8 @@ export interface ReachJourneyState {
   nearEarthPlacements?: ReachNearEarthPlacement[];
   /** Absent in checkpoints written before the odometer was introduced. */
   odometer?: ReachOdometerState;
+  /** Expedition finale latch; awaitingEarthFinale marks the direct return from the terminal stop. */
+  cosmicFinale?: { latchRoundTrip: number; awaitingEarthFinale?: boolean };
   camera: {
     position: Vec3;
     orientation: Quat;
@@ -643,6 +646,16 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || alphaShotSeconds(phase.shot, executable.shots) !== phase.duration
       || !vec3(phase.entryPosition) || !vec3(phase.entryTarget)
       || !unit(phase.side) || !unit(phase.up)) return null;
+  } else if (phase.kind === 'cosmicScale') {
+    if (state.destinationId !== 'earth' || direction !== 'outbound' || state.camera.flight !== null
+      || state.camera.autoOrbit !== 0 || !duration(phase.duration, REACH_COSMIC_SCALE_FINALE_LIMITS.phaseMax)
+      || !progress(phase.elapsed, phase.duration)
+      || !finite(phase.simulationEpoch) || phase.simulationEpoch < 2_000_000 || phase.simulationEpoch > 3_000_000
+      || (record(state.odometer) && state.odometer.leg !== null)) return null;
+    const latch = record(state.cosmicFinale) ? state.cosmicFinale.latchRoundTrip : undefined;
+    const trips = record(state.odometer) ? state.odometer.roundTrips : undefined;
+    if (latch !== undefined && (!Number.isSafeInteger(latch) || (latch as number) < 0
+      || (latch as number) > ((trips as number) ?? REACH_MAX_ROUND_TRIPS))) return null;
   } else return null;
 
   let resolvedLeg: ReachDistanceLeg | undefined;
@@ -665,8 +678,11 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       const cycleLegs = 2 * (route.length - 1);
       const index = metricRouteExpanding ? routeIds.indexOf(state.destinationId as string) : state.routeIndex as number;
       const currentLegs = (direction === 'outbound' ? index : cycleLegs - index) - Number(phase.kind === 'cruise');
+      const terminalOutboundObservation = direction === 'outbound' && index === route.length - 1
+        && (phase.kind === 'demonstration' || phase.kind === 'dwell' || phase.kind === 'flyby');
       if (currentLegs < 0 || (direction === 'inbound' && index === 0 && phase.kind !== 'cruise')
-        || (direction === 'outbound' && index === route.length - 1 && phase.kind !== 'cruise')) return null;
+        || (direction === 'outbound' && index === route.length - 1 && phase.kind !== 'cruise'
+          && !terminalOutboundObservation)) return null;
       const max = addReachDistance(REACH_ZERO_DISTANCE,
         (cycleLegs * (odometer.roundTrips as number) + currentLegs) * REACH_MAX_MODELED_LEG_KM
         * (1 + 8 * Number.EPSILON));
@@ -677,7 +693,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         || estimated > cycleLegs * (odometer.roundTrips as number) + currentLegs
         : Object.hasOwn(odometer, 'completedEstimatedLegs')) return null;
     } else if (Object.hasOwn(odometer, 'completedDistanceParts')) return null;
-    if (phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId
+    if (phase.kind === 'cosmicScale' ? odometer.leg !== null
+      : phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId
       || odometer.leg.toId !== phase.nextId
       : phase.kind === 'cruise' ? !record(odometer.leg)
         || odometer.leg.fromId !== (inRouteTransition

@@ -21,7 +21,8 @@ import { reachBlackHoleVantage } from './ReachBlackHoleEncounter';
 import { CARTWHEEL_GALAXY_ID, HORSESHOE_GALAXY_ID, QUINTET_GALAXY_ID, reachImageAxes, reachImageVantage } from './ReachEncounterImages';
 import { reachGalaxyIndex, reachGalaxyVantage } from './ReachGalaxyEncounter';
 import { addReachDistance, reachDistanceKm, REACH_ZERO_DISTANCE, type ReachDistanceParts } from './ReachDistanceAccumulator';
-import { reachDevelopmentJourneyKey, reachNavigationLegKm, recalibratedLegKm, REACH_RECALIBRATED_METRIC } from './ReachNavigation';
+import { reachDevelopmentJourneyKey, reachNavigationLegKm, recalibratedLegKm, REACH_RECALIBRATED_METRIC,
+  REACH_LOCAL_ROUTE_ID } from './ReachNavigation';
 import { geometricLegKm, type ReachDistanceLeg } from './ReachOdometer';
 import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
   REACH_NEARBY_STAR_PREVIEWS, REACH_PROXIMA_PILOT, REACH_ALPHA_CENTAURI_PREVIEW,
@@ -842,7 +843,17 @@ export function reachArrivalRollQuarterTurns(fromId: string, toId: string,
 export class ReachVoyageDirector {
   private readonly arrivalSystem = new StarSystem('reach-arrival', 'c0', 0, new Vector3(), SOLAR_SYSTEM, [], []);
   private stop = 0;
-  private stage: 'observe' | 'flyby' | 'departure' | 'cruise' = 'observe';
+  private stage: 'observe' | 'flyby' | 'departure' | 'cruise' | 'cosmicScale' = 'observe';
+  /** Expeditions whose integrated cosmic-scale finale has finished; absent checkpoints use the current count. */
+  private cosmicFinaleLatch = 0;
+  /** Direct Earth return after the terminal stop observation, before the integrated finale. */
+  private awaitingEarthFinale = false;
+  private cosmicScaleElapsed = 0;
+  private cosmicScaleDuration = 0;
+  private cosmicScaleEpoch = 0;
+  private cosmicScaleDurations = { outward: 0, observation: 0, back: 0 };
+  private cosmicScalePresentationRef: import('./cosmicScale/ReachCosmicScaleFinale').CosmicScaleFinaleHandle | null = null;
+  private cosmicScaleSkipOnError = true;
   private observeLeft = 0;
   private observeDuration = 0;
   private completedKm = 0;
@@ -928,7 +939,31 @@ export class ReachVoyageDirector {
       : host ? reachGalaxyIndex(this.universe.galaxies, host) : null;
   }
 
-  get directing(): boolean { return !!this.sagittarius || !!this.alpha || this.stage === 'departure' || this.stage === 'flyby'; }
+  get directing(): boolean {
+    return !!this.sagittarius || !!this.alpha || this.stage === 'departure' || this.stage === 'flyby'
+      || this.stage === 'cosmicScale';
+  }
+  get cosmicScaleActive(): boolean { return this.stage === 'cosmicScale'; }
+  get cosmicScaleAssetSkipEnabled(): boolean { return this.cosmicScaleSkipOnError; }
+  get cosmicScaleClock(): { elapsed: number; duration: number; epoch: number;
+    durations: { outward: number; observation: number; back: number } } {
+    return { elapsed: this.cosmicScaleElapsed, duration: this.cosmicScaleDuration, epoch: this.cosmicScaleEpoch,
+      durations: this.cosmicScaleDurations };
+  }
+  get cosmicScalePresentation(): import('./cosmicScale/ReachCosmicScaleFinale').CosmicScaleFinaleHandle | null {
+    return this.cosmicScalePresentationRef;
+  }
+  attachCosmicScalePresentation(presentation: import('./cosmicScale/ReachCosmicScaleFinale').CosmicScaleFinaleHandle): void {
+    this.cosmicScalePresentationRef = presentation;
+  }
+  detachCosmicScalePresentation(): void {
+    this.cosmicScalePresentationRef = null;
+  }
+  noteCosmicScaleAssetFailure(): void {
+    if (this.cosmicScaleSkipOnError && this.stage === 'cosmicScale') this.completeCosmicScaleFinale();
+  }
+  /** Active production itinerary length (authoritative at runtime). */
+  get itineraryStopCount(): number { return this.stops.length; }
   startDeveloperDeparture(): void {
     const turnaround = this.route.id.startsWith('preview:')
       && REACH_V14_TURNAROUND_REVIEWS.has(this.route.id.slice('preview:'.length));
@@ -1156,7 +1191,18 @@ export class ReachVoyageDirector {
     return this.stage === 'observe' ? (this.observeDuration - this.observeLeft) / this.observeDuration : 0;
   }
 
+  private expeditionFinaleActive(): boolean {
+    const config = this.expeditionTiming?.cosmicScaleFinale();
+    return !!config?.enabled && config.expeditionFinaleLifecycle && this.route.repeat
+      && this.route.id === REACH_LOCAL_ROUTE_ID;
+  }
+
+  private get terminalOutboundStop(): boolean {
+    return this.direction === 'outbound' && this.stop === this.stops.length - 1;
+  }
+
   private get returnsAlongRoute(): boolean {
+    if (this.expeditionFinaleActive()) return false;
     return this.route.roundTrip === true || (this.route.id === REACH_ITINERARY_ID && this.route.version >= 4);
   }
 
@@ -1254,6 +1300,8 @@ export class ReachVoyageDirector {
       routeIndex: this.stop, secondsLeft: this.flyby!.duration - this.flyby!.elapsed };
     if (this.stage === 'observe') return { phase: 'DEPART', destinationId,
       routeIndex: this.stop, secondsLeft: this.observeLeft };
+    if (this.stage === 'cosmicScale') return { phase: 'DEPART', destinationId,
+      routeIndex: this.stop, secondsLeft: this.cosmicScaleDuration - this.cosmicScaleElapsed };
     const flight = this.camera.autopilot;
     return { phase: 'NEXT', destinationId, routeIndex: this.stop,
       secondsLeft: flight ? flight.duration - flight.t : 0 };
@@ -1369,6 +1417,9 @@ export class ReachVoyageDirector {
     let flight: ReachFlightState | null = null;
     if (this.alpha && (this.route.id === REACH_ITINERARY_ID || this.route.preserveV17Presentation)) {
       phase = this.alpha.capture();
+    } else if (this.stage === 'cosmicScale') {
+      phase = { kind: 'cosmicScale', elapsed: this.cosmicScaleElapsed, duration: this.cosmicScaleDuration,
+        simulationEpoch: this.cosmicScaleEpoch };
     } else if (this.stage === 'observe') {
       const clock = { elapsed: this.observeDuration - this.observeLeft, duration: this.observeDuration };
       phase = !this.timingCheckpoint ? { kind: 'observe', ...clock }
@@ -1421,6 +1472,8 @@ export class ReachVoyageDirector {
         ...(this.completedDistanceParts ? { completedDistanceParts: [...this.completedDistanceParts] as ReachDistanceParts } : {}),
         ...(this.completedEstimatedLegs === undefined ? {} : { completedEstimatedLegs: this.completedEstimatedLegs }),
         leg: this.leg ? { ...this.leg } : null },
+      cosmicFinale: { latchRoundTrip: this.cosmicFinaleLatch,
+        ...(this.awaitingEarthFinale ? { awaitingEarthFinale: true } : {}) },
       camera: { position: vec(c.position), orientation: quat(c.quaternion),
         referenceId: c.reference.id, targetId: c.target?.id ?? current.id, autoOrbit: c.autoOrbit, flight,
         ...(!this.legacyAlignment && (phase.kind === 'departure' || phase.kind === 'cruise')
@@ -1435,6 +1488,8 @@ export class ReachVoyageDirector {
     this.completedDistanceParts = saved.odometer?.completedDistanceParts;
     this.completedEstimatedLegs = saved.odometer?.completedEstimatedLegs;
     this.roundTripCount = saved.odometer?.roundTrips ?? 0;
+    this.cosmicFinaleLatch = saved.cosmicFinale?.latchRoundTrip ?? this.roundTripCount;
+    this.awaitingEarthFinale = saved.cosmicFinale?.awaitingEarthFinale === true;
     this.rollQuarterTurns = saved.camera.rollQuarterTurns ?? 0;
     this.direction = saved.direction;
     this.cycleItineraryVersion = saved.cycleItineraryVersion;
@@ -1511,8 +1566,19 @@ export class ReachVoyageDirector {
     if (phase.kind === 'departure' && phase.encounterMotion && !this.sourceMotion)
       throw new Error('Unavailable recipe revision');
     this.completedDemonstration = phase.kind === 'dwell' ? phase.completedDemonstration : 0;
-    this.stage = phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell' ? 'observe' : phase.kind;
-    if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
+    this.stage = phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell' ? 'observe'
+      : phase.kind === 'cosmicScale' ? 'cosmicScale' : phase.kind;
+    if (phase.kind === 'cosmicScale') {
+      this.cosmicScaleElapsed = phase.elapsed;
+      this.cosmicScaleDuration = phase.duration;
+      this.cosmicScaleEpoch = phase.simulationEpoch;
+      const config = this.expeditionTiming?.cosmicScaleFinale();
+      if (config) {
+        this.cosmicScaleDurations = { outward: config.durations.outward, observation: config.durations.observation,
+          back: config.durations.back };
+        this.cosmicScaleSkipOnError = config.allowSkipOnError;
+      }
+    } else if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
       this.observeDuration = phase.duration;
       this.observeLeft = phase.duration - phase.elapsed;
       if (phase.kind !== 'dwell' && this.isSagittariusEncounter(current))
@@ -1589,11 +1655,79 @@ export class ReachVoyageDirector {
       this.camera.autoOrbit = 0;
       this.onPhaseChange?.();
     } else {
-      this.beginDeparture(0, orbitRate);
+      this.tryDepartAfterObservation(orbitRate);
     }
   }
 
+  private shouldBeginCosmicScaleFinale(): boolean {
+    const config = this.expeditionTiming?.cosmicScaleFinale();
+    if (!config?.enabled || !this.route.repeat) return false;
+    if (this.roundTripCount < this.cosmicFinaleLatch) return false;
+    if (this.expeditionFinaleActive()) {
+      return this.awaitingEarthFinale && this.stops[this.stop].id === 'earth';
+    }
+    if (!this.returnsAlongRoute) return false;
+    if (this.stops[this.stop].id !== 'earth' || this.direction !== 'outbound') return false;
+    if (this.roundTripCount <= this.cosmicFinaleLatch) return false;
+    return true;
+  }
+
+  private tryDepartAfterObservation(orbitRate = 0): void {
+    if (this.expeditionFinaleActive() && this.terminalOutboundStop) {
+      this.awaitingEarthFinale = true;
+      this.beginDeparture(0, orbitRate);
+      return;
+    }
+    if (this.stops[this.stop].id === 'earth') this.tryDepartAfterEarthHomecoming(orbitRate);
+    else this.beginDeparture(0, orbitRate);
+  }
+
+  private beginCosmicScaleFinale(): void {
+    const config = this.expeditionTiming?.cosmicScaleFinale();
+    if (!config) { this.beginDeparture(0, 0); return; }
+    this.cosmicScaleDurations = { outward: config.durations.outward, observation: config.durations.observation,
+      back: config.durations.back };
+    this.cosmicScaleDuration = config.durations.outward + config.durations.observation + config.durations.back;
+    this.cosmicScaleElapsed = 0;
+    this.cosmicScaleEpoch = this.time.jd;
+    this.cosmicScaleSkipOnError = config.allowSkipOnError;
+    this.stage = 'cosmicScale';
+    this.camera.autoOrbit = 0;
+    this.camera.autopilot = null;
+    this.onPhaseChange?.();
+  }
+
+  private completeCosmicScaleFinale(): void {
+    if (this.expeditionFinaleActive()) {
+      this.roundTripCount++;
+      this.cosmicFinaleLatch = this.roundTripCount;
+      this.cycleItineraryVersion = this.route.version;
+      this.awaitingEarthFinale = false;
+      this.stop = Math.max(0, this.stops.findIndex((stop) => stop.id === 'earth'));
+      this.direction = 'outbound';
+    } else {
+      this.cosmicFinaleLatch = this.roundTripCount;
+    }
+    if (this.cosmicScalePresentationRef) {
+      this.cosmicScalePresentationRef.dispose();
+      this.cosmicScalePresentationRef = null;
+    }
+    this.stage = 'observe';
+    this.beginDeparture(0, 0);
+    this.onPhaseChange?.();
+  }
+
+  private tryDepartAfterEarthHomecoming(orbitRate = 0): void {
+    if (this.shouldBeginCosmicScaleFinale()) this.beginCosmicScaleFinale();
+    else this.beginDeparture(0, orbitRate);
+  }
+
   update(dt: number, paused: boolean): void {
+    if (this.stage === 'cosmicScale' && this.cosmicScaleSkipOnError
+      && this.cosmicScalePresentationRef?.presentationError) {
+      this.completeCosmicScaleFinale();
+      return;
+    }
     if (paused) return;
     this.retireNearEarthPlacements();
     if (this.sagittarius) {
@@ -1624,6 +1758,11 @@ export class ReachVoyageDirector {
         this.alpha = null;
         this.finishDemonstration();
       }
+      return;
+    }
+    if (this.stage === 'cosmicScale') {
+      this.cosmicScaleElapsed = Math.min(this.cosmicScaleDuration, this.cosmicScaleElapsed + dt);
+      if (this.cosmicScaleElapsed >= this.cosmicScaleDuration) this.completeCosmicScaleFinale();
       return;
     }
     if (this.stage === 'departure') { this.updateDeparture(dt); return; }
@@ -1674,6 +1813,12 @@ export class ReachVoyageDirector {
       this.transitionFromVersion = null;
       this.transitionFromRouteLength = null;
       const stop = this.stops[this.stop];
+      if (this.awaitingEarthFinale && stop.id === 'earth' && this.expeditionFinaleActive()) {
+        this.awaitingEarthFinale = false;
+        this.beginCosmicScaleFinale();
+        this.onPhaseChange?.();
+        return;
+      }
       if (this.isSagittariusEncounter(stop)) {
         this.beginDemonstration();
         this.beginSagittariusObservation(this.destination(stop));
@@ -1736,7 +1881,7 @@ export class ReachVoyageDirector {
     if (this.observeLeft <= 0 && (this.route.repeat || this.stop < this.stops.length - 1)) {
       if (this.activeRecipe && this.completedDemonstration === 0)
         this.finishDemonstration(this.camera.autoOrbit);
-      else this.beginDeparture(0, this.camera.autoOrbit);
+      else this.tryDepartAfterObservation(this.camera.autoOrbit);
     }
   }
 

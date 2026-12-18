@@ -8,6 +8,7 @@ import { REACH_V18_INTEGRATION_SATURN } from './ReachV18SaturnFlag';
 
 declare const __REACH_V18_INTEGRATION_CANDIDATE__: boolean | undefined;
 declare const __REACH_V18_PRODUCTION_SUCCESSOR__: boolean | undefined;
+declare const __REACH_COSMIC_SCALE_FINALE__: boolean | undefined;
 
 /** Release-intended integration bundle (Batches 1–3 successor); still not ordinary production entry. */
 export const REACH_V18_INTEGRATION_CANDIDATE: boolean =
@@ -18,6 +19,9 @@ export const REACH_V18_PRODUCTION_SUCCESSOR: boolean =
 /** V18 successor presentations (stellar, survey, Saturn traversal, Boötes/Coma) on production or integration builds. */
 export const REACH_V18_SUCCESSOR_RUNTIME: boolean =
   REACH_V18_INTEGRATION_CANDIDATE || REACH_V18_PRODUCTION_SUCCESSOR;
+/** FINALE-04 production integration: accepted R3 presentation after terminal-stop return to Earth. */
+export const REACH_COSMIC_SCALE_FINALE: boolean =
+  typeof __REACH_COSMIC_SCALE_FINALE__ !== 'undefined' && __REACH_COSMIC_SCALE_FINALE__;
 
 /** Isolated 257/258-stop successor remains development-gated until owner authorizes production catalogue activation. */
 export const REACH_V18_INTEGRATION_SUCCESSOR_ACTIVE: boolean =
