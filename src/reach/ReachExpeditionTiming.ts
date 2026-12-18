@@ -7,7 +7,7 @@ import { REACH_V18_BATCH3 } from './ReachV18Batch3Flag';
 import { V18_STOPS } from './ReachV18Registry';
 import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
-import { REACH_V18_INTEGRATION_CANDIDATE } from './ReachV18IntegrationGate';
+import { REACH_V18_INTEGRATION_CANDIDATE, REACH_V18_PRODUCTION_SUCCESSOR } from './ReachV18IntegrationGate';
 import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
@@ -202,9 +202,24 @@ export function integrationPlannerTiming(): ReachExpeditionTiming {
   return timer;
 }
 
+/** Accepted-channel endpoints for the V18 production successor planner (259-stop REACH_PRODUCTION_ROUTE). */
+export function productionSuccessorPlannerTiming(): ReachExpeditionTiming {
+  const timer = new ReachExpeditionTiming('screensaver', undefined, 'accepted');
+  const selected = new Set<string>();
+  for (const id of Object.keys(destinations)) {
+    const recipe = timer.selectRecipe(id);
+    if (recipe) selected.add(recipeKey(recipe));
+  }
+  const authored = Object.keys(destinations).filter(id => timer.selectRecipe(id)).length;
+  if (selected.size !== authored) throw new Error('Production successor recipe inventory mismatch');
+  for (const key of selected) approvals.add(key);
+  return timer;
+}
+
 /** Reconcile the frozen roster before opening a local journey. No external configuration grants approval. */
 export function localProductionTiming(): ReachExpeditionTiming {
   if (REACH_V18_INTEGRATION_CANDIDATE) return integrationPlannerTiming();
+  if (REACH_V18_PRODUCTION_SUCCESSOR) return productionSuccessorPlannerTiming();
   const timer = new ReachExpeditionTiming('screensaver', undefined, 'candidate-04c-25');
   const selected = new Set<string>();
   for (const id of Object.keys(destinations)) {
