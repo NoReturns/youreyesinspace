@@ -77,7 +77,7 @@ import { ReachSurveyEncounterView } from './reach/survey/ReachSurveyEncounterVie
 import { useBootesSurveyPopulation } from './reach/survey/SurveyBootesMotion';
 import { useComaSurveyPopulation } from './reach/survey/SurveyComaMotion';
 import type { ReachSurveyEncounter } from './reach/survey/ReachSurveyEncounterView';
-import { REACH_V18_INTEGRATION_CANDIDATE } from './reach/ReachV18IntegrationGate';
+import { REACH_V18_INTEGRATION_CANDIDATE, REACH_V18_SUCCESSOR_RUNTIME } from './reach/ReachV18IntegrationGate';
 import { StellarPhotosphereHost } from './render/stellar/StellarPhotosphereHost';
 import { REACH_V18_INTEGRATION_SATURN } from './reach/ReachV18SaturnFlag';
 import { ReachV18SaturnRingsView } from './reach/ReachV18SaturnRingsView';
@@ -412,7 +412,7 @@ class App implements UIHost {
     }
     this.engine = new Engine(sceneCanvas,
       this.projectionMode === 'cylindrical' ? this.panorama! : undefined);
-    if (REACH_V18_INTEGRATION_CANDIDATE) this.stellarPhotosphereHost = new StellarPhotosphereHost(this.engine);
+    if (REACH_V18_SUCCESSOR_RUNTIME) this.stellarPhotosphereHost = new StellarPhotosphereHost(this.engine);
     if (REACH_V18_INTEGRATION_SATURN) this.saturnRings = new ReachV18SaturnRingsView(this.engine);
     initializeSpacecraftModelLoader(this.engine.renderer, REACH_MODE);
     if (this.panorama && this.projectionMode === 'rectilinear') this.engine.setPanorama(this.panorama);
@@ -480,7 +480,7 @@ class App implements UIHost {
     this.developerEncounterView = REACH_SPATIAL_ENCOUNTERS ? new ReachDeveloperEncounterView(scene, this.engine) : null;
     if (this.developerEncounterView)
       window.addEventListener('pagehide', () => this.developerEncounterView!.dispose(), { once: true });
-    this.surveyEncounterView = REACH_SPATIAL_ENCOUNTERS && REACH_V18_INTEGRATION_CANDIDATE
+    this.surveyEncounterView = REACH_SPATIAL_ENCOUNTERS && REACH_V18_SUCCESSOR_RUNTIME
       ? new ReachSurveyEncounterView(scene, this.engine) : null;
     if (this.surveyEncounterView)
       window.addEventListener('pagehide', () => this.surveyEncounterView!.dispose(), { once: true });
@@ -1876,7 +1876,7 @@ class App implements UIHost {
 
   private panoramaStellarPhotosphere(destinationId: string,
     phase: 'NEXT' | 'DEPART' | 'CRUISE'): import('./reach/ReachPanorama').ReachPanoramaStellarPhotosphere | undefined {
-    if (!REACH_V18_INTEGRATION_CANDIDATE || !this.reach) return undefined;
+    if (!REACH_V18_SUCCESSOR_RUNTIME || !this.reach) return undefined;
     const visit = this.reach.integratedStellarPhotosphereVisit;
     if (visit) {
       return {
@@ -2137,7 +2137,7 @@ class App implements UIHost {
     this.integrationTrace.recipe = activeRecipeKey ?? null;
     const visitRecipeRevision = Number(activeRecipeKey?.split('@')[1] ?? 1);
     const presentation = nextRef?.kind === 'star' && this.universe.current.starId === nextRef.starId
-      ? (REACH_V18_INTEGRATION_CANDIDATE && nextStop
+      ? (REACH_V18_SUCCESSOR_RUNTIME && nextStop
         ? effectiveStarPresentation(nextStop, visitRecipeRevision) : nextStop?.starPresentation) : undefined;
     const syncedStellar = shared?.stellarPhotosphere;
     // The photosphere belongs to its own star: bind it only while that star's system is the one drawn, never to

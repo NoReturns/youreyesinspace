@@ -64,6 +64,18 @@ function isSubsequenceExpansion(baseline: readonly string[], expanded: readonly 
   for (const id of expanded) if (matched < baseline.length && baseline[matched] === id) matched++;
   return matched === baseline.length;
 }
+/** Every baseline id appears once in the successor route; order may differ (distance-ordered V18 catalogue). */
+function isBaselineMultisetSuccessor(baseline: readonly string[], expanded: readonly string[]): boolean {
+  if (expanded.length <= baseline.length || new Set(expanded).size !== expanded.length) return false;
+  const present = new Set(expanded);
+  return baseline.every((id) => present.has(id));
+}
+function metricRouteSuccessorMode(baseline: readonly string[], expanded: readonly string[]): 'subsequence' | 'reordered' | null {
+  if (expanded.length <= baseline.length) return null;
+  if (isSubsequenceExpansion(baseline, expanded)) return 'subsequence';
+  if (isBaselineMultisetSuccessor(baseline, expanded)) return 'reordered';
+  return null;
+}
 const EXPANDED_STOP_IDS = new Set(['iss', 'hubble', 'jwst', 'juno', 'newhorizons', 'parker']);
 /** Authored version 2 order, retained solely to validate and finish saved legs. */
 const V2_STOP_IDS = [
@@ -282,8 +294,7 @@ export function isMetricRouteExpanding(route: ReachRoute): boolean {
   if (route.navigation?.metric !== REACH_RECALIBRATED_METRIC) return false;
   if (route.id !== REACH_LOCAL_ROUTE_ID || route.version !== 10) return false;
   const ids = route.stops.map((stop) => stop.id);
-  return ids.length > REACH_METRIC_ROUTE_BASELINE_STOP_COUNT
-    && isSubsequenceExpansion(REACH_METRIC_ROUTE_BASELINE_STOP_IDS, ids);
+  return metricRouteSuccessorMode(REACH_METRIC_ROUTE_BASELINE_STOP_IDS, ids) !== null;
 }
 
 export class LocalStorageReachJourneyStore implements ReachJourneyStore {
@@ -346,8 +357,9 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const routeIds = route.map((stop) => stop.id);
   const metricBaselineIds = metricRoute && routeId === REACH_LOCAL_ROUTE_ID && routeVersion === 10
     ? REACH_METRIC_ROUTE_BASELINE_STOP_IDS : null;
-  const metricRouteExpanding = metricBaselineIds !== null && routeIds.length > metricBaselineIds.length
-    && isSubsequenceExpansion(metricBaselineIds, routeIds);
+  const metricSuccessorMode = metricBaselineIds !== null
+    ? metricRouteSuccessorMode(metricBaselineIds, routeIds) : null;
+  const metricRouteExpanding = metricSuccessorMode !== null;
   if (metricRoute && (state.cycleItineraryVersion !== routeVersion || Object.hasOwn(state, 'transitionFromVersion')
     || (Object.hasOwn(state, 'transitionFromRouteLength')
       && (!Number.isSafeInteger(state.transitionFromRouteLength)
@@ -393,11 +405,12 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   const routeIndexValid = (() => {
     if (savedRouteIndex === null || savedRouteIndex < 0 || typeof state.destinationId !== 'string') return false;
     if (metricRouteExpanding) {
-      if (routeIds.indexOf(state.destinationId) < 0) return false;
+      const expandedIndex = routeIds.indexOf(state.destinationId);
+      if (expandedIndex < 0) return false;
       if (savedRouteIndex >= routeIds.length && savedRouteIndex >= metricBaselineIds!.length) return false;
-      return (savedRouteIndex < routeIds.length && routeIds[savedRouteIndex] === state.destinationId)
-        || (savedRouteIndex < metricBaselineIds!.length
-          && metricBaselineIds![savedRouteIndex] === state.destinationId);
+      if (routeIds[savedRouteIndex] === state.destinationId) return true;
+      const baselineIndex = metricBaselineIds!.indexOf(state.destinationId);
+      return baselineIndex >= 0 && savedRouteIndex === baselineIndex;
     }
     if ((migrating || !productionRoute || routeVersion >= 9) && savedRouteIndex >= sourceIds.length) return false;
     if ((migrating || !productionRoute || routeVersion >= 9)

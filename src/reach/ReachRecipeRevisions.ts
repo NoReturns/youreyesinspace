@@ -30,11 +30,26 @@ import { CAMERA_OBSERVATIONS_04C23 } from './recipes/CameraObservation04C23';
 import { CAMERA_OBSERVATIONS_04C24 } from './recipes/CameraObservation04C24';
 import { CAMERA_OBSERVATIONS_04C1 } from './recipes/CameraObservation04C1';
 declare const __REACH_V18_INTEGRATION_CANDIDATE__: boolean | undefined;
+declare const __REACH_V18_PRODUCTION_SUCCESSOR__: boolean | undefined;
 declare const __REACH_V18_INTEGRATION_COMA__: boolean | undefined;
 const REACH_V18_INTEGRATION_CANDIDATE: boolean =
   typeof __REACH_V18_INTEGRATION_CANDIDATE__ !== 'undefined' && __REACH_V18_INTEGRATION_CANDIDATE__;
+const REACH_V18_PRODUCTION_SUCCESSOR: boolean =
+  typeof __REACH_V18_PRODUCTION_SUCCESSOR__ !== 'undefined' && __REACH_V18_PRODUCTION_SUCCESSOR__;
+const REACH_V18_SUCCESSOR_RUNTIME: boolean = REACH_V18_INTEGRATION_CANDIDATE || REACH_V18_PRODUCTION_SUCCESSOR;
 const REACH_V18_INTEGRATION_COMA: boolean =
   typeof __REACH_V18_INTEGRATION_COMA__ !== 'undefined' && __REACH_V18_INTEGRATION_COMA__;
+const V18_BATCH_RECIPE_IDS = ['l-v18-trappist1', 'l-v18-wd1856', 'l-v18-kepler16', 'hyperion', 'didymos', 'chariklo', 'atlas3i'] as const;
+const PRODUCTION_SUCCESSOR_ACCEPTED: Readonly<Record<string, number>> = REACH_V18_PRODUCTION_SUCCESSOR
+  ? Object.freeze({
+    'l-v14-bootes': 3,
+    ...(REACH_V18_INTEGRATION_COMA ? { 'l-v18-coma': 1, 'saturn-rings': 1 } : {}),
+    ...Object.fromEntries(V18_BATCH_RECIPE_IDS.map((id) => [id, 1])),
+    sun: 2,
+    'star:c80155': 2,
+    'star:c15247': 1,
+    'star:c29786': 1,
+  }) : Object.freeze({});
 import { SURVEY_BOOTES_LEAVING_CROWD_ID } from './survey/SurveyBootesMotion';
 import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
 import { integrationStellarRecipeRevision } from './ReachStellarPhotosphereIntegration';
@@ -564,11 +579,11 @@ for (const [recipeId, motion] of Object.entries(CAMERA_OBSERVATIONS_04C24)) {
     observation: Object.freeze({ kind: 'encounter-motion', motion: motion.id }) });
 }
 
-if (REACH_V18_INTEGRATION_CANDIDATE) {
+if (REACH_V18_SUCCESSOR_RUNTIME) {
   const accepted = registry.get('l-v14-bootes')?.get(1);
   if (accepted?.kind !== 'spatial' || accepted.encounterId !== 'bootes-void' || registry.get('l-v14-bootes')?.has(3))
     throw new Error('Boötes survey revision 3 does not match the accepted demonstration');
-  register({ ...accepted, revision: 3, status: 'candidate',
+  register({ ...accepted, revision: 3, status: REACH_V18_PRODUCTION_SUCCESSOR ? 'accepted' : 'candidate',
     provenance: 'V18 integration Stage 03B: revision 1 demonstration plus DESI population and Leaving the Crowd choreography '
       + '(src/reach/survey/). Pending owner visual review.',
     observation: Object.freeze({ kind: 'encounter-motion', motion: SURVEY_BOOTES_LEAVING_CROWD_ID }) });
@@ -584,7 +599,7 @@ if (REACH_V18_INTEGRATION_CANDIDATE) {
     if (revision === undefined || registry.get(destinationId)?.has(revision)) continue;
     const accepted = registry.get(destinationId)?.get(1);
     if (accepted) {
-      register({ ...accepted, revision, status: revision === 1 ? 'accepted' : 'candidate',
+      register({ ...accepted, revision, status: REACH_V18_PRODUCTION_SUCCESSOR || revision === 1 ? 'accepted' : 'candidate',
         provenance: 'V18 integration Stage 03C: stellar photosphere S2 revision ' + revision
           + ' (presentation only; timing unchanged).',
         observation: accepted.observation });
@@ -603,12 +618,33 @@ if (REACH_V18_INTEGRATION_CANDIDATE) {
       destinationId,
       demonstrationSeconds,
       observation: HOLD,
-      status: revision === 1 ? 'accepted' : 'candidate',
+      status: REACH_V18_PRODUCTION_SUCCESSOR || revision === 1 ? 'accepted' : 'candidate',
       provenance: 'V18 integration Stage 03C: stellar photosphere S2 revision ' + revision
         + ' (observation hold; catalogue timing).',
       kind: 'spatial',
       encounterId: encounters[destinationId] ?? destinationId,
     });
+  }
+}
+
+if (REACH_V18_PRODUCTION_SUCCESSOR) {
+  const promoteRevision = (recipeId: string, revision: number) => {
+    const revisions = registry.get(recipeId);
+    const rev = revisions?.get(revision);
+    if (!rev || rev.status === 'accepted') return;
+    revisions!.set(revision, Object.freeze({ ...rev, status: 'accepted',
+      provenance: rev.provenance + ' Promoted for V18 production successor (STABILIZATION-03).' }));
+  };
+  for (const id of V18_BATCH_RECIPE_IDS) promoteRevision(id, 1);
+  promoteRevision('l-v14-bootes', 3);
+  if (REACH_V18_INTEGRATION_COMA) {
+    promoteRevision('l-v18-coma', 1);
+    promoteRevision('saturn-rings', 1);
+  }
+  for (const destinationId of ['star:c80155', 'sun', 'star:c15247', 'star:c29786'] as const) {
+    const revision = integrationStellarRecipeRevision(destinationId, 'accepted');
+    const recipeId = recipeIdFor(destinationId);
+    if (revision !== undefined && recipeId) promoteRevision(recipeId, revision);
   }
 }
 
@@ -753,6 +789,11 @@ export function integrationPreferredTimingRecipe(destinationId: string): TimingR
 }
 
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
+  if (REACH_V18_PRODUCTION_SUCCESSOR && channel === 'accepted') {
+    const recipeId = recipeIdFor(destinationId);
+    const pinned = recipeId === undefined ? undefined : PRODUCTION_SUCCESSOR_ACCEPTED[recipeId];
+    if (pinned !== undefined) return registry.get(recipeId!)?.get(pinned);
+  }
   if (REACH_V18_INTEGRATION_CANDIDATE && channel === 'integration-candidate-planner') {
     const preferred = integrationPreferredTimingRecipe(destinationId);
     return preferred ? recipeRevision(preferred, destinationId) : undefined;
@@ -762,9 +803,9 @@ export function selectRecipe(destinationId: string, channel: RecipeChannel = 'ac
   const stellarRev = integrationStellarRecipeRevision(destinationId, channel);
   if (stellarRev !== undefined && registry.get(recipeId)?.has(stellarRev))
     return registry.get(recipeId)!.get(stellarRev);
-  if (REACH_V18_INTEGRATION_CANDIDATE && recipeId === 'l-v14-bootes' && channel !== 'accepted')
+  if (REACH_V18_SUCCESSOR_RUNTIME && recipeId === 'l-v14-bootes' && channel !== 'accepted')
     return registry.get(recipeId)?.get(3) ?? registry.get(recipeId)?.get(CHANNELS[channel][recipeId] ?? 1);
-  if (REACH_V18_INTEGRATION_CANDIDATE && REACH_V18_INTEGRATION_COMA && recipeId === 'l-v18-coma' && channel !== 'accepted')
+  if (REACH_V18_SUCCESSOR_RUNTIME && REACH_V18_INTEGRATION_COMA && recipeId === 'l-v18-coma' && channel !== 'accepted')
     return registry.get(recipeId)?.get(1);
   return registry.get(recipeId)?.get(CHANNELS[channel][recipeId] ?? 1);
 }
