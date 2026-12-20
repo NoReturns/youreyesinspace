@@ -386,9 +386,10 @@ export const SOLAR_SYSTEM: BodyData[] = [
     id: 'eris', name: 'Eris', type: 'dwarf', parent: 'sun',
     radius: 1163, mass: 1.6466e22, albedo: 0.96, rotationPeriod: 25.9, tilt: 78,
     orbit: helio(67.864, 0.43607, 44.040, 35.951, 151.639, 205.99, 204_199),
-    appearance: { kind: 'terrestrial', seed: 103, landLow: [0.80, 0.82, 0.85], landMid: [0.92, 0.93, 0.95], landHigh: [1.0, 1.0, 1.0], craters: 0.1, roughness: 0.5, variation: 0.2 },
+    // No spacecraft has visited Eris and no surface map exists, so it is one even, very bright tone (albedo 0.96).
+    appearance: { kind: 'terrestrial', seed: 103, landLow: [0.84, 0.84, 0.85], landMid: [0.84, 0.84, 0.85], landHigh: [0.84, 0.84, 0.85], plain: true },
     description: 'Plüton\'dan daha kütleli en büyük bilinen cüce gezegen. Keşfi Plüton\'un yeniden sınıflandırılmasını tetikledi. Metan buzuyla kaplı çok parlak yüzey.',
-    facts: { 'Keşif': '2005, M. Brown vd.', 'Uydu': 'Dysnomia' },
+    facts: { 'Keşif': '2005, M. Brown vd.', 'Uydu': 'Dysnomia', 'Yüzey': 'Haritası yok; tek düz ton olarak gösterilir' },
   },
   {
     id: 'haumea', name: 'Haumea', type: 'dwarf', parent: 'sun',

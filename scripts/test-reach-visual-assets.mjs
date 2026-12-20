@@ -67,6 +67,11 @@ for (const [body, features] of Object.entries({
   mercury: [['Caloris', 162.7, 0.95], ['Debussy', 12.5, 0.535], ['Rembrandt', 87.9, 0.745]],
   callisto: [['Valhalla', -56, 0.345], ['Lofn', -22.3, 0.435]], ganymede: [['Osiris', -166.4, 0.037], ['Tros', -27.3, 0.425]],
   triton: [['Leviathan Patera', 28.5, 0.579], ['Akupara Maculae', 63, 0.675]],
+  // Gazetteer of Planetary Nomenclature, planetocentric east longitude; Charon's map is also georeferenced, -180 to 180.
+  miranda: [['Arden Corona', 73.7, 0.705], ['Elsinore Corona', -102.9, 0.214], ['Verona Rupes', -12.2, 0.466]],
+  ariel: [['Kachina Chasmata', -114, 0.183]], umbriel: [['Wunda', -86.4, 0.26]],
+  titania: [['Gertrude', -72.9, 0.297], ['Ursula', 45.2, 0.626]], oberon: [['Hamlet', 44.4, 0.623], ['Othello', 42.9, 0.619]],
+  charon: [['Kubrick Mons', 30.8, 0.586], ['Dorothy', 40.6, 0.613]],
 })) {
   for (const [name, longitude, seen] of features)
     assert.ok(Math.abs(longitude / 360 + 0.5 - seen) < 0.03, `${body}: ${name} is where a map centred on 0 puts it`);
@@ -75,7 +80,9 @@ for (const [body, features] of Object.entries({
 assert.deepEqual(reachImagery('phobos', basic).axesKm, [13.0, 11.4, 9.1]);
 assert.deepEqual(reachImagery('deimos', basic).axesKm, [7.8, 6.0, 5.1]);
 assert.equal(reachImagery('mimas', basic).axesKm, undefined, 'round moons keep the ordinary globe');
-for (const id of ['mimas', 'phobos', 'moon', 'earth']) assert.equal(reachImagery(id, basic).southUp, false);
+// The Uranian moons' pole in The Reach is Uranus's catalogue pole, the IAU north pole of their maps, and Charon's is Pluto's.
+for (const id of ['mimas', 'phobos', 'moon', 'earth', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'charon'])
+  assert.equal(reachImagery(id, basic).southUp, false, id);
 assert.equal(reachImagery('triton', basic).southUp, true);
 const bundledManifest = JSON.parse(readFileSync('public/textures/reach-assets.manifest.json', 'utf8')).assets;
 for (const asset of bundledManifest) {
@@ -84,7 +91,8 @@ for (const asset of bundledManifest) {
   const shown = asset.assetId.endsWith('-day-basic') && reachImagery(asset.destinationBodyId, basic);
   if (shown) assert.deepEqual([shown.day.url(), shown.day.tileSize], ['/' + asset.localRelativePath, asset.width], asset.assetId);
 }
-for (const id of ['mercury', 'callisto', 'ganymede', 'mimas', 'phobos', 'deimos', 'triton'])
+for (const id of ['mercury', 'callisto', 'ganymede', 'mimas', 'phobos', 'deimos', 'triton', 'miranda', 'ariel', 'umbriel',
+  'titania', 'oberon', 'charon'])
   assert.ok(bundledManifest.some(a => a.assetId === id + '-day-basic'), id + ' is in the manifest');
 
 console.log('PASS Reach enhanced imagery selects 2K/4K tiers, available alternatives, procedural fallback, and map orientation');

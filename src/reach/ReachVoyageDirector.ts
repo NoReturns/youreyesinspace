@@ -800,11 +800,21 @@ const MOON_FLYBY_RATE = 0.025;
 const MIN_SUNLIT_DOT = 0.2; // correct views with less than 60% of the disk visible
 const TARGET_SUNLIT_DOT = 0.6; // 80% of the disk visible
 /**
- * Middle of the photographed side of a moon that no spacecraft has seen whole, as latitude and longitude in degrees in
- * the body's own frame. Voyager 2 saw Triton's south and, sharply, only the side facing Neptune. Triton's pole in The
- * Reach is its southern one (BodyImagery.southUp), so positive latitude here is south on the map.
+ * Where to look at a moon that no spacecraft has seen whole: latitude and longitude in degrees in the body's own frame,
+ * and the least sunlit dot product accepted for the view. The flyby arrives as near to that point as the light allows.
+ * Where the pole in The Reach is the map's southern one (BodyImagery.southUp), positive latitude here is south on the map.
+ * - Triton: Voyager 2 saw its south and, sharply, only the side facing Neptune.
+ * - Uranian moons: Voyager 2 saw only their southern halves, in 1986. Their sunlit side in the 2020s is the unseen north,
+ *   so the view leans toward the south pole while keeping 60% of the disc lit, the floor for every moon. Their pole in
+ *   The Reach is Uranus's catalogue pole, the IAU north pole of their maps.
+ * - Charon: New Horizons imaged the side facing Pluto sharply, near latitude 15 N and longitude 10 E.
  */
-const PHOTOGRAPHED_SIDE: Readonly<Record<string, readonly [number, number]>> = { triton: [35, 0] };
+const PHOTOGRAPHED_SIDE: Readonly<Record<string, readonly [number, number, number]>> = {
+  triton: [35, 0, TARGET_SUNLIT_DOT],
+  miranda: [-90, 0, MIN_SUNLIT_DOT], ariel: [-90, 0, MIN_SUNLIT_DOT], umbriel: [-90, 0, MIN_SUNLIT_DOT],
+  titania: [-90, 0, MIN_SUNLIT_DOT], oberon: [-90, 0, MIN_SUNLIT_DOT],
+  charon: [15, 10, TARGET_SUNLIT_DOT],
+};
 // Keep the departure endpoint shared with the spacecraft arrival-up prediction.
 const ALIGNMENT = {
   departureDelay: 0, starWeight: 1, otherWeight: 0.3,
@@ -2406,14 +2416,15 @@ export class ReachVoyageDirector {
     const toSun = new Vector3().subVectors(this.arrivalSystem.star.position, body.position).normalize();
     const photographed = PHOTOGRAPHED_SIDE[stop.id];
     if (photographed) {
-      const [latitude, longitude] = photographed.map(degrees => degrees * Math.PI / 180);
+      const [latitude, longitude] = photographed.slice(0, 2).map(degrees => degrees * Math.PI / 180);
+      const sunlit = photographed[2];
       const view = new Vector3(Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude),
         -Math.cos(latitude) * Math.sin(longitude)).applyQuaternion(body.rotation);
       // As near to it as the light allows, on the shortest way from the sunlit side.
       const side = view.clone().addScaledVector(toSun, -view.dot(toSun));
-      if (view.dot(toSun) < TARGET_SUNLIT_DOT && side.lengthSq() > 1e-6) view.copy(toSun).multiplyScalar(TARGET_SUNLIT_DOT)
-        .addScaledVector(side.normalize(), Math.sqrt(1 - TARGET_SUNLIT_DOT ** 2)).normalize();
-      if (view.dot(toSun) >= TARGET_SUNLIT_DOT - 1e-6 && this.moonArrivalClear(stop, view, distance, flightDuration)) return view;
+      if (view.dot(toSun) < sunlit && side.lengthSq() > 1e-6) view.copy(toSun).multiplyScalar(sunlit)
+        .addScaledVector(side.normalize(), Math.sqrt(1 - sunlit ** 2)).normalize();
+      if (view.dot(toSun) >= sunlit - 1e-6 && this.moonArrivalClear(stop, view, distance, flightDuration)) return view;
     }
     if (proposed.dot(toSun) >= MIN_SUNLIT_DOT) return proposed;
 

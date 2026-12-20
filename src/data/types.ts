@@ -106,6 +106,8 @@ export type Appearance =
       volcanic?: boolean;
       /** large-scale colour variation strength */
       variation?: number;
+      /** One even tone (landMid) with no relief or generated detail: for bodies with no surface map at all */
+      plain?: boolean;
     }
   | {
       kind: 'gas';

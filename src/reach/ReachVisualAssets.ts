@@ -33,6 +33,12 @@ const BUNDLED: Record<string, { path: string; credit: string; width: number }> =
   dione: { path: 'textures/reach-dione-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
   rhea: { path: 'textures/reach-rhea-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
   triton: { path: 'textures/reach-triton-voyager.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager 2 (plain area not observed)', width: 3072 },
+  miranda: { path: 'textures/reach-miranda-voyager.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager 2, 1986 (plain area not observed)', width: 2048 },
+  ariel: { path: 'textures/reach-ariel-voyager.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager 2, 1986 (plain area not observed)', width: 2048 },
+  umbriel: { path: 'textures/reach-umbriel-voyager.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager 2, 1986 (plain area not observed)', width: 2048 },
+  titania: { path: 'textures/reach-titania-voyager.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager 2, 1986 (plain area not observed)', width: 2048 },
+  oberon: { path: 'textures/reach-oberon-voyager.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager 2, 1986 (plain area not observed)', width: 2048 },
+  charon: { path: 'textures/reach-charon-new-horizons.jpg', credit: 'NASA/JHUAPL/SwRI/USGS / New Horizons, 2015 (plain area not observed)', width: 3072 },
 };
 
 /** Semi-axes in km (IAU Working Group on Cartographic Coordinates, 2015) of mapped moons that are far from round. */

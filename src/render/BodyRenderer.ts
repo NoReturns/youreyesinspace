@@ -378,6 +378,7 @@ export class BodyView {
           uVolcanic: { value: a.volcanic ? 1 : 0 },
           uLavaPhase: { value: 0 },
           uVariation: { value: a.variation ?? 0.5 },
+          uPlain: { value: a.plain ? 1 : 0 },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
           uAtmDensity: { value: d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0 },
           uSunsetColor: { value: d.atmosphere?.sunsetColor ? vec3(d.atmosphere.sunsetColor) : new Vector3(1, 0.6, 0.35) },
