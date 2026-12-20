@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Frustum, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, SRGBColorSpace,
-  Texture, TextureLoader, Vector3, type Camera, type IUniform,
+  Texture, TextureLoader, Vector3, Vector4, type Camera, type IUniform,
 } from 'three';
 import type { CelestialBody } from '../core/CelestialBody';
 import type { BodyImagery, TileProvider } from '../data/imagery';
@@ -353,6 +353,9 @@ export class TileGlobe {
       const u = n.material!.uniforms;
       u.uDay.value = daySrc.day.tex;
       mapInto(n, daySrc, u.uDayMap.value as Vector3);
+      const layout = daySrc.day.usedFallback ? undefined : this.imagery.day.layout;
+      (u.uDayLayout.value as Vector4).set(layout ? 1 : 0, (layout?.centerLongitude ?? 0) / 360,
+        (layout?.badEdgeDegrees ?? 0) / 360, (layout?.seamBalanceDegrees ?? 0) / 360);
       const nightSrc = this.imagery.night ? n.source('night') : null;
       if (nightSrc) {
         u.uNight.value = nightSrc.night.tex;
@@ -452,6 +455,7 @@ export class TileGlobe {
         ...this.look?.uniforms,
         uDay: { value: null },
         uDayMap: { value: new Vector3(0, 0, 1) },
+        uDayLayout: { value: new Vector4() },
         uNight: { value: null },
         uNightMap: { value: new Vector3(0, 0, 1) },
         uHasNight: { value: 0 },

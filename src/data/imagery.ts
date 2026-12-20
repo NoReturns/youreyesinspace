@@ -18,8 +18,20 @@ export interface TileProvider {
   maxLevel: number;
   /** A single local equirectangular map, rather than a square geographic tile. */
   fullMap?: boolean;
+  /** Layout of the map at `url`. The fallback map is always centred on longitude 0 with clean edges. */
+  layout?: MapLayout;
   /** Local fallback if an already verified enhanced map disappears before loading. */
   fallbackUrl?: string;
+}
+
+/** How a full equirectangular map is laid out. Absent: centred on longitude 0 with clean edges. */
+export interface MapLayout {
+  /** East longitude, in degrees, at the centre of the image. */
+  centerLongitude: number;
+  /** Width, in degrees, of the defective pixel columns at the image's left edge. They are not drawn. */
+  badEdgeDegrees?: number;
+  /** Degrees on each side of the wrap join over which a tone step between the two image edges is evened out. */
+  seamBalanceDegrees?: number;
 }
 
 export interface BodyImagery {

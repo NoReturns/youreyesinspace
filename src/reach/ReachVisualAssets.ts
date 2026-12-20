@@ -1,4 +1,4 @@
-import type { BodyImagery } from '../data/imagery';
+import type { BodyImagery, MapLayout } from '../data/imagery';
 
 export type ReachVisualMode = 'basic' | 'procedural' | 'enhanced';
 
@@ -32,6 +32,29 @@ const BUNDLED: Record<string, { path: string; credit: string; width: number }> =
   dione: { path: 'textures/reach-dione-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
   rhea: { path: 'textures/reach-rhea-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
 };
+
+/**
+ * Layout of each enhanced map that is not a clean image centred on longitude 0, by asset id without its
+ * resolution suffix. Centres were confirmed from named surface features at published coordinates, not from the
+ * image files, which carry no longitude information. A synchronous moon with the wrong centre turns its far
+ * side to its planet. The bundled maps are all centred on longitude 0.
+ */
+const ENHANCED_LAYOUTS: Readonly<Record<string, MapLayout>> = {
+  'europa-grayscale': { centerLongitude: 180, badEdgeDegrees: 0.08 },            // Pwyll
+  'tethys-enhanced-color': { centerLongitude: 180 },                            // Odysseus
+  'dione-enhanced-color': { centerLongitude: 180 },                             // Aeneas, Dido, Antenor, Creusa
+  'rhea-enhanced-color': { centerLongitude: 180, badEdgeDegrees: 0.17, seamBalanceDegrees: 15 }, // Tirawa, Powehiwehi
+  'enceladus-enhanced-color': { centerLongitude: 180, badEdgeDegrees: 0.08 },    // Dunyazad, Shahrazad, Al-Haddar
+  'iapetus-enhanced-color': { centerLongitude: 180 },                           // Cassini Regio
+  'titan-surface-ir': { centerLongitude: 180 },                                 // Xanadu
+  'pluto-new-horizons-3filter-color': { centerLongitude: 180 },                 // Sputnik Planitia
+  'mars-day': { centerLongitude: 0, badEdgeDegrees: 0.08 },
+};
+/** Layout of an enhanced map, the same for its 2K and 4K files. Undefined when it needs no correction. */
+export function reachMapLayout(assetId: string): MapLayout | undefined {
+  const map = assetId.replace(/-\dk$/, '');
+  return Object.hasOwn(ENHANCED_LAYOUTS, map) ? ENHANCED_LAYOUTS[map] : undefined;
+}
 
 export function readReachVisualAssets(): ReachVisualAssets {
   const host = (window as Window & { __reachVisualAssets?: unknown }).__reachVisualAssets;
@@ -69,7 +92,7 @@ export function reachImagery(bodyId: string, visuals: ReachVisualAssets): BodyIm
   const local = bundled ? `${import.meta.env.BASE_URL}${bundled.path}` : undefined;
   const url = enhanced?.url ?? local!;
   return {
-    day: { url: () => url, fallbackUrl: enhanced ? local : undefined,
+    day: { url: () => url, layout: enhanced && reachMapLayout(enhanced.assetId), fallbackUrl: enhanced ? local : undefined,
       tileSize: enhanced?.width ?? bundled!.width, span0: 360, maxLevel: 0, fullMap: true },
     credit: enhanced?.sourceAttribution ?? bundled!.credit,
     fallbackCredit: enhanced ? bundled?.credit : undefined,
