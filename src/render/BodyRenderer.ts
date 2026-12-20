@@ -43,6 +43,8 @@ export interface RenderSettings {
   smallBody?: (id: string, toSun: Vector3) => SmallBodyState;
   /** The Reach: orientation of a pointed spacecraft, or null to keep the body's own. */
   craftAttitude?: (body: CelestialBody) => Quaternion | null;
+  /** The Reach: compile a spacecraft's programs on the way to it, before it is drawn. Null where that is unavailable. */
+  prepareCraft?: (probe: Scene) => Promise<void> | null;
   /** tour comparison body fading in / out (brightness 0..1) */
   ghost?: { id: string; alpha: number } | null;
 }
@@ -65,6 +67,8 @@ const BEAM_EXPOSURE_COPIES = 32;
  */
 const BEAM_EXPOSURE_GAIN = 8;
 const _v2 = new Vector3();
+/** JWST, the largest, is complete in 35 frames, while still a few pixels across. */
+const CRAFT_PARTS_PER_FRAME = 48;
 
 type Uniforms = Record<string, IUniform>;
 
@@ -214,6 +218,9 @@ export class BodyView {
   private modelRequested = false;
   /** The Reach's framing and light for a pointed spacecraft. */
   private craftLook: CraftLook | null = null;
+  private disposed = false;
+  /** Parts still to be shown. Each uploads its geometry in the frame that first draws it, so they are spread out. */
+  private readonly craftParts: Mesh[] = [];
   private ground: Mesh | null = null;
   clouds?: Mesh;
   cloudsMat?: ShaderMaterial;
@@ -693,21 +700,36 @@ export class BodyView {
     // model geometries/materials stay in the shared cache (procedural ships own theirs)
     if (this.ownsModel && this.model) disposeGroup(this.model);
     this.craftLook?.dispose();
+    this.disposed = true;
   }
 
-  private dressCraft(): void {
-    const centre = reachCraftCentre(this.body.id)!;
-    this.craftLook = new CraftLook(this.model!, this.body.data.appearance.kind === 'spacecraft' ? this.body.data.appearance.model : '');
+  /** Finish a pointed craft out of sight, compile it, and only then show it. */
+  private async attachCraft(model: Group, centre: readonly [number, number, number], url: string,
+    prepare: RenderSettings['prepareCraft']): Promise<void> {
+    const look = new CraftLook(model, url, this.body.radius);
     // `centre` is in bounding radii, and the model's bounding radius is the body's.
-    this.model!.position.set(...centre).multiplyScalar(-this.body.radius);
+    model.position.set(...centre).multiplyScalar(-this.body.radius);
+    // One part per material is enough to compile them all; JWST has over 1,600 parts.
+    const probe = new Scene(), seen = new Set<unknown>();
+    model.traverse((o) => {
+      if (!(o instanceof Mesh) || seen.has(o.material)) return;
+      seen.add(o.material);
+      probe.add(new Mesh(o.geometry, o.material));
+    });
+    await prepare?.(probe)?.catch(() => {});
+    if (this.disposed) { look.dispose(); return; }
+    this.craftLook = look;
+    model.traverse((o) => { if (o instanceof Mesh) { o.visible = false; this.craftParts.push(o); } });
+    this.model = model;
+    this.group.add(model);
   }
 
   /** Fetch and fit the spacecraft model: centred, bounding radius = body.radius (km). */
-  private requestModel(): void {
+  private requestModel(settings: RenderSettings): void {
     const a = this.body.data.appearance;
     if (a.kind !== 'spacecraft' || this.modelRequested) return;
     this.modelRequested = true;
-    const fit = (model: Group) => {
+    const fit = (model: Group): Group => {
       const box = new Box3().setFromObject(model);
       const sphere = box.getBoundingSphere(new Sphere());
       const s = this.body.radius / Math.max(sphere.radius, 1e-9);
@@ -716,17 +738,23 @@ export class BodyView {
       wrapper.add(model);
       wrapper.scale.setScalar(s);
       wrapper.traverse((o) => { o.frustumCulled = false; });
-      this.model = wrapper;
-      this.group.add(wrapper);
+      return wrapper;
+    };
+    const show = (model: Group) => {
+      this.model = model;
+      this.group.add(model);
     };
     if (a.procedural) {
       const g = buildProceduralShip(a.procedural, a.glow);
       this.ownsModel = true;
-      fit(g);
+      show(fit(g));
       return;
     }
     loadModel(a.model).then((src) => {
-      fit(repairCraftModel(src.clone(true), a.model));
+      const model = fit(repairCraftModel(src.clone(true), a.model));
+      const centre = settings.craftAttitude && reachCraftCentre(this.body.id);
+      if (centre) return this.attachCraft(model, centre, a.model, settings.prepareCraft);
+      show(model);
       if (this.body.data.orbit?.kind === 'surface') this.addGroundPatch();
     }).catch((err) => console.warn(`Model yüklenemedi: ${a.model}`, err));
   }
@@ -779,10 +807,10 @@ export class BodyView {
         const along = this.relPos.dot(_v);
         _v.multiplyScalar(along);
         if (along > 0 && _v.distanceTo(this.relPos) < 4 * Number.EPSILON * b.position.length()) this.group.position.copy(_v);
-        if (this.model && !this.craftLook) this.dressCraft();
+        for (const part of this.craftParts.splice(0, CRAFT_PARTS_PER_FRAME)) part.visible = true;
         this.craftLook?.update(camQuat);
       }
-      if (this.apparentRadiusPx > 0.2) this.requestModel();
+      if (this.apparentRadiusPx > 0.2 || (settings.prepareCraft && settings.upcoming === b.id)) this.requestModel(settings);
       if (this.ground) this.ground.visible = dist < 12; // km
       return;
     }

@@ -111,6 +111,7 @@ import { Missions, type ActiveMission } from './core/Missions';
 import { TrajectoryLines } from './render/TrajectoryLines';
 import { readReachVisualAssets } from './reach/ReachVisualAssets';
 import { prepareEarthMaps } from './render/earth/EarthLook';
+import { prepareStudioLight } from './render/SpacecraftLook';
 import { TourPlayer, type SurfacePin, type TourOverrides } from './core/TourPlayer';
 import type { MissionPlan } from './astro/mission';
 
@@ -790,6 +791,7 @@ class App implements UIHost {
       if (REACH_MODE && !REACH_FLICKER && restored?.developerEncounter)
         this.developerEncounterView?.prepareUpcoming(restored.id, restored.developerEncounter, true);
     }
+    if (REACH_MODE) prepareStudioLight(this.engine.renderer);
     const scenePrograms = REACH_MODE && !REACH_FLICKER ? this.engine.prepareScenePrograms() : null;
     const layerPrograms = this.developerEncounterView?.preparation;
     const essentials = this.initialSceneEssentials();
@@ -2148,6 +2150,7 @@ class App implements UIHost {
     this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height,
       craftLens === 1 ? fovRad : 2 * Math.atan(Math.tan(fovRad / 2) / craftLens), star.position, star.radius, this.sunColor, this.time.t / 3600, {
       craftAttitude: REACH_MODE ? (body) => reachCraftAttitude(body, this.time.jd) : undefined,
+      prepareCraft: REACH_MODE ? (probe) => eng.prepareEncounterProgram(probe) : undefined,
       atmospheres: s.atmospheres, clouds: ov.clouds ?? s.clouds, rings: s.rings, shadows: s.shadows, imagery: s.imagery,
       tileCameras: eng.tileCameras,
       upcoming: bodyTargetId,
