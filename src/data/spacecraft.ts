@@ -104,7 +104,10 @@ export const SPACECRAFT: BodyData[] = [
   {
     id: 'jwst', name: 'JWST', type: 'spacecraft', parent: 'earth',
     radius: 0.011, mass: 6_500, albedo: 0.5,
-    orbit: { kind: 'lagrange', point: 'L2', distance: 1_500_000 },
+    // Fit to the JPL Horizons trajectory (-170), March 2022 to December 2031: 54,000 km rms, 101,000 km at worst.
+    orbit: { kind: 'lagrange', point: 'L2', distance: 1_500_000, halo: { epoch: 2_461_395, period: 180, terms: [
+      [1_401_200, -700, -71_700], [241_000, -208_700, -349_000], [-67_800, -747_300, 98_000],
+      [21_800, 13_400, 19_700], [-12_100, 21_300, -11_100]] } },
     appearance: { kind: 'spacecraft', model: M('jwst'), seed: 909 },
     description: 'James Webb Uzay Teleskobu: 6,5 m katlanır altın kaplı aynasıyla kızılötesi uzay teleskobu. Güneş–Dünya L2 noktası çevresinde halo yörüngede; ilk galaksileri ve ötegezegen atmosferlerini gözlüyor.',
     facts: { 'Fırlatma': '25 Aralık 2021 (Ariane 5)', 'Ajans': 'NASA / ESA / CSA', 'Durum': 'Aktif – L2', 'Ayna': '18 altıgen segment, 6,5 m' },

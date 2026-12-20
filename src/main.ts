@@ -62,6 +62,7 @@ import { isReachV13Stage4Encounter, REACH_V13_STAGE4_LANDMARKS } from './reach/R
 import { isReachV14Stage1Encounter, REACH_V14_STAGE1_LANDMARKS } from './reach/ReachV14Stage1';
 import { isReachV14Stage2Encounter, REACH_V14_STAGE2_LANDMARKS } from './reach/ReachV14Stage2';
 import { isReachV14Stage3Encounter, REACH_V14_STAGE3_LANDMARKS, REACH_V14_TURNAROUND_REVIEWS } from './reach/ReachV14Stage3';
+import { isReachCraft, reachCraftAttitude, reachCraftLens } from './reach/ReachSpacecraft';
 import { isReachV14Stage4Encounter, REACH_V14_STAGE4_LANDMARKS, reachV14TransientZoom } from './reach/ReachV14Stage4';
 import { isReachV15Encounter, REACH_V15_LANDMARKS } from './reach/ReachV15Preview';
 import { isReachV17Encounter, REACH_V17_LANDMARKS, reachV17Quiet } from './reach/ReachV17';
@@ -2103,7 +2104,9 @@ class App implements UIHost {
     eng.camera.updateMatrixWorld();
     const lensTarget = shared?.targetId ?? this.reach?.cameraTargetId;
     const lensProgress = shared?.encounterProgress ?? this.reach?.encounterProgress ?? 0;
-    const zoom = reachV14TransientZoom(lensTarget, lensProgress);
+    const craft = REACH_MODE && isReachCraft(lensTarget) ? this.universe.get(lensTarget) : undefined;
+    const craftLens = craft ? reachCraftLens(craft.id, this.camera.position.distanceTo(craft.position), craft.radius) : 1;
+    const zoom = craft ? craftLens : reachV14TransientZoom(lensTarget, lensProgress);
     if (eng.camera.zoom !== zoom) {
       eng.camera.zoom = zoom;
       eng.camera.updateProjectionMatrix();
@@ -2142,7 +2145,9 @@ class App implements UIHost {
     const bodyClock = !REACH_V18_BATCH2 ? null : shared ? v18BodyClock(shared.encounterMotion, shared.encounterSeconds)
       : v18BodyClock(this.reach?.encounterSubject?.motion, this.reach?.encounterSubject?.seconds);
     const bodiesStarted = this.arrivalTrace ? performance.now() : 0;
-    this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height, fovRad, star.position, star.radius, this.sunColor, this.time.t / 3600, {
+    this.bodies.update(camPos, this.camera.quaternion, eng.camera, eng.height,
+      craftLens === 1 ? fovRad : 2 * Math.atan(Math.tan(fovRad / 2) / craftLens), star.position, star.radius, this.sunColor, this.time.t / 3600, {
+      craftAttitude: REACH_MODE ? (body) => reachCraftAttitude(body, this.time.jd) : undefined,
       atmospheres: s.atmospheres, clouds: ov.clouds ?? s.clouds, rings: s.rings, shadows: s.shadows, imagery: s.imagery,
       tileCameras: eng.tileCameras,
       upcoming: bodyTargetId,
@@ -2473,7 +2478,8 @@ class App implements UIHost {
       if (treatment === 'm60-ucd1' && cloud.galaxyIndex === 27) opacity *= 1 - effectOpacity;
       if (treatment === 'barnard-dust' && cloud.galaxyIndex === 7) opacity *= 1 - effectOpacity;
       if (treatment === 'ngc5474-offset' && cloud.galaxyIndex === 22) opacity *= 1 - effectOpacity;
-      cloud.update(this.camPc, pxPerRad, eng.pixelRatio, s.milkyWay, opacity);
+      // A longer lens on a spacecraft must not blow the Milky Way's star clouds up into soft discs.
+      cloud.update(this.camPc, pxPerRad / craftLens, eng.pixelRatio, s.milkyWay, opacity);
     }
     const hidePhoto = effectOpacity < 0.15 ? undefined
       : treatment === 'barnard68' ? 'l-m8' // It would look like glowing gas inside the cloud.
@@ -2508,7 +2514,7 @@ class App implements UIHost {
     this.orbits.update(camPos, !(REACH_MODE && this.universe.current.starId === ALPHA_SYSTEM_ID)
       && !hideGeneratedBodies && !lmcPair && !this.cosmicFinaleRef
       && (ov.orbits ?? (s.orbits || this.backdrop || this.backdropPending)),
-      ov.moonOrbits ?? s.moonOrbits, pxPerRad, (id) => this.bodies.byId.get(id)?.apparentRadiusPx ?? 0,
+      ov.moonOrbits ?? s.moonOrbits, pxPerRad / craftLens, (id) => this.bodies.byId.get(id)?.apparentRadiusPx ?? 0,
       this.selected?.id ?? null, REACH_MODE && this.universe.current.starId === 'c0',
       cosmicScaleOrbitLineScale(this.cosmicFinaleRef, charikloLines));
     const orbitMs = orbitStarted ? performance.now() - orbitStarted : 0;

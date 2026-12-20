@@ -8,6 +8,7 @@ import * as THREE from 'three';
 const entry = `
   export { ReachVoyageDirector, REACH_ITINERARY, reachPreviewRoute } from './src/reach/ReachVoyageDirector.ts';
   export { CameraController } from './src/camera/CameraController.ts';
+  export { reachCraftVantage } from './src/reach/ReachSpacecraft.ts';
   export { StarSystem } from './src/core/StarSystem.ts';
   export { TimeSystem } from './src/core/TimeSystem.ts';
   export { SOLAR_SYSTEM } from './src/data/solarSystem.ts';
@@ -32,7 +33,7 @@ new Function('require', 'module', 'exports', output.output[0].code)(
   (id) => id === 'three' ? THREE : { _: (text) => text, fixed: String }, module, module.exports,
 );
 const {
-  ReachVoyageDirector, REACH_ITINERARY, reachPreviewRoute, CameraController, StarSystem, TimeSystem, SOLAR_SYSTEM,
+  ReachVoyageDirector, REACH_ITINERARY, reachPreviewRoute, CameraController, reachCraftVantage, StarSystem, TimeSystem, SOLAR_SYSTEM,
   ReachTiming, REACH_TIMING, reachTravelKind, reachObserveKind, reachStopIdsForVersion, inspectReachJourneyStore,
   loadReachJourney: loadJourney, parseJourney, saveReachJourney,
   COUNTDOWN_POSITIONS, ReachCountdownOverlay, formatCountdown, readCountdownContract, resolveCountdownPosition,
@@ -264,7 +265,8 @@ for (let i = 0; i < 30_000 && (visited.size < route.length || travelled.size < r
     if (addedProbeIds.has(state.destinationId)) {
       const body = circuit.system.get(state.destinationId);
       const distance = circuit.camera.position.distanceTo(body.position);
-      assert.ok(distance >= body.radius * 4 && distance <= body.radius * 5,
+      const framed = reachCraftVantage(body)?.distanceKm ?? body.radius * 4.5;
+      assert.ok(Math.abs(distance / framed - 1) < 0.12,
         `${state.destinationId}: close model framing`);
       assert.ok(circuit.camera.position.distanceTo(body.parent.position) > body.parent.radius,
         `${state.destinationId}: observation camera remains outside parent`);

@@ -30,6 +30,7 @@ import { destinationRef, destinationSystem, REACH_NEARBY_OBSERVATION_RADII,
 import { applyNearEarth, captureNearEarth, clearNearEarth, isReachNearEarthId, nearEarthDirection,
   nearEarthOffset, placeNearEarth,
   REACH_NEAR_EARTH_IDS } from './ReachNearEarthPlacement';
+import { isReachCraft, reachCraftOrbitRate, reachCraftVantage } from './ReachSpacecraft';
 import { reachArrivalTraceEnabled } from './ReachArrivalTrace';
 import { canHoldTimingEndpoint, isExpeditionTimingRoute, restoredFinaleDurations, REACH_TIMING_LIMITS, type ReachExpeditionTiming, type TimingContext,
   type TimingRecipe, type TimingResolution } from './ReachExpeditionTiming';
@@ -1530,6 +1531,14 @@ export class ReachVoyageDirector {
     c.position.fromArray(saved.camera.position);
     c.quaternion.fromArray(saved.camera.orientation);
     c.setReference(this.body(saved.camera.referenceId));
+    // Earlier builds kept JWST exactly on the Sun-Earth line. Move a camera that was beside it to its real orbit.
+    const reference = c.reference!, halo = reference.data.orbit;
+    if (halo?.kind === 'lagrange' && halo.halo && reference.parent?.parent) {
+      const former = new Vector3().subVectors(reference.parent.position, reference.parent.parent.position)
+        .setLength(halo.distance).add(reference.parent.position);
+      if (c.position.distanceTo(former) < reference.radius * 100)
+        c.position.sub(former).add(reference.position);
+    }
     const current = this.stops[this.stop];
     this.timingCheckpoint = saved.timing;
     this.activeRecipe = saved.timing?.recipe;
@@ -1897,7 +1906,7 @@ export class ReachVoyageDirector {
         const lmcPair = stop.legacyMaintenance && stop.blackHolePresentation;
         if (lmcPair) this.updateLmcPair(stop);
         this.camera.autoOrbit = lmcPair || stop.developerEncounter || stop.profile === 'landmark' || stop.profile === 'galaxy' ? 0
-          : stop.profile === 'probe' ? OBSERVATION_ORBIT * 0.5 : OBSERVATION_ORBIT;
+          : stop.profile === 'probe' ? reachCraftOrbitRate(stop.id, this.observeDuration) ?? OBSERVATION_ORBIT * 0.5 : OBSERVATION_ORBIT;
       }
       this.onPhaseChange?.();
       return;
@@ -1905,6 +1914,7 @@ export class ReachVoyageDirector {
     const elapsed = this.observeDuration - this.observeLeft;
     this.observeLeft = Math.max(0, this.observeLeft - dt);
     const observing = this.stops[this.stop];
+    if (observing.profile === 'probe' && isReachCraft(observing.id)) this.steadyCraft(this.body(observing.id));
     const system = observing.developerEncounter;
     if (system && isV18Encounter(system)) this.updateSystemPose(observing, system);
     // Survey choreographies are absolute functions of their clock, through demonstration and dwell alike.
@@ -1917,6 +1927,16 @@ export class ReachVoyageDirector {
         this.finishDemonstration(this.camera.autoOrbit);
       else this.tryDepartAfterObservation(this.camera.autoOrbit);
     }
+  }
+
+  /**
+   * Rebuild the camera position from its orientation and a fixed distance. At 170 AU a position is exact to 4 mm, and
+   * the orbit's own frame-by-frame sum of that error walks a craft out of the picture within minutes.
+   */
+  private steadyCraft(body: CelestialBody): void {
+    if (this.craftRange?.id !== body.id) this.craftRange = { id: body.id, km: this.camera.position.distanceTo(body.position) };
+    this.camera.position.copy(body.position)
+      .addScaledVector(new Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion), this.craftRange.km);
   }
 
   private updateObservationPose(observing: Stop, elapsed: number): void {
@@ -2296,7 +2316,8 @@ export class ReachVoyageDirector {
     const haumeaRing = stop.id === 'haumea' ? destination?.data.rings : undefined;
     const haumeaRingDistance = haumeaRing
       ? reachLandmarkObservationDistance(haumeaRing.outer, this.verticalFovRad) : undefined;
-    const distance = blackHoleVantage?.distanceKm ?? pointVantage?.distanceKm ?? sagittariusOffset?.length()
+    const craft = stop.profile === 'probe' ? this.craftVantage(stop, flightDuration) : null;
+    const distance = craft?.distanceKm ?? blackHoleVantage?.distanceKm ?? pointVantage?.distanceKm ?? sagittariusOffset?.length()
       ?? haumeaRingDistance ?? (point ? reachLandmarkObservationDistance(this.pointRadius(stop), this.verticalFovRad)
       : stop.binaryOverview ? (binary?.distanceKm ?? 0)
       : stop.profile === 'star' || stop.profile === 'sun'
@@ -2305,7 +2326,7 @@ export class ReachVoyageDirector {
       : stop.profile === 'probe' ? destination!.radius * 4.5
       : stop.profile === 'moon' ? destination!.radius * 5
       : Math.max(destination!.radius * 3.6, (destination!.data.rings?.outer ?? 0) * 2.2));
-    const arrival = blackHoleVantage?.direction ?? pointVantage?.direction ?? sagittariusOffset?.normalize()
+    const arrival = craft?.direction ?? blackHoleVantage?.direction ?? pointVantage?.direction ?? sagittariusOffset?.normalize()
       ?? binary?.direction ?? (point || stop.profile === 'star' ? approach
       : this.sunlitArrivalDirection(stop, approach, fromDestination, distance, flightDuration));
     if (haumeaRing) {
@@ -2325,14 +2346,14 @@ export class ReachVoyageDirector {
         { radius: this.pointRadius(stop) * 0.3, name: this.pointName(stop) },
         flightDuration);
     } else this.camera.goToVantage(destination!, arrival, distance, flightDuration,
-      blackHoleVantage?.up ?? sagittarius?.up ?? binary?.up, stop.profile !== 'star', true);
+      craft?.up ?? blackHoleVantage?.up ?? sagittarius?.up ?? binary?.up, stop.profile !== 'star', true);
     // The stored angle is the arrival orientation. The flight owns the transition from
     // its captured start quaternion, so a restart can reconstruct any point in it.
     if (!this.legacyAlignment) this.camera.autopilot!.alignmentSeconds = alignmentSeconds(flightDuration);
     if (pointVantage?.up) this.camera.autopilot!.up1 = pointVantage.up;
     if ((point || isReachBodyEncounter(stop.developerEncounter)) && pointVantage?.aim) this.camera.autopilot!.pointAim = pointVantage.aim;
     if (pair) this.camera.autopilot!.pointAim = pair.aim;
-    if (sagittarius || pointVantage?.up || pair) this.rollQuarterTurns = 0;
+    if (sagittarius || pointVantage?.up || pair || craft) this.rollQuarterTurns = 0;
     else if (!stop.binaryOverview) {
       const steps = this.arrivalRollSteps(stop);
       this.camera.autopilot!.rollDelta = steps * Math.PI / 2;
@@ -2340,6 +2361,7 @@ export class ReachVoyageDirector {
     }
     // The departing layer encounter is no longer drawn once the cruise begins (Stage 04B-1).
     this.sourceMotion = null;
+    this.craftRange = null;
     this.stage = 'cruise';
     this.onPhaseChange?.();
   }
@@ -2417,6 +2439,16 @@ export class ReachVoyageDirector {
       }
     }
     return proposed;
+  }
+
+  /** Observing distance of the pointed spacecraft in view; see steadyCraft. */
+  private craftRange: { id: string; km: number } | null = null;
+
+  /** Where the flight to a pointed spacecraft ends, predicted once for the time of arrival. */
+  private craftVantage(stop: Stop, flightDuration: number) {
+    const advance = flightDuration * this.time.effectiveRate;
+    this.arrivalSystem.update(this.time.jd + advance / DAY_S, this.time.t + advance);
+    return reachCraftVantage(this.arrivalSystem.get(stop.id)!);
   }
 
   private moonArrivalClear(stop: Stop, direction: Vector3, distance: number, flightDuration: number): boolean {

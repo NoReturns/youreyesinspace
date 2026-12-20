@@ -21,6 +21,8 @@ import { IRREGULAR_SKINS } from './irregular/skins';
 import { SmallBody, type SmallBodyState } from './smallbody/SmallBody';
 import { SMALL_BODIES } from './smallbody/skins';
 import { renderReadiness } from './RenderReadiness';
+import { CraftLook, repairCraftModel } from './SpacecraftLook';
+import { reachCraftCentre } from '../reach/ReachSpacecraft';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
 import { AMBIENT_RATE, ambientClock, CYCLE_RATE, cyclePhase, spinNeedsIntegration } from './AnimationClock';
 
@@ -39,6 +41,8 @@ export interface RenderSettings {
   upcoming?: string | null;
   /** Placement of a prepared small body's members, from the scene clock of the visit. */
   smallBody?: (id: string, toSun: Vector3) => SmallBodyState;
+  /** The Reach: orientation of a pointed spacecraft, or null to keep the body's own. */
+  craftAttitude?: (body: CelestialBody) => Quaternion | null;
   /** tour comparison body fading in / out (brightness 0..1) */
   ghost?: { id: string; alpha: number } | null;
 }
@@ -208,6 +212,8 @@ export class BodyView {
   /** spacecraft model, once loaded */
   model: Group | null = null;
   private modelRequested = false;
+  /** The Reach's framing and light for a pointed spacecraft. */
+  private craftLook: CraftLook | null = null;
   private ground: Mesh | null = null;
   clouds?: Mesh;
   cloudsMat?: ShaderMaterial;
@@ -686,6 +692,14 @@ export class BodyView {
     this.cylindricalTexture?.dispose();
     // model geometries/materials stay in the shared cache (procedural ships own theirs)
     if (this.ownsModel && this.model) disposeGroup(this.model);
+    this.craftLook?.dispose();
+  }
+
+  private dressCraft(): void {
+    const centre = reachCraftCentre(this.body.id)!;
+    this.craftLook = new CraftLook(this.model!, this.body.data.appearance.kind === 'spacecraft' ? this.body.data.appearance.model : '');
+    // `centre` is in bounding radii, and the model's bounding radius is the body's.
+    this.model!.position.set(...centre).multiplyScalar(-this.body.radius);
   }
 
   /** Fetch and fit the spacecraft model: centred, bounding radius = body.radius (km). */
@@ -712,7 +726,7 @@ export class BodyView {
       return;
     }
     loadModel(a.model).then((src) => {
-      fit(src.clone(true));
+      fit(repairCraftModel(src.clone(true), a.model));
       if (this.body.data.orbit?.kind === 'surface') this.addGroundPatch();
     }).catch((err) => console.warn(`Model yüklenemedi: ${a.model}`, err));
   }
@@ -756,6 +770,18 @@ export class BodyView {
     if (this.beamIntegrated) this.group.quaternion.setFromRotationMatrix(_m4.setFromMatrix3(b.poleBasis));
     else this.group.quaternion.copy(b.rotation);
     if (b.data.type === 'spacecraft') {
+      const attitude = this.meshVisible ? settings.craftAttitude?.(b) : null;
+      if (attitude) {
+        this.group.quaternion.copy(attitude);
+        // The camera holds the craft in the middle of the picture. Subtracting two positions at 170 AU misses that by
+        // a few millimetres, differently each frame, which shows as a tremor at this range.
+        _v.set(0, 0, -1).applyQuaternion(camQuat);
+        const along = this.relPos.dot(_v);
+        _v.multiplyScalar(along);
+        if (along > 0 && _v.distanceTo(this.relPos) < 4 * Number.EPSILON * b.position.length()) this.group.position.copy(_v);
+        if (this.model && !this.craftLook) this.dressCraft();
+        this.craftLook?.update(camQuat);
+      }
       if (this.apparentRadiusPx > 0.2) this.requestModel();
       if (this.ground) this.ground.visible = dist < 12; // km
       return;

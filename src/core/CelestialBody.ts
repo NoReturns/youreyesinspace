@@ -1,6 +1,6 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { _, fixed } from '../i18n';
-import type { BodyData } from '../data/types';
+import type { BodyData, LagrangeFix } from '../data/types';
 import { basisFromPole, poleToScene } from '../math/frames';
 import {
   isKeplerian, mathToScene, periodDays, positionFromE, resolveElements, solveKepler, visViva,
@@ -16,6 +16,16 @@ const _tmp2 = new Vector3();
 const _m4 = new Matrix4();
 const _qSpin = new Quaternion();
 const _yAxis = new Vector3(0, 1, 0);
+
+/** Position on a halo orbit, scene frame, km from the parent. `outward` is the unit direction away from the star. */
+function lagrangeHalo(halo: NonNullable<LagrangeFix['halo']>, jd: number, outward: Vector3, out: Vector3): void {
+  const phase = 2 * Math.PI * (jd - halo.epoch) / halo.period;
+  const weights = [1, Math.cos(phase), Math.sin(phase), Math.cos(2 * phase), Math.sin(2 * phase)];
+  const sum = (axis: 0 | 1 | 2) => halo.terms.reduce((total, term, i) => total + term[axis] * weights[i], 0);
+  const north = _yAxis.clone().addScaledVector(outward, -outward.y).normalize();
+  out.copy(outward).multiplyScalar(sum(0))
+    .addScaledVector(new Vector3().crossVectors(north, outward), sum(1)).addScaledVector(north, sum(2));
+}
 
 /**
  * A celestial body: a node of the hierarchical universe graph.
@@ -135,7 +145,8 @@ export class CelestialBody {
       if (gp) _tmp.copy(p.position).sub(gp.position).normalize();
       else _tmp.set(1, 0, 0);
       if (o.point === 'L1') _tmp.negate();
-      this.localPosition.copy(_tmp).multiplyScalar(o.distance);
+      if (o.halo) lagrangeHalo(o.halo, jd, _tmp, this.localPosition);
+      else this.localPosition.copy(_tmp).multiplyScalar(o.distance);
       this.orbitalSpeed = p.orbitalSpeed * ((p.localPosition.length() + (o.point === 'L2' ? o.distance : -o.distance)) / Math.max(p.localPosition.length(), 1));
       this.rotation.setFromUnitVectors(_yAxis, _tmp.negate().normalize());
     } else if (o.kind === 'trajectory') {

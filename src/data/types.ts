@@ -56,6 +56,12 @@ export interface LagrangeFix {
   point: 'L1' | 'L2';
   /** distance from the parent, km */
   distance: number;
+  /**
+   * Real orbit around the point: position from the parent's centre, km, as a Fourier series in the rotating frame
+   * (x away from the star, y along the parent's motion, z ecliptic north). Each row is [x, y, z], in the order
+   * constant, cos, sin, cos 2, sin 2. Replaces `distance` as the position.
+   */
+  halo?: { epoch: number; period: number; terms: readonly (readonly [number, number, number])[] };
 }
 
 /**
