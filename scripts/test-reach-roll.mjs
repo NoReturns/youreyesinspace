@@ -58,6 +58,9 @@ function run(destination, saved = null, routeOverride = null) {
     for (let i = 0; i < 4000 && !camera.autopilot; i++) step();
     assert.ok(camera.autopilot, `${destination} entered NEXT`);
     camera.autopilot.duration = 40;
+    // A restored flight derives its alignment time from its duration (20%, at most 12 s), so a
+    // shortened live flight must use the same value or it is compared with a different turn.
+    camera.autopilot.alignmentSeconds = Math.min(40 * 0.2, 12);
   }
   return { camera, director, step };
 }
