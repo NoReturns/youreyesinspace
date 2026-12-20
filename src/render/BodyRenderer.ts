@@ -15,6 +15,7 @@ import { reachImagery, type ReachVisualAssets } from '../reach/ReachVisualAssets
 import { Shaders } from './shaders';
 import { stellarConvection, setStellarConvectionPhase } from './StellarConvection';
 import { TileGlobe } from './TileGlobe';
+import { EarthLook } from './earth/EarthLook';
 import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
 import { IRREGULAR_SKINS } from './irregular/skins';
 import { SmallBody, type SmallBodyState } from './smallbody/SmallBody';
@@ -262,6 +263,8 @@ export class BodyView {
   private cylindricalTexture: Texture | null = null;
 
   private lit: Uniforms[] = [];
+  /** The Reach's Earth materials. Null for every other body, the explorer and the procedural mode. */
+  private earth: EarthLook | null = null;
 
   constructor(body: CelestialBody, sphereGeo: SphereGeometry, starRadius: number, maxAnisotropy = 1,
     reachVisuals?: ReachVisualAssets, private readonly irregularHost?: IrregularHost) {
@@ -367,12 +370,17 @@ export class BodyView {
         },
       });
       const img = reachVisuals ? reachImagery(d.id, reachVisuals) : IMAGERY[d.id];
+      if (img && reachVisuals && d.id === 'earth') {
+        const cloudLit = lightingUniforms();
+        this.lit.push(cloudLit);
+        this.earth = new EarthLook(body, cloudLit, starRadius, maxAnisotropy, () => this.useProceduralClouds(cloudLit));
+      }
       if (img) {
         this.tiles = new TileGlobe(body, img, lit, {
           atmColor: this.surfaceMat.uniforms.uAtmColor.value as Vector3,
           atmDensity: d.atmosphere ? d.atmosphere.density : 0,
           sunsetColor: this.surfaceMat.uniforms.uSunsetColor.value as Vector3,
-        }, maxAnisotropy);
+        }, maxAnisotropy, this.earth);
         this.group.add(this.tiles.group);
       }
     }
@@ -383,27 +391,14 @@ export class BodyView {
 
     // Clouds
     if (d.clouds) {
-      const lit = lightingUniforms();
-      this.lit.push(lit);
-      this.cloudsMat = new ShaderMaterial({
-        vertexShader: Shaders.surfaceVert,
-        fragmentShader: Shaders.cloudsFrag,
-        uniforms: {
-          uSeed: { value: d.clouds.seed },
-          uAmbient: { value: new Vector3() },
-          uIrregular: { value: 0 },
-          uFlattening: { value: d.flattening ?? 0 },
-          ...lit,
-          uColor: { value: vec3(d.clouds.color) },
-          uCoverage: { value: d.clouds.coverage },
-          uOpacity: { value: d.clouds.opacity },
-        },
-        transparent: true,
-        blending: NormalBlending,
-        depthWrite: false,
-      });
+      if (this.earth) this.cloudsMat = this.earth.cloudsMat;
+      else {
+        const lit = lightingUniforms();
+        this.lit.push(lit);
+        this.cloudsMat = this.proceduralClouds(lit);
+      }
       this.clouds = new Mesh(sphereGeo, this.cloudsMat);
-      this.clouds.scale.setScalar(body.equatorialRadius * (1 + d.clouds.height));
+      this.clouds.scale.setScalar(this.earth?.cloudScale ?? body.equatorialRadius * (1 + d.clouds.height));
       this.clouds.renderOrder = 2;
       this.clouds.frustumCulled = false;
       this.group.add(this.clouds);
@@ -411,7 +406,7 @@ export class BodyView {
 
     // Atmosphere shell
     if (d.atmosphere && d.id !== 'jupiter') {
-      this.atmosphereMat = new ShaderMaterial({
+      this.atmosphereMat = this.earth?.atmosphereMat ?? new ShaderMaterial({
         vertexShader: Shaders.atmosphereVert,
         fragmentShader: Shaders.atmosphereFrag,
         uniforms: {
@@ -434,7 +429,7 @@ export class BodyView {
         side: FrontSide,
       });
       this.atmosphere = new Mesh(sphereGeo, this.atmosphereMat);
-      this.atmosphere.scale.setScalar(body.radius * (1 + d.atmosphere.height * 3.2));
+      this.atmosphere.scale.setScalar(this.earth?.shellScale ?? body.radius * (1 + d.atmosphere.height * 3.2));
       this.atmosphere.renderOrder = 3;
       this.atmosphere.frustumCulled = false;
     }
@@ -466,6 +461,40 @@ export class BodyView {
       this.rings.frustumCulled = false;
       this.group.add(this.rings);
     }
+  }
+
+  private proceduralClouds(lit: Uniforms): ShaderMaterial {
+    const d = this.body.data, clouds = d.clouds!;
+    return new ShaderMaterial({
+      vertexShader: Shaders.surfaceVert,
+      fragmentShader: Shaders.cloudsFrag,
+      uniforms: {
+        uSeed: { value: clouds.seed },
+        uAmbient: { value: new Vector3() },
+        uIrregular: { value: 0 },
+        uFlattening: { value: d.flattening ?? 0 },
+        ...lit,
+        uColor: { value: vec3(clouds.color) },
+        uCoverage: { value: clouds.coverage },
+        uOpacity: { value: clouds.opacity },
+      },
+      transparent: true,
+      blending: NormalBlending,
+      depthWrite: false,
+    });
+  }
+
+  /** Earth's observed cloud map could not be loaded. */
+  private useProceduralClouds(lit: Uniforms): void {
+    if (!this.clouds || !this.cloudsMat) return;
+    this.cloudsMat.dispose();
+    this.cloudsMat = this.proceduralClouds(lit);
+    this.clouds.material = this.cloudsMat;
+  }
+
+  /** Map sources of the Reach's Earth while they are drawn. */
+  get earthCredit(): string | null {
+    return this.earth && this.imageryActive ? this.tiles?.credit ?? null : null;
   }
 
   addTo(scene: Scene): void {
@@ -785,7 +814,8 @@ export class BodyView {
         setStellarConvectionPhase(stellarConvection(b.data.id)!, seconds, phase.value as Vector3);
       }
     }
-    if (this.cloudsMat && b.data.clouds) {
+    this.earth?.update(b, this.cloudFade * this.cloudFade * (3 - 2 * this.cloudFade));
+    if (this.cloudsMat?.uniforms.uAmbient && b.data.clouds) {
       ambientClock(time, AMBIENT_RATE.clouds, this.cloudsMat.uniforms.uAmbient.value as Vector3);
       // smoothstep on the fade so the deck thins gently at both ends of the transition
       const f = this.cloudFade * this.cloudFade * (3 - 2 * this.cloudFade);
@@ -804,7 +834,7 @@ export class BodyView {
       this.tiles.group.visible = this.imageryActive;
       this.surface.visible = !this.imageryActive;
       // The procedural cloud deck reads as blobs from low orbit; thin it out over real imagery
-      if (this.cloudsMat && b.data.clouds) {
+      if (this.cloudsMat?.uniforms.uOpacity && b.data.clouds) {
         const alt = dist - b.radius;
         const k = this.imageryActive ? smooth01((alt - 600) / 1900) : 1;
         this.cloudsMat.uniforms.uOpacity.value *= k;

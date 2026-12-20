@@ -210,6 +210,34 @@
       "width": 1440,
       "height": 720,
       "resolution": "1440x720"
+    },
+    {
+      "assetId": "earth-clouds-viirs",
+      "destinationBodyId": "earth",
+      "sourceAttribution": "NASA GIBS / VIIRS Corrected Reflectance, NOAA-20 and Suomi NPP, 20 March 2024",
+      "licenseUsageTerms": "NASA GIBS: no fees or access constraints, acknowledgement requested; NASA media guidelines: credit NASA, no endorsement. Cloud density derived by scripts/build-earth-layers.py.",
+      "sourceUrl": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+      "downloadPath": "textures/reach-earth-clouds-viirs.jpg",
+      "localRelativePath": "textures/reach-earth-clouds-viirs.jpg",
+      "expectedFileSize": 5111948,
+      "sha256": "5fc0434530b0e66443fc316141db62bce6b2b5973aeaa0b448391e0868442d3a",
+      "width": 6144,
+      "height": 3072,
+      "resolution": "6144x3072"
+    },
+    {
+      "assetId": "earth-lights-viirs",
+      "destinationBodyId": "earth",
+      "sourceAttribution": "NASA GIBS / VIIRS Black Marble",
+      "licenseUsageTerms": "NASA GIBS: no fees or access constraints, acknowledgement requested; NASA media guidelines: credit NASA, no endorsement. Light intensity derived by scripts/build-earth-layers.py.",
+      "sourceUrl": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+      "downloadPath": "textures/reach-earth-lights-viirs.jpg",
+      "localRelativePath": "textures/reach-earth-lights-viirs.jpg",
+      "expectedFileSize": 387963,
+      "sha256": "c4110f17d94715178fff918e9e815e1228807a9417c0b260734e02ab8e87ca5e",
+      "width": 4096,
+      "height": 2048,
+      "resolution": "4096x2048"
     }
   ]
 }

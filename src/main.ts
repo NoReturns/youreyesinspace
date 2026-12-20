@@ -109,6 +109,7 @@ import { _, applyDom, initI18n } from './i18n';
 import { Missions, type ActiveMission } from './core/Missions';
 import { TrajectoryLines } from './render/TrajectoryLines';
 import { readReachVisualAssets } from './reach/ReachVisualAssets';
+import { prepareEarthMaps } from './render/earth/EarthLook';
 import { TourPlayer, type SurfacePin, type TourOverrides } from './core/TourPlayer';
 import type { MissionPlan } from './astro/mission';
 
@@ -779,7 +780,10 @@ class App implements UIHost {
     const scenePrograms = REACH_MODE && !REACH_FLICKER ? this.engine.prepareScenePrograms() : null;
     const layerPrograms = this.developerEncounterView?.preparation;
     const essentials = this.initialSceneEssentials();
-    const programs = scenePrograms && layerPrograms ? Promise.all([scenePrograms, layerPrograms]) : scenePrograms;
+    // Earth's cloud and light maps upload during the same wait rather than at the first view of Earth.
+    const earthMaps = REACH_MODE && readReachVisualAssets().mode !== 'procedural'
+      ? prepareEarthMaps(this.engine.renderer) : null;
+    const programs = scenePrograms ? Promise.all([scenePrograms, layerPrograms, earthMaps]) : null;
     // Essentials settle false when unavailable (disposed shape, failed or superseded lensing compile).
     const essentialsReady = essentials.length
       ? Promise.all(essentials.map(([, ready]) => ready)).then((settled) => settled.every(Boolean)) : null;
@@ -2468,6 +2472,7 @@ class App implements UIHost {
       this.landmarkSprites.mesh.visible, hidePhoto);
     if (REACH_MODE) this.updateAlphaMarkers();
     // bottom-left credit: streamed planetary imagery first, otherwise a resolved landmark photograph
+    this.ui.earthCredit = this.bodies.byId.get('earth')?.earthCredit ?? null;
     if (this.bodies.imageryCredit) this.ui.setImageryCredit(this.bodies.imageryCredit);
     else {
       this.camForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion);

@@ -46,6 +46,17 @@ the NASA insignia and name must not be used in a way that implies endorsement.
   [JPL image use policy](https://www.jpl.nasa.gov/jpl-image-use-policy/);
   no NASA, JPL or Caltech endorsement is implied.
 
+* `public/textures/reach-earth-clouds-viirs.jpg` (cloud density) and `public/textures/reach-earth-lights-viirs.jpg`
+  (city lights) are derived by `scripts/build-earth-layers.py` from NASA GIBS: *VIIRS Corrected Reflectance* from NOAA-20
+  and Suomi NPP for 20 March 2024, and *VIIRS Black Marble*. The GIBS service states no fees and no access constraints
+  in its [capabilities](https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0),
+  and NASA's records for the [VNP02MOD](https://doi.org/10.5067/VIIRS/VNP02MOD.002) and
+  [VJ102MOD](https://doi.org/10.5067/VIIRS/VJ102MOD.021) source data list no use or access constraints. Credit follows the
+  [GIBS request](https://nasa-gibs.github.io/gibs-api-docs/) and
+  [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). We acknowledge the use of imagery
+  provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
+  Information System (ESDIS). No NASA endorsement is implied.
+
 ## Streamed imagery (not bundled)
 
 Loaded at runtime directly from NASA servers; see `src/data/imagery.ts`.

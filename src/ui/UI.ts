@@ -603,6 +603,8 @@ export class UI {
   }
 
   private creditText: string | null = null;
+  /** The Reach hides the corner credit, so Earth's card names its map sources. Null elsewhere. */
+  earthCredit: string | null = null;
   private readonly creditEl = $('imagery-credit');
 
   /** Bottom-left credit for streamed imagery (null hides it) */
@@ -913,7 +915,8 @@ export class UI {
     }
 
     this.infoBody.innerHTML = rowsHtml(rows);
-    this.infoDesc.textContent = _(b.data.description ?? '');
+    this.infoDesc.textContent = _(b.data.description ?? '')
+      + (b.id === 'earth' && this.earthCredit ? ` Imagery: ${this.earthCredit}.` : '');
   }
 
   private renderBarycenterInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>): void {

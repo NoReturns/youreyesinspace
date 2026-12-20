@@ -6,6 +6,7 @@ import type { CelestialBody } from '../core/CelestialBody';
 import type { BodyImagery, TileProvider } from '../data/imagery';
 import { DEG } from '../core/constants';
 import { Shaders } from './shaders';
+import type { EarthLook } from './earth/EarthLook';
 
 type Uniforms = Record<string, IUniform>;
 type TexStatus = 'idle' | 'queued' | 'loading' | 'ready' | 'error';
@@ -222,8 +223,9 @@ export class TileGlobe {
 
   /** Reach full maps have a single root. Credit the texture that actually loaded. */
   get credit(): string {
-    return this.imagery.day.fullMap && this.roots[0]?.day.usedFallback
+    const surface = this.imagery.day.fullMap && this.roots[0]?.day.usedFallback
       ? this.imagery.fallbackCredit ?? this.imagery.credit : this.imagery.credit;
+    return surface + (this.look?.credit ?? '');
   }
 
   private readonly roots: TileNode[] = [];
@@ -241,6 +243,7 @@ export class TileGlobe {
     lit: Uniforms,
     extra: { atmColor: Vector3; atmDensity: number; sunsetColor: Vector3 },
     maxAnisotropy: number,
+    private readonly look: EarthLook | null = null,
   ) {
     tileLoader.maxAnisotropy = Math.max(tileLoader.maxAnisotropy, maxAnisotropy);
     this.Re = body.equatorialRadius;
@@ -406,7 +409,7 @@ export class TileGlobe {
   /** Grid patch on the ellipsoid, positions relative to the patch centre (body frame). */
   private buildMesh(n: TileNode): Mesh {
     const extent = Math.max(n.cLon1 - n.cLon0, n.cLat1 - n.cLat0);
-    const seg = this.imagery.day.fullMap ? 96 : Math.min(48, Math.max(12, Math.ceil(extent / 3)));
+    const seg = this.look ? this.look.segments : this.imagery.day.fullMap ? 96 : Math.min(48, Math.max(12, Math.ceil(extent / 3)));
     const verts = (seg + 1) * (seg + 1);
     const pos = new Float32Array(verts * 3);
     const nor = new Float32Array(verts * 3);
@@ -443,9 +446,10 @@ export class TileGlobe {
 
     const mat = new ShaderMaterial({
       vertexShader: Shaders.tileVert,
-      fragmentShader: Shaders.tileFrag,
+      fragmentShader: this.look?.surfaceShader ?? Shaders.tileFrag,
       uniforms: {
         ...this.baseUniforms,
+        ...this.look?.uniforms,
         uDay: { value: null },
         uDayMap: { value: new Vector3(0, 0, 1) },
         uNight: { value: null },
