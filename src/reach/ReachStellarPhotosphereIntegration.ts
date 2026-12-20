@@ -1,24 +1,20 @@
 import { REACH_NEARBY_OBSERVATION_RADII, type ReachStop } from './ReachDestinations';
 import { BARNARD_PHOTOSPHERE_S2, S2_PHOTOSPHERES, type PhotosphereProfile } from '../render/stellar/PhotosphereProfile';
-import { REACH_V18_SUCCESSOR_RUNTIME } from './ReachV18IntegrationGate';
-import type { RecipeChannel } from './ReachRecipeRevisions';
+import { isIntegratedStellarDestination, STELLAR_PHOTOSPHERE_REVISIONS, STELLAR_REVISIONS_ENABLED,
+  type IntegratedStellarDestinationId } from './ReachStellarRevisions';
+export { integrationStellarRecipeRevision, isIntegratedStellarDestination,
+  type IntegratedStellarDestinationId } from './ReachStellarRevisions';
 
 /** Panorama encounter-motion id for the integrated stellar photosphere presentation clock. */
 export const STELLAR_PHOTOSPHERE_MOTION_ID = 'stellar-photosphere';
 
 const INTEGRATED = {
-  'star:c80155': { profile: BARNARD_PHOTOSPHERE_S2, revision: 2, measured: true as const },
-  sun: { profile: S2_PHOTOSPHERES.sol, revision: 2, measured: false as const, nearbyObservationRadii: true as const },
-  'star:c15247': { profile: S2_PHOTOSPHERES['epsilon-eridani'], revision: 1, measured: false as const },
-  'star:c29786': { profile: S2_PHOTOSPHERES.sirius, revision: 1, measured: false as const },
-} satisfies Record<string, { profile: PhotosphereProfile; revision: number; measured: boolean;
+  'star:c80155': { profile: BARNARD_PHOTOSPHERE_S2, measured: true as const },
+  sun: { profile: S2_PHOTOSPHERES.sol, measured: false as const, nearbyObservationRadii: true as const },
+  'star:c15247': { profile: S2_PHOTOSPHERES['epsilon-eridani'], measured: false as const },
+  'star:c29786': { profile: S2_PHOTOSPHERES.sirius, measured: false as const },
+} satisfies Record<IntegratedStellarDestinationId, { profile: PhotosphereProfile; measured: boolean;
   nearbyObservationRadii?: true }>;
-
-export type IntegratedStellarDestinationId = keyof typeof INTEGRATED;
-
-export function isIntegratedStellarDestination(destinationId: string): destinationId is IntegratedStellarDestinationId {
-  return Object.hasOwn(INTEGRATED, destinationId);
-}
 
 export interface StellarPhotosphereBinding {
   destinationId: IntegratedStellarDestinationId;
@@ -28,17 +24,10 @@ export interface StellarPhotosphereBinding {
   observationRadii?: number;
 }
 
-/** Accepted S2 recipe revision for a new visit on the integration candidate (`accepted` channel). */
-export function integrationStellarRecipeRevision(destinationId: string, channel: RecipeChannel): number | undefined {
-  if (!REACH_V18_SUCCESSOR_RUNTIME || channel !== 'accepted') return undefined;
-  if (!isIntegratedStellarDestination(destinationId)) return undefined;
-  return INTEGRATED[destinationId].revision;
-}
-
 export function stellarPhotosphereBinding(destinationId: string, revision: number): StellarPhotosphereBinding | null {
-  if (!REACH_V18_SUCCESSOR_RUNTIME || !isIntegratedStellarDestination(destinationId)) return null;
+  if (!STELLAR_REVISIONS_ENABLED || !isIntegratedStellarDestination(destinationId)) return null;
   const row = INTEGRATED[destinationId];
-  if (row.revision !== revision) return null;
+  if (STELLAR_PHOTOSPHERE_REVISIONS[destinationId] !== revision) return null;
   return {
     destinationId,
     revision,

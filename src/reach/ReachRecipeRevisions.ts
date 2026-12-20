@@ -40,7 +40,8 @@ const REACH_V18_SUCCESSOR_RUNTIME: boolean = REACH_V18_INTEGRATION_CANDIDATE || 
 const REACH_V18_INTEGRATION_COMA: boolean =
   typeof __REACH_V18_INTEGRATION_COMA__ !== 'undefined' && __REACH_V18_INTEGRATION_COMA__;
 const V18_BATCH_RECIPE_IDS = ['l-v18-trappist1', 'l-v18-wd1856', 'l-v18-kepler16', 'hyperion', 'didymos', 'chariklo', 'atlas3i'] as const;
-const PRODUCTION_SUCCESSOR_ACCEPTED: Readonly<Record<string, number>> = REACH_V18_PRODUCTION_SUCCESSOR
+/** The revision every production visit of these recipes uses. */
+export const PRODUCTION_SUCCESSOR_ACCEPTED: Readonly<Record<string, number>> = REACH_V18_PRODUCTION_SUCCESSOR
   ? Object.freeze({
     'l-v14-bootes': 3,
     ...(REACH_V18_INTEGRATION_COMA ? { 'l-v18-coma': 1, 'saturn-rings': 1 } : {}),
@@ -52,8 +53,7 @@ const PRODUCTION_SUCCESSOR_ACCEPTED: Readonly<Record<string, number>> = REACH_V1
   }) : Object.freeze({});
 import { SURVEY_BOOTES_LEAVING_CROWD_ID } from './survey/SurveyBootesMotion';
 import { SURVEY_COMA_INSIDE_CROWD_ID } from './survey/SurveyComaMotion';
-import { integrationStellarRecipeRevision } from './ReachStellarPhotosphereIntegration';
-import type { DurationRange } from './ReachTiming';
+import { INTEGRATED_STELLAR_DESTINATIONS, integrationStellarRecipeRevision } from './ReachStellarRevisions';
 import { SPECIALIZED_OBSERVATIONS } from './recipes/SpecializedObservation04B5';
 import { TRANSIENT_OBSERVATIONS } from './recipes/TransientObservation04B3';
 import { V17_SUBJECT_MOTION_04B2 } from './recipes/V17SubjectMotion04B2';
@@ -209,10 +209,18 @@ function register(revision: RecipeRevision): void {
 }
 export const recipeKey = (recipe: TimingRecipe): string => recipe.recipeId + '@' + recipe.revision;
 
-/** Recipe identity for a destination; independent of revision. */
+/**
+ * Recipe identity for a destination; independent of revision. A destination has a recipe when it has an
+ * authored demonstration or a registered presentation-only revision (the integrated stellar photospheres).
+ */
 export function recipeIdFor(destinationId: string): string | undefined {
-  if (!Object.hasOwn(destinations, destinationId) || !destinations[destinationId][2]) return undefined;
-  return destinationId === 'alpha-centauri-ab' ? 'alpha-binary' : destinationId === 'sgra' ? 'sagittarius-a' : destinationId;
+  if (!Object.hasOwn(destinations, destinationId)) return undefined;
+  const recipeId = destinationId === 'alpha-centauri-ab' ? 'alpha-binary' : destinationId === 'sgra' ? 'sagittarius-a' : destinationId;
+  return hasAuthoredDemonstration(destinationId) || registry.has(recipeId) ? recipeId : undefined;
+}
+/** Whether a visit opens with an authored demonstration. Never decides which recipe a destination uses. */
+export function hasAuthoredDemonstration(destinationId: string): boolean {
+  return Object.hasOwn(destinations, destinationId) && destinations[destinationId][2] > 0;
 }
 
 const historical = 'Accepted V17 behavior; restored by checkpoints written before Stage 03.';
@@ -593,8 +601,7 @@ if (REACH_V18_SUCCESSOR_RUNTIME) {
       || coma.observation.kind !== 'encounter-motion' || coma.observation.motion !== SURVEY_COMA_INSIDE_CROWD_ID)
       throw new Error('Coma survey revision 1 does not match the Stage 03B registration');
   }
-  const holdMid = ([min, max]: DurationRange) => (min + max) / 2;
-  for (const destinationId of ['star:c80155', 'sun', 'star:c15247', 'star:c29786'] as const) {
+  for (const destinationId of INTEGRATED_STELLAR_DESTINATIONS) {
     const revision = integrationStellarRecipeRevision(destinationId, 'accepted');
     if (revision === undefined || registry.get(destinationId)?.has(revision)) continue;
     const accepted = registry.get(destinationId)?.get(1);
@@ -605,18 +612,12 @@ if (REACH_V18_SUCCESSOR_RUNTIME) {
         observation: accepted.observation });
       continue;
     }
-    const row = destinations[destinationId];
-    const holdRange = row?.[3];
-    const demonstrationSeconds = row && typeof row[2] === 'number' && row[2] > 0
-      ? row[2]
-      : Array.isArray(holdRange) && holdRange.length === 2
-        ? holdMid([holdRange[0], holdRange[1]])
-        : 60;
+    // Presentation only: no demonstration, so the visit keeps its whole configured observation.
     register({
       recipeId: destinationId,
       revision,
       destinationId,
-      demonstrationSeconds,
+      demonstrationSeconds: 0,
       observation: HOLD,
       status: REACH_V18_PRODUCTION_SUCCESSOR || revision === 1 ? 'accepted' : 'candidate',
       provenance: 'V18 integration Stage 03C: stellar photosphere S2 revision ' + revision
@@ -641,7 +642,7 @@ if (REACH_V18_PRODUCTION_SUCCESSOR) {
     promoteRevision('l-v18-coma', 1);
     promoteRevision('saturn-rings', 1);
   }
-  for (const destinationId of ['star:c80155', 'sun', 'star:c15247', 'star:c29786'] as const) {
+  for (const destinationId of INTEGRATED_STELLAR_DESTINATIONS) {
     const revision = integrationStellarRecipeRevision(destinationId, 'accepted');
     const recipeId = recipeIdFor(destinationId);
     if (revision !== undefined && recipeId) promoteRevision(recipeId, revision);

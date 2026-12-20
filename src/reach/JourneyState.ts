@@ -168,7 +168,8 @@ export const REACH_PROXIMA_PILOT_KEY = 'the-reach:journey:pilot-proxima:v4';
 
 import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_COSMIC_SCALE_FINALE_LIMITS, REACH_TIMING_LIMITS, restoredFinaleDurations, timingRecipe,
   type TimingRecipe } from './ReachExpeditionTiming';
-import { recipeRevision, recipeIdFor, type RecipeRevision } from './ReachRecipeRevisions';
+import { hasAuthoredDemonstration, recipeRevision, recipeIdFor, type RecipeRevision } from './ReachRecipeRevisions';
+import { stellarPhotosphereBinding } from './ReachStellarPhotosphereIntegration';
 /** Upper bound of a held subject clock (Stage 04B-1): far beyond any configurable observation budget. */
 export const REACH_ENCOUNTER_MOTION_MAX_SECONDS = 86_400;
 
@@ -485,7 +486,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     if (phase.kind === 'dwell' && phase.completedDemonstration !== 0
       && (!recipe || phase.completedDemonstration !== recipe.seconds
         || !canHoldTimingEndpoint(recipe, routeId))) return null;
-    if (phase.kind === 'dwell' && phase.completedDemonstration === 0 && timingRecipe(state.destinationId)) return null;
+    if (phase.kind === 'dwell' && phase.completedDemonstration === 0 && timingRecipe(state.destinationId)
+      && hasAuthoredDemonstration(state.destinationId)) return null;
   } else if (Object.hasOwn(state, 'timing') || phase.kind === 'demonstration' || phase.kind === 'dwell') return null;
   if (phase.kind === 'observe' && state.destinationId === 'sgra'
     && (productionRoute || (!Array.isArray(routeInput) && (routeInput as ReachRoute).preserveV17Presentation))
@@ -502,7 +504,9 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     const recipeId = recipeIdFor(source.id);
     return Number.isSafeInteger(revision) && finite(seconds) && (seconds as number) >= 0
       && (seconds as number) <= REACH_ENCOUNTER_MOTION_MAX_SECONDS && recipeId !== undefined
-      && recipeRevision({ recipeId, revision: revision as number }, source.id)?.observation.kind === 'encounter-motion';
+      && (recipeRevision({ recipeId, revision: revision as number }, source.id)?.observation.kind === 'encounter-motion'
+        // A departing integrated photosphere saves the same clock.
+        || stellarPhotosphereBinding(source.id, revision as number) !== null);
   };
   const cruiseOffset = (value: unknown): value is Vec3 => metricRoute
     ? isReachBoundedVector(value, REACH_MAX_CRUISE_OFFSET_KM) : interstellarVec3(value, coordinateLimit);

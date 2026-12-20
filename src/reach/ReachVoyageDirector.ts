@@ -40,7 +40,7 @@ import { MIRA_CAMERA_MOTION } from './recipes/CameraObservation04C1';
 import { M60_UCD1_CAMERA_MOTION } from './recipes/CameraObservation04C5';
 import { M49_CAMERA_MOTION } from './recipes/CameraObservation04C6';
 import { subjectCameraAxis, subjectCameraDegrees, subjectMotion, subjectReframeDegrees, type SubjectMotion } from './recipes/V17SubjectMotion';
-import { ALPHA_BINARY_SHOTS_R1, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
+import { ALPHA_BINARY_SHOTS_R1, hasAuthoredDemonstration, observationDegrees, recipeIdFor, recipeRevision, SAGITTARIUS_SEQUENCE_R1,
   type RecipeRevision, type SpatialCameraDefinition } from './ReachRecipeRevisions';
 
 import { isReachStage3Encounter, reachStage3BodyRadiusKm, reachStage3Stops } from './ReachStage3';
@@ -1278,7 +1278,7 @@ export class ReachVoyageDirector {
   get hudPresentation(): { activity: 'OBSERVING' | null; subjectId: string;
     until: 'DEPARTURE' | 'SEQUENCE-END' | null } {
     const id = this.stops[this.stop].id;
-    if (this.stage !== 'observe' || !recipeIdFor(id) || this.terminalObservation) return { activity: null, subjectId: id, until: null };
+    if (this.stage !== 'observe' || !hasAuthoredDemonstration(id) || this.terminalObservation) return { activity: null, subjectId: id, until: null };
     // During a demonstration whose endpoint is approved, the countdown ends at the sequence end, not
     // at departure (a dwell follows). In production no endpoint is approved, so it is the departure.
     const recipe = this.activeRecipe;
@@ -1429,7 +1429,7 @@ export class ReachVoyageDirector {
     } else if (this.stage === 'observe') {
       const clock = { elapsed: this.observeDuration - this.observeLeft, duration: this.observeDuration };
       phase = !this.timingCheckpoint ? { kind: 'observe', ...clock }
-        : this.activeRecipe && !this.completedDemonstration ? { kind: 'demonstration', ...clock }
+        : this.activeRecipe && !this.completedDemonstration && hasAuthoredDemonstration(current.id) ? { kind: 'demonstration', ...clock }
         : { kind: 'dwell', completedDemonstration: this.completedDemonstration, ...clock };
     } else if (this.stage === 'flyby') {
       const f = this.flyby!;
@@ -1460,7 +1460,9 @@ export class ReachVoyageDirector {
       schema: this.timingCheckpoint ? 2 : 1,
       ...(this.timingCheckpoint ? { timing: { ...this.timingCheckpoint,
         // The visit's recipe, or during departure and cruise the pinned recipe of the incoming visit.
-        ...(this.activeRecipe && (phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell'
+        // A presentation-only recipe has no demonstration to resume, so it is not saved: the checkpoint format
+        // is the one these visits have always used, and restoration selects the recipe again.
+        ...(this.activeRecipe && !this.presentationOnly(this.activeRecipe) && (phase.kind === 'binary' || phase.kind === 'demonstration' || phase.kind === 'dwell'
           || phase.kind === 'departure' || phase.kind === 'cruise')
           ? { recipe: this.activeRecipe } : {}) } } : {}),
       itinerary: { id: this.route.id, version: this.route.version },
@@ -1524,6 +1526,11 @@ export class ReachVoyageDirector {
     const current = this.stops[this.stop];
     this.timingCheckpoint = saved.timing;
     this.activeRecipe = saved.timing?.recipe;
+    if (saved.timing && !this.activeRecipe) {
+      const id = saved.phase.kind === 'departure' ? saved.phase.nextId : current.id;
+      const selected = this.expeditionTiming?.selectRecipe(id);
+      if (selected && this.presentationOnly(selected)) this.activeRecipe = selected;
+    }
     // Fail closed: a saved visit (or a pinned incoming visit) runs only its own executable revision, never
     // a substitute. A departure's pin belongs to the stop it is leaving for. Set before the cruise flight is
     // rebuilt below, because its aim comes from the pinned revision's opening pose.
@@ -1567,8 +1574,11 @@ export class ReachVoyageDirector {
     // Eta departs physical body l-etacar with the outgoing stop recipe star:l3.
     const heldMotion = phase.kind === 'departure' && phase.encounterMotion ? recipeRevision(
       { recipeId: recipeIdFor(current.id) ?? '', revision: phase.encounterMotion.revision }, current.id)?.observation : undefined;
-    this.sourceMotion = phase.kind === 'departure' && phase.encounterMotion && heldMotion?.kind === 'encounter-motion'
-      ? { revision: phase.encounterMotion.revision, motion: heldMotion.motion, seconds: phase.encounterMotion.seconds } : null;
+    const heldMotionId = heldMotion?.kind === 'encounter-motion' ? heldMotion.motion
+      : phase.kind === 'departure' && phase.encounterMotion && stellarPhotosphereBinding(current.id, phase.encounterMotion.revision)
+        ? STELLAR_PHOTOSPHERE_MOTION_ID : undefined;
+    this.sourceMotion = phase.kind === 'departure' && phase.encounterMotion && heldMotionId
+      ? { revision: phase.encounterMotion.revision, motion: heldMotionId, seconds: phase.encounterMotion.seconds } : null;
     if (phase.kind === 'departure' && phase.encounterMotion && !this.sourceMotion)
       throw new Error('Unavailable recipe revision');
     this.completedDemonstration = phase.kind === 'dwell' ? phase.completedDemonstration : 0;
@@ -1644,11 +1654,17 @@ export class ReachVoyageDirector {
     return this.expeditionTiming?.selectRecipe(stop.id);
   }
 
+  /** Whether the recipe only chooses how a body looks, with no demonstration of its own. */
+  private presentationOnly(recipe: TimingRecipe): boolean {
+    return recipeRevision(recipe)?.demonstrationSeconds === 0;
+  }
+
   private beginDemonstration(): number | undefined {
     const recipe = this.expeditionTiming ? this.recipeFor(this.stops[this.stop]) : undefined;
     if (!recipe) return undefined;
     this.activeRecipe = { recipeId: recipe.recipeId, revision: recipe.revision };
-    return this.resolveTiming('demonstration');
+    // Without a demonstration the visit is one observation of the configured length.
+    return this.presentationOnly(recipe) ? undefined : this.resolveTiming('demonstration');
   }
 
   private finishDemonstration(orbitRate = 0): void {
