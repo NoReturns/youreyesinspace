@@ -27,7 +27,8 @@ const bundle = await rolldown({
           export { REACH_STELLAR_CATALOGUE, reachStellarDistanceRows, reachStellarStatus } from './src/reach/ReachStellarCatalogue.ts';
           export { REACH_DEEP_CATALOGUE, reachDeepDistanceRows } from './src/reach/ReachDeepCatalogue.ts';
           export { REACH_ENCOUNTER_IMAGES } from './src/reach/ReachEncounterImages.ts';
-          export { UI } from './src/ui/UI.ts';`;
+          export { UI } from './src/ui/UI.ts';
+          export { SOLAR_SYSTEM } from './src/data/solarSystem.ts';`;
       if (id.endsWith('?raw')) return `export default ${JSON.stringify(readFileSync(id.slice(0, -4), 'utf8'))};`;
     },
   }],
@@ -128,8 +129,7 @@ assert.match(ui, /if \(k === 'Görünür kadir'\) rows\.push\(\['Katalog görün
 const landmarks = readFileSync('src/data/landmarks.ts', 'utf8');
 assert.match(landmarks, /id: 'l-30dor'[\s\S]*?facts: \{ 'Uzaklık': '49,6 kpc \(LMC\)'/);
 assert.match(ui, /const photo = LANDMARK_IMAGES\[d\.id\]/);
-assert.match(ui, /isReachV17Body\(stage1\)[\s\S]{0,200}reachSolarEarthDistance\(body\.position\.distanceTo\(home\.position\)\)/);
-assert.match(ui, /isReachV17Body\(stage1\)[\s\S]{0,200}reachSolarEarthDistance\(body\.position\.distanceTo\(home\.position\)\)/);
+assert.match(ui, /isReachBodyEncounter\(stage1\)[\s\S]{0,200}reachSolarEarthDistance\(body\.position\.distanceTo\(home\.position\)\)/);
 
 const { REACH_PRODUCTION_ROUTE, REACH_DEVELOPER_INFO, REACH_CATALOG_EARTH_DISTANCES, destinationRef,
   isReachEarthDistance, reachSolarEarthDistance } = module.exports;
@@ -172,7 +172,8 @@ const distances = REACH_PRODUCTION_ROUTE.stops.map(stop => {
 assert.equal(distances.length, 250);
 assert.equal(distances[0], '0 km');
 for (const [key, { distance }] of Object.entries(REACH_DEVELOPER_INFO))
-  if (!['arrokoth', 'comet67p'].includes(key)) assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), distance);
+  // Body encounters (isReachBodyEncounter: V17 bodies and V18 Batch 2) replace this fallback with the simulated distance.
+  if (!['arrokoth', 'comet67p', 'didymos', 'hyperion', 'chariklo'].includes(key)) assert.ok(isReachEarthDistance(distance) || qualifiedV16.has(distance), distance);
 for (const invalid of ['', 'Redshift 1.14', 'In the Fireworks Galaxy', 'Light traveled about 3.5 billion years',
   'About 14 million light-years, assuming proximity to M94', '35', 'About 3 km and redshift 1.14', '10 million ly?'])
   assert.equal(isReachEarthDistance(invalid), false, invalid);
@@ -346,3 +347,40 @@ for (let index = 0; index < 300; index++) {
 }
 assert.match(reachStellarDistanceRows('l-v17-epsaur')[0][1], /unresolved/);
 console.log('PASS Stage 4C catalogue precedence, card immutability, and 300 paired R Aquarii refreshes');
+
+{
+  // VISUAL-02 Pass 08: every moon flyby shows a compact card that fades within the flyby and leaves its timing alone.
+  const { SOLAR_SYSTEM } = module.exports;
+  const moons = REACH_PRODUCTION_ROUTE.stops.filter(stop => stop.profile === 'moon').map(stop => stop.id);
+  assert.deepEqual(moons.slice().sort(), ['ariel', 'callisto', 'charon', 'deimos', 'dione', 'enceladus', 'europa', 'ganymede',
+    'iapetus', 'io', 'mimas', 'miranda', 'moon', 'oberon', 'phobos', 'rhea', 'tethys', 'titan', 'titania', 'triton', 'umbriel']);
+  for (const id of moons) {
+    const data = SOLAR_SYSTEM.find(body => body.id === id);
+    assert.equal(data?.type, 'moon', id);
+    assert.ok(data.facts?.['Yüzey'], `${id}: card has one Surface line`);
+    assert.ok(data.description, `${id}: card has a description`);
+  }
+  // The director reports a flyby only while it lasts and only reads its clock.
+  const director = readFileSync('src/reach/ReachVoyageDirector.ts', 'utf8');
+  const getter = director.match(/get flybyObservation\(\): ReachObservation \| null \{([\s\S]*?)\n {2}\}/)?.[1];
+  assert.ok(getter, 'flybyObservation getter');
+  assert.match(getter, /this\.stage === 'flyby' \? this\.flyby : null/);
+  assert.match(getter, /remaining: Math\.max\(0, f\.duration - f\.elapsed\), departing: true/);
+  assert.doesNotMatch(getter, /\b(?:this|f)\.[\w.]+\s*[-+*/]?=(?!=)/, 'the getter writes no director or flyby state');
+  // Observations take precedence; the flyby card is drawn compact.
+  assert.match(main, /const flyby = this\.reach\.observation \? null : this\.reach\.flybyObservation;/);
+  assert.match(main, /const observation = this\.reach\.observation \?\? flyby;/);
+  assert.match(main, /flyby !== null\)/);
+  assert.match(ui, /else if \(body && compact\) this\.renderCompactInfo\(body, distance\);/);
+  for (const row of ["reachDistanceRows(earthDistance).slice(0, 1)", "['Ortalama yarıçap'", "facts?.['Yüzey']"])
+    assert.ok(ui.includes(row), row);
+  // Fade in from nothing, hold, and fade out by the end of every flyby length the director uses.
+  for (const duration of [8, 12, 19.9, 27, 40]) {
+    const at = elapsed => reachInfoOpacity({ stop: { id: 'titania' }, elapsed, remaining: duration - elapsed, departing: true });
+    assert.equal(at(0), 0, `${duration} s: hidden at the start`);
+    assert.equal(at(duration), 0, `${duration} s: gone by the end`);
+    assert.equal(at(duration / 2), 1, `${duration} s: fully shown halfway`);
+    for (let t = 0; t <= duration; t += duration / 40) assert.ok(at(t) >= 0 && at(t) <= 1);
+  }
+  console.log(`PASS ${moons.length} moon flybys: compact card with a Surface line, fading within the flyby, read-only flyby clock`);
+}

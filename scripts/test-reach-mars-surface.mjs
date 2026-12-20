@@ -88,8 +88,9 @@ console.log('PASS Perseverance site daylight selection using the catalogue rotat
 
 const app = readFileSync('src/main.ts', 'utf8');
 assert.match(app, /import\.meta\.env\.DEV && REACH_MODE[\s\S]*?reachSurface/);
-assert.match(app, /!REACH_PREVIEW_ROUTE && !REACH_SURFACE_PREVIEW/);
-assert.match(app, /REACH_PREVIEW_ROUTE \|\| REACH_SURFACE_PREVIEW \? null/);
+// The surface preview never opens a journey store; only the round-trip preview of a preview route may.
+assert.match(app, /\(!REACH_PREVIEW_ROUTE \|\| REACH_ROUND_TRIP_PREVIEW\) && !REACH_SURFACE_PREVIEW/);
+assert.match(app, /REACH_PREVIEW_ROUTE \|\| REACH_SURFACE_PREVIEW(?: \|\| \w+)* \? null/);
 assert.match(app, /if \(REACH_SURFACE_PREVIEW\) \{[\s\S]*?this\.reach = null/);
 assert.match(app, /REACH_SURFACE_PREVIEW && \([\s\S]*?__reachPanorama/);
 console.log('PASS development gate, checkpoint isolation, and standalone preview guard');

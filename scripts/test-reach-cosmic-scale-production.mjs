@@ -26,7 +26,10 @@ const { productionSuccessorPlannerTiming } = module.exports.timing;
 
 const timingDefaults = JSON.parse(readFileSync('src/reach/ReachTimingDefaults.json', 'utf8'));
 assert.ok(timingDefaults.ruleSets.expedition.cosmicScaleFinale);
-assert.equal(timingDefaults.ruleSets.expedition.cosmicScaleFinale.enabled, false);
+// FINALE-04 (753cc19, owner accepted for V18 Local RC2) ships the finale enabled with the expedition lifecycle.
+assert.deepEqual(timingDefaults.ruleSets.expedition.cosmicScaleFinale, {
+  enabled: true, outwardSeconds: 2700, horizonSeconds: 20, returnSeconds: 2700, allowSkipOnError: true,
+  expeditionFinaleLifecycle: true });
 
 const expedition = productionSuccessorPlannerTiming();
 expedition.replace(JSON.stringify({
@@ -43,6 +46,16 @@ assert.deepEqual(config.durations, { outward: 120, observation: 20, back: 120 })
 assert.equal(config.allowSkipOnError, true);
 
 expedition.replace(JSON.stringify(timingDefaults));
+const shipped = expedition.cosmicScaleFinale();
+assert.deepEqual(shipped?.durations, { outward: 2700, observation: 20, back: 2700 });
+assert.equal(shipped.expeditionFinaleLifecycle, true);
+
+// The finale can still be switched off in the same bundle.
+expedition.replace(JSON.stringify({
+  ...timingDefaults,
+  ruleSets: { ...timingDefaults.ruleSets, expedition: { ...timingDefaults.ruleSets.expedition,
+    cosmicScaleFinale: { ...timingDefaults.ruleSets.expedition.cosmicScaleFinale, enabled: false } } },
+}));
 assert.equal(expedition.cosmicScaleFinale(), null);
 
-console.log('PASS cosmic-scale expedition timing bundle (disabled by default, independently editable durations)');
+console.log('PASS cosmic-scale expedition timing bundle (shipped 2700/20/2700 s with the expedition lifecycle, editable, can be disabled)');
