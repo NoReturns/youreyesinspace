@@ -403,7 +403,9 @@ export const SOLAR_SYSTEM: BodyData[] = [
   },
   {
     id: 'eris', name: 'Eris', type: 'dwarf', parent: 'sun',
-    radius: 1163, mass: 1.6466e22, albedo: 0.96, rotationPeriod: 25.9, tilt: 78,
+    // Synchronous with Dysnomia's orbit, 15.78590 d (Holler et al. 2021): light-curve period 15.771 ± 0.008 d
+    // (Bernstein et al. 2023, PSJ 4, 115) and about 15.8 d (Szakáts et al. 2023, A&A 669, L3). Formerly 25.9 h.
+    radius: 1163, mass: 1.6466e22, albedo: 0.96, rotationPeriod: 378.8616, tilt: 78,
     orbit: helio(67.864, 0.43607, 44.040, 35.951, 151.639, 205.99, 204_199),
     // No spacecraft has visited Eris and no surface map exists, so it is one even, very bright tone (albedo 0.96).
     appearance: { kind: 'terrestrial', seed: 103, landLow: [0.84, 0.84, 0.85], landMid: [0.84, 0.84, 0.85], landHigh: [0.84, 0.84, 0.85], plain: true },
