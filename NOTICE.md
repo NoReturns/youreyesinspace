@@ -46,6 +46,15 @@ the NASA insignia and name must not be used in a way that implies endorsement.
   [JPL image use policy](https://www.jpl.nasa.gov/jpl-image-use-policy/);
   no NASA, JPL or Caltech endorsement is implied.
 
+* The other bundled body maps, `public/textures/reach-*.jpg`, are listed one by one with source, credit, terms and
+  processing in `public/textures/reach-assets.manifest.json`. Besides the NASA, JPL, USGS and SVS maps of the Earth,
+  Moon, Mars and the Galilean and Saturnian moons, they include Philip Stooke's PDS maps of Phobos and Deimos, Cassini's
+  Mimas map (PIA17214), Voyager 2 maps of Triton (PIA18668) and of Miranda, Ariel, Umbriel, Titania and Oberon
+  (NASA/JPL-Caltech/USGS global mosaics), the New Horizons Charon mosaic (NASA/JHUAPL/SwRI, distributed by the USGS
+  Astrogeology Science Center), and MESSENGER's Mercury (PIA15063, NASA/Johns Hopkins University Applied Physics
+  Laboratory/Carnegie Institution of Washington; its image use policy is still to be confirmed before public release).
+  Areas the spacecraft did not observe are shown as one plain tone. No NASA, JPL, USGS or mission endorsement is implied.
+
 * `public/textures/reach-earth-clouds-viirs.jpg` (cloud density) and `public/textures/reach-earth-lights-viirs.jpg`
   (city lights) are derived by `scripts/build-earth-layers.py` from NASA GIBS: *VIIRS Corrected Reflectance* from NOAA-20
   and Suomi NPP for 20 March 2024, and *VIIRS Black Marble*. The GIBS service states no fees and no access constraints
