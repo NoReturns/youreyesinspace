@@ -27,6 +27,16 @@ export const REACH_TIMING_LIMITS = { cruise: 86400, dwell: 3600, legacy: 1000 } 
 /** Upper bounds for accepted owner-local R3 cosmic-scale finale timing (seconds). */
 export const REACH_COSMIC_SCALE_FINALE_LIMITS = { outwardMax: 7200, horizonMax: 3600, returnMax: 7200,
   phaseMax: 7200 } as const;
+// The checkpoint stores the total, not the split. Only use a matching configuration
+// or a known shipped schedule. Never reinterpret elapsed seconds against another total.
+export function restoredFinaleDurations(total: number, configured?: CosmicScaleFinaleConfig['durations']) {
+  if (configured && configured.outward + configured.observation + configured.back === total)
+    return { outward: configured.outward, observation: configured.observation, back: configured.back };
+  if (total === 260) return { outward: 120, observation: 20, back: 120 };
+  if (total === 5420) return { outward: 2700, observation: 20, back: 2700 };
+  return null;
+}
+
 export type TimingMode = 'screensaver' | 'game';
 type AuditProfile = 'A' | 'B' | 'C' | 'D';
 type Classification = 'local' | 'coincident' | 'ordinary';

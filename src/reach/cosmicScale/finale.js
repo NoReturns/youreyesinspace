@@ -62,7 +62,7 @@ export function createFinale(profile,panorama){
   tick(dt,shared,app){
    if(shared){clock=shared.finale??0;return}
    if(app.panorama?.isPrimaryDisplay===false)return
-   epoch??=window.__reachCosmicEpoch??app.time.jd
+   epoch??=window.__reachCosmicEpoch??app.reach?.cosmicScaleClock?.epoch??app.time.jd
    if(!path){
     const v=app.panorama,tan=Math.tan(app.engine.camera.fov*Math.PI/360)*(v?v.viewportHeight/v.totalPanoramaHeight:1)
     path=createPath(time,endLog(HORIZON,tan));clock=time.start
@@ -157,7 +157,7 @@ export function createFinale(profile,panorama){
   if(i>=0&&id!==shown){shown=id;card.replaceChildren(...CARDS[i].slice(2,brief?3:4).map((t,k)=>{const e=document.createElement('div');e.textContent=t;if(!k)e.style.cssText='font-size:1.35em;font-weight:600';return e}))}
   card.style.opacity=i<0?0:opacity
  }
- Object.defineProperty(window,'__reachCosmic',{value:{
+ Object.defineProperty(window,'__reachCosmic',{configurable:true,value:{
   status:()=>{const D=eye.length(),l=Math.log10(D);return {ready,error,clock,begun,time,total:time.outward+time.observation+time.back,...state(),D,l,layers:layers(l),end:path?.end,frames,drawn,disposed,
    lost:gl?.getContext().isContextLost()??false,memory:gl&&{...gl.info.memory},programs:gl?.info.programs.filter(p=>p.diagnostics).map(p=>p.diagnostics.fragmentShader.log||p.diagnostics.programLog)}},
   /** Validation only (primary): hold the clock at t seconds, or null to resume. */

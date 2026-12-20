@@ -330,6 +330,10 @@ class App implements UIHost {
       : LOCAL_171 || REACH_ASTRONOMICAL_PILOT ? reachDevelopmentJourneyKey(route)
       : REACH_PILOT ? REACH_PROXIMA_PILOT_KEY : undefined) : null;
   }
+  // Installed fullscreen host supplies a non-throwing observer only while armed.
+  private readonly soak = REACH_MODE
+    ? (window as Window & { __reachSoak?: (event: string, ...args: unknown[]) => void }).__reachSoak
+    : undefined;
   private lastReachSave = performance.now();
   cosmicFinaleRef: CosmicScaleFinaleHandle | null = null;
   setCosmicFinaleRef(value: CosmicScaleFinaleHandle | null): void { this.cosmicFinaleRef = value; }
@@ -449,9 +453,11 @@ class App implements UIHost {
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
       primeUniverseForReachCheckpoint(this.universe, this.reachStore.read(), this.time.t);
-      const stored = inspectReachJourneyStore(this.reachStore, route, hasCheckpointBody);
+      const stored = inspectReachJourneyStore(this.reachStore, route, hasCheckpointBody,
+        localTimer?.cosmicScaleFinale()?.durations);
       if (!savedJourney && !REACH_TRACE_FRESH) savedJourney = stored.state;
       this.reachCheckpointWritable = stored.canWrite;
+      this.soak?.('restore', savedJourney, stored.canWrite, route.stops);
       if (!stored.canWrite) {
         console.warn('Reach checkpoint was not replaced because it could not be restored');
         if (this.reachStore instanceof LocalStorageReachJourneyStore) preserveRejectedReachCheckpoint(this.reachStore);
@@ -887,13 +893,14 @@ class App implements UIHost {
   }
 
   private checkpointReach(): void {
-    if (!this.reach || !this.reachStore || !this.reachCheckpointWritable) return;
+    if (!this.reach || this.reach.terminalFault || !this.reachStore || !this.reachCheckpointWritable) return;
     try {
       const state = this.reach.capture();
-      if (this.reachPersistenceRoute && this.reachCheckpointHasBody) {
-        saveReachJourneyCheckpoint(this.reachStore, this.reachPersistenceRoute, state, this.reachCheckpointHasBody);
-      } else saveReachJourney(this.reachStore, state);
-    } catch { /* storage must not stop the voyage */ }
+      const written = this.reachPersistenceRoute && this.reachCheckpointHasBody
+        ? saveReachJourneyCheckpoint(this.reachStore, this.reachPersistenceRoute, state, this.reachCheckpointHasBody)
+        : saveReachJourney(this.reachStore, state);
+      this.soak?.('checkpoint', state, written);
+    } catch { this.soak?.('checkpoint', null, false); }
     this.lastReachSave = performance.now();
   }
 
@@ -1924,6 +1931,7 @@ class App implements UIHost {
   }
 
   private frame = (now: number): void => {
+    if (this.reach?.terminalFault) return;
     if (!REACH_FLICKER) requestAnimationFrame(this.frame);
     if ((this.reach?.cosmicScaleActive || this.cosmicFinaleRef
       || this.developerEncounterView || REACH_ROUTE.stops.some(stop => stop.legacyMaintenance))
@@ -2039,6 +2047,7 @@ class App implements UIHost {
         compositionShiftX: this.compositionShiftX,
         encounterProgress: this.reach.encounterProgress,
         finale: cosmicFinale?.seconds,
+        finaleDurations: cosmicFinale ? this.reach.cosmicScaleClock.durations : undefined,
         ...this.panoramaBodyTurn(this.reach.bodyPresentationTurn),
         cruiseElapsed: this.reach.cruiseElapsed,
         ...this.panoramaEncounterSubject(this.reach.encounterSubject),
@@ -2497,6 +2506,7 @@ class App implements UIHost {
     if (this.reach?.cosmicScaleActive && this.cosmicFinaleRef?.presentationError)
       this.reach.noteCosmicScaleAssetFailure();
     this.integrationFrames++;
+    this.soak?.('frame', this.reach, shared, this.panoramaSync, eng, this.camera, this.cosmicFinaleRef);
     const renderMs = renderStarted ? performance.now() - renderStarted : 0;
 
     if (this.wantScreenshot) {

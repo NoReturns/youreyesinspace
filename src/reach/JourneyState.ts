@@ -166,7 +166,7 @@ export function nextReachStopId(version: number, destinationId: string): string 
 }
 export const REACH_PROXIMA_PILOT_KEY = 'the-reach:journey:pilot-proxima:v4';
 
-import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_COSMIC_SCALE_FINALE_LIMITS, REACH_TIMING_LIMITS, timingRecipe,
+import { canHoldTimingEndpoint, isExpeditionTimingRoute, REACH_COSMIC_SCALE_FINALE_LIMITS, REACH_TIMING_LIMITS, restoredFinaleDurations, timingRecipe,
   type TimingRecipe } from './ReachExpeditionTiming';
 import { recipeRevision, recipeIdFor, type RecipeRevision } from './ReachRecipeRevisions';
 /** Upper bound of a held subject clock (Stage 04B-1): far beyond any configurable observation budget. */
@@ -344,7 +344,8 @@ const maxCompletedKm = (roundTrips: number, stopCount: number): number =>
   (roundTrips + 1) * 2 * stopCount * MAX_LEG_KM;
 
 export function parseReachJourney(raw: string | null, routeInput: readonly ReachRouteStop[] | ReachRoute,
-  hasBody: (id: string) => boolean): ReachJourneyState | null {
+  hasBody: (id: string) => boolean,
+  configured?: Parameters<typeof restoredFinaleDurations>[1]): ReachJourneyState | null {
   if (raw === null) return null;
   const route = Array.isArray(routeInput) ? routeInput as readonly ReachRouteStop[] : (routeInput as ReachRoute).stops;
   const routeId = Array.isArray(routeInput) ? REACH_ITINERARY_ID : (routeInput as ReachRoute).id;
@@ -420,6 +421,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       && sourceIds[savedRouteIndex] !== state.destinationId) return false;
     return true;
   })();
+  // Only the local expedition can checkpoint the Earth finale and its direct return.
+  const expedition = metricRoute && routeId === REACH_LOCAL_ROUTE_ID && routeVersion === 10
+    && state.schema === 2 && (routeInput as ReachRoute).repeat && routeIds[0] === 'earth';
+  const finale = expedition && record(state.phase) && state.phase.kind === 'cosmicScale';
   if (!record(state) || (state.schema !== 1 && (state.schema !== 2 || !metricRoute || !isExpeditionTimingRoute(routeId)))
     || !record(state.itinerary)
     || state.itinerary.id !== routeId || (!migrating && sourceVersion !== routeVersion)
@@ -430,7 +435,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     || !finite(state.simulation.rate) || state.simulation.rate <= 0 || state.simulation.rate > 1_000_000
     || !record(state.frame) || typeof state.frame.starId !== 'string'
     || !record(state.camera) || !(metricRoute
-      ? isReachBoundedVector(state.camera.position, REACH_MAX_CRUISE_CAMERA_KM)
+      // R3 frames the 14.14 Gpc horizon beyond the normal cruise envelope on panorama displays.
+      ? isReachBoundedVector(state.camera.position, (finale ? 2 : 1) * REACH_MAX_CRUISE_CAMERA_KM)
       : interstellarVec3(state.camera.position, coordinateLimit)) || !quat(state.camera.orientation)
     || typeof state.camera.referenceId !== 'string' || !hasBody(state.camera.referenceId)
     || typeof state.camera.targetId !== 'string' || !hasBody(state.camera.targetId)
@@ -441,7 +447,8 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
         || (state.camera.rollQuarterTurns as number) < 0
         || (state.camera.rollQuarterTurns as number) > 3))
     || !record(state.phase) || !duration(state.phase.duration, state.schema === 2
-      ? state.phase.kind === 'cruise' ? REACH_TIMING_LIMITS.cruise
+      ? finale ? REACH_COSMIC_SCALE_FINALE_LIMITS.phaseMax
+        : state.phase.kind === 'cruise' ? REACH_TIMING_LIMITS.cruise
         : state.phase.kind === 'dwell' ? REACH_TIMING_LIMITS.dwell : REACH_TIMING_LIMITS.legacy
       : REACH_TIMING_LIMITS.legacy)
     || !progress(state.phase.elapsed, state.phase.duration)) return null;
@@ -572,7 +579,7 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     : destination.id === 'l-v14-bullet' || destination.id === 'l-v16-3c236' ? 3e21 : 1e21;
   const presentationLimit = pointDestination ? REACH_MAX_PRESENTATION_KM : REACH_MAX_LOCAL_KM;
   const phaseOffsetLimit = metricRoute ? presentationLimit : pointDestination ? pointOffsetLimit : 1e15;
-  if (metricRoute && phase.kind !== 'cruise'
+  if (metricRoute && !finale && phase.kind !== 'cruise'
     && !isReachBoundedVector(state.camera.position,
       pointDestination ? REACH_MAX_ANCHOR_KM + 2 * presentationLimit : 2 * presentationLimit)) return null;
   const expectedFrame = destinationSystem(destination);
@@ -647,9 +654,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       || !vec3(phase.entryPosition) || !vec3(phase.entryTarget)
       || !unit(phase.side) || !unit(phase.up)) return null;
   } else if (phase.kind === 'cosmicScale') {
-    if (state.destinationId !== 'earth' || direction !== 'outbound' || state.camera.flight !== null
+    if (!finale || state.destinationId !== 'earth' || direction !== 'outbound' || state.camera.flight !== null
       || state.camera.autoOrbit !== 0 || !duration(phase.duration, REACH_COSMIC_SCALE_FINALE_LIMITS.phaseMax)
       || !progress(phase.elapsed, phase.duration)
+      || !restoredFinaleDurations(phase.duration, configured)
       || !finite(phase.simulationEpoch) || phase.simulationEpoch < 2_000_000 || phase.simulationEpoch > 3_000_000
       || (record(state.odometer) && state.odometer.leg !== null)) return null;
     const latch = record(state.cosmicFinale) ? state.cosmicFinale.latchRoundTrip : undefined;
@@ -677,12 +685,25 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       if (!isReachDistanceParts(completed) || reachDistanceKm(completed) !== odometer.completedKm) return null;
       const cycleLegs = 2 * (route.length - 1);
       const index = metricRouteExpanding ? routeIds.indexOf(state.destinationId as string) : state.routeIndex as number;
-      const currentLegs = (direction === 'outbound' ? index : cycleLegs - index) - Number(phase.kind === 'cruise');
+      const latch = state.cosmicFinale;
+      if (latch !== undefined && (!record(latch) || !Number.isSafeInteger(latch.latchRoundTrip)
+        || (latch.latchRoundTrip as number) < 0 || (latch.latchRoundTrip as number) > (odometer.roundTrips as number)
+        || (latch.awaitingEarthFinale !== undefined && latch.awaitingEarthFinale !== true))) return null;
+      const returning = expedition && direction === 'outbound' && !inRouteTransition
+        && ((phase.kind === 'departure' && index === route.length - 1 && phase.nextId === 'earth')
+          || (phase.kind === 'cruise' && index === 0));
+      if (returning !== (record(latch) && latch.awaitingEarthFinale === true)) return null;
+      if ((returning || finale) && (!record(latch) || latch.latchRoundTrip !== odometer.roundTrips
+        || odometer.completedKm <= 0)) return null;
+      // Previous trips may include V17.1 reverse routes. The current expedition counts
+      // its last outbound leg before the direct flight, then the flight before incrementing trips.
+      const currentLegs = finale ? route.length : returning ? route.length - 1
+        : (direction === 'outbound' ? index : cycleLegs - index) - Number(phase.kind === 'cruise');
       const terminalOutboundObservation = direction === 'outbound' && index === route.length - 1
         && (phase.kind === 'demonstration' || phase.kind === 'dwell' || phase.kind === 'flyby');
       if (currentLegs < 0 || (direction === 'inbound' && index === 0 && phase.kind !== 'cruise')
         || (direction === 'outbound' && index === route.length - 1 && phase.kind !== 'cruise'
-          && !terminalOutboundObservation)) return null;
+          && !terminalOutboundObservation && !returning)) return null;
       const max = addReachDistance(REACH_ZERO_DISTANCE,
         (cycleLegs * (odometer.roundTrips as number) + currentLegs) * REACH_MAX_MODELED_LEG_KM
         * (1 + 8 * Number.EPSILON));
@@ -811,10 +832,11 @@ export function loadReachJourney(store: ReachJourneyStore, route: readonly Reach
 
 /** A rejected checkpoint remains in storage for recovery instead of being replaced by a fresh voyage. */
 export function inspectReachJourneyStore(store: ReachJourneyStore, route: ReachRoute,
-  hasBody: (id: string) => boolean): { state: ReachJourneyState | null; canWrite: boolean } {
+  hasBody: (id: string) => boolean,
+  configured?: Parameters<typeof restoredFinaleDurations>[1]): { state: ReachJourneyState | null; canWrite: boolean } {
   try {
     const raw = store.read();
-    const state = parseReachJourney(raw, route, hasBody);
+    const state = parseReachJourney(raw, route, hasBody, configured);
     return { state, canWrite: raw === null || state !== null };
   } catch { return { state: null, canWrite: false }; }
 }

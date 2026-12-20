@@ -55,7 +55,7 @@ export function syncFollowerCosmicScale(
   shared: ReachPanoramaFrame | null,
   dt: number,
 ): CosmicScaleFinaleHandle | null {
-  if (!shared || shared.finale === undefined) {
+  if (!shared || shared.finale === undefined || !shared.finaleDurations) {
     if (host.cosmicFinaleRef) {
       host.cosmicFinaleRef.dispose();
       host.setCosmicFinaleRef(null);
@@ -65,7 +65,7 @@ export function syncFollowerCosmicScale(
   let finale = host.cosmicFinaleRef;
   if (!finale) {
     finale = createCosmicScaleFinale(
-      { outward: 120, observation: 20, back: 120, start: shared.finale },
+      { ...shared.finaleDurations, start: shared.finale },
       host.panorama,
     );
     host.setCosmicFinaleRef(finale);

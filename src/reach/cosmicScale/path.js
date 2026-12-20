@@ -62,7 +62,7 @@ export function cardAt(l){
 }
 /** Profile id, the only thing the pinned host can pass: cosmic-<outward>-<observation>-<return>-x<speed>-s<start second>. */
 export function parseProfile(id){
- const m=/^cosmic-(\d{2,4})-(\d{1,4})-(\d{2,4})-x(\d{1,2})-s(\d{1,4})$/.exec(id??'');if(!m)return null
+ const m=/^cosmic-(\d{2,4})-(\d{1,4})-(\d{2,4})-x(\d{1,2})-s(\d{1,4}(?:\.\d+)?(?:e-\d+)?)$/.exec(id??'');if(!m)return null
  const [outward,observation,back,speed,start]=m.slice(1).map(Number)
  if(outward<20||outward>7200||observation<5||observation>3600||back<20||back>7200||speed<1||speed>20||start>outward+observation+back)throw Error('journey time out of range: '+id)
  return {outward,observation,back,speed,start}

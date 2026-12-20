@@ -1,3 +1,4 @@
+import { reachNavigationAnchorId } from './ReachV18Saturn';
 import catalogue from './ReachTimingCatalogue.json';
 import { REACH_V17_INFO, type ReachV17Encounter } from './ReachV17';
 import { V18_PLACEMENTS, V18_STOPS } from './ReachV18Registry';
@@ -6,7 +7,12 @@ import { V18_PLACEMENTS, V18_STOPS } from './ReachV18Registry';
 const ordinary = ['ordinary', [240, 900], [240, 900], [240, 900], [120, 220]];
 const added = V18_PLACEMENTS.flatMap(({ ids, before, after }) => {
   const chain = [before, ...ids, after];
-  return chain.slice(1).flatMap((id, i) => [[`${chain[i]}|${id}`, ordinary], [`${id}|${chain[i]}`, ordinary]] as [string, unknown][]);
+  return chain.slice(1).flatMap((id, i) => {
+    const from = chain[i];
+    const leg = reachNavigationAnchorId(from) === reachNavigationAnchorId(id)
+      ? ['coincident', ...ordinary.slice(1)] : ordinary;
+    return [[from + '|' + id, leg], [id + '|' + from, leg]] as [string, unknown][];
+  });
 });
 export const REACH_TIMING_ROSTER: typeof catalogue = !V18_STOPS.length ? catalogue : {
   ...catalogue,

@@ -31,7 +31,7 @@ import { applyNearEarth, captureNearEarth, clearNearEarth, isReachNearEarthId, n
   nearEarthOffset, placeNearEarth,
   REACH_NEAR_EARTH_IDS } from './ReachNearEarthPlacement';
 import { reachArrivalTraceEnabled } from './ReachArrivalTrace';
-import { canHoldTimingEndpoint, isExpeditionTimingRoute, type ReachExpeditionTiming, type TimingContext,
+import { canHoldTimingEndpoint, isExpeditionTimingRoute, restoredFinaleDurations, REACH_TIMING_LIMITS, type ReachExpeditionTiming, type TimingContext,
   type TimingRecipe, type TimingResolution } from './ReachExpeditionTiming';
 import { ALPHA_A_INDEX, ALPHA_B_INDEX, ALPHA_BARY_ID, ALPHA_SYSTEM_ID, ReachAlphaCinematic } from './ReachAlphaCentauri';
 import { ReachSagittariusPreview } from './ReachSagittariusPreview';
@@ -886,13 +886,17 @@ export class ReachVoyageDirector {
 
   get resolvedTiming(): TimingResolution | undefined { return this.timingResolution; }
 
-  private resolveTiming(phase: TimingContext['phase'], completedDemonstration = 0, record = true): number | undefined {
+  private cruiseFault: Error | null = null;
+  get terminalFault(): Error | null { return this.cruiseFault; }
+
+  private resolveTiming(phase: TimingContext['phase'], completedDemonstration = 0, record = true,
+    index = this.stop): number | undefined {
     if (!this.expeditionTiming) return undefined;
-    const current = this.stops[this.stop];
+    const current = this.stops[index];
     const activeLeg = phase === 'departure' || phase === 'cruise' ? this.leg : null;
-    const inboundVisit = this.stop === this.stops.length - 1 ? false
-      : this.stop === 0 ? this.roundTripCount > 0 : this.direction === 'inbound';
-    const prior = this.stops[this.stop + (inboundVisit ? 1 : -1)];
+    const inboundVisit = index === this.stops.length - 1 ? false
+      : index === 0 ? this.roundTripCount > 0 : this.direction === 'inbound';
+    const prior = this.stops[index + (inboundVisit ? 1 : -1)];
     const arriving = !activeLeg && prior !== undefined;
     const direction = activeLeg ? this.direction : inboundVisit ? 'inbound' : 'outbound';
     const resolution = this.expeditionTiming.resolve({
@@ -906,6 +910,8 @@ export class ReachVoyageDirector {
       direction, seed: this.timingSeed, cycle: this.roundTripCount, completedDemonstration,
       routeId: this.route.id,
     });
+    if (phase === 'cruise' && (!Number.isFinite(resolution.seconds) || resolution.seconds <= 0
+      || resolution.seconds > REACH_TIMING_LIMITS.cruise)) throw new Error('Invalid cruise duration');
     if (record) {
       this.timingResolution = resolution;
       this.timingCheckpoint = { contract: 2, configSchemaVersion: resolution.configSchemaVersion,
@@ -1573,11 +1579,12 @@ export class ReachVoyageDirector {
       this.cosmicScaleDuration = phase.duration;
       this.cosmicScaleEpoch = phase.simulationEpoch;
       const config = this.expeditionTiming?.cosmicScaleFinale();
-      if (config) {
-        this.cosmicScaleDurations = { outward: config.durations.outward, observation: config.durations.observation,
-          back: config.durations.back };
-        this.cosmicScaleSkipOnError = config.allowSkipOnError;
-      }
+      // Finish an in-flight R3 legacy finale on its saved schedule. New expeditions
+      // continue to resolve the installed timing in beginCosmicScaleFinale.
+      const durations = restoredFinaleDurations(phase.duration, config?.durations);
+      if (!durations) throw new Error('Unrecognized saved finale timing');
+      this.cosmicScaleDurations = durations;
+      this.cosmicScaleSkipOnError = config?.allowSkipOnError ?? false;
     } else if (phase.kind === 'observe' || phase.kind === 'demonstration' || phase.kind === 'dwell') {
       this.observeDuration = phase.duration;
       this.observeLeft = phase.duration - phase.elapsed;
@@ -1723,6 +1730,7 @@ export class ReachVoyageDirector {
   }
 
   update(dt: number, paused: boolean): void {
+    if (this.cruiseFault) return;
     if (this.stage === 'cosmicScale' && this.cosmicScaleSkipOnError
       && this.cosmicScalePresentationRef?.presentationError) {
       this.completeCosmicScaleFinale();
@@ -2193,13 +2201,30 @@ export class ReachVoyageDirector {
 
   private updateDeparture(dt: number): void {
     const d = this.departure!;
-    d.elapsed = Math.min(d.duration, d.elapsed + dt);
-    const u = d.elapsed / d.duration;
+    const elapsed = Math.min(d.duration, d.elapsed + dt);
+    const u = elapsed / d.duration;
+    const nextStop = this.stops[d.next];
+    // Resolve against the incoming stop while the last departure is still intact.
+    let flightDuration: number | undefined;
+    if (u >= 1) {
+      try {
+        flightDuration = this.expeditionTiming
+          ? this.resolveTiming('cruise', 0, true, d.next)!
+          : this.timing.travel(nextStop);
+        if (!Number.isFinite(flightDuration) || flightDuration <= 0) throw new Error('Invalid cruise duration');
+      } catch (cause) {
+        const detail = cause instanceof Error ? cause.message : 'Timing resolution failed';
+        this.cruiseFault = new Error('Cruise timing failed for ' + this.stops[this.stop].id + ' -> '
+          + nextStop.id + ': ' + detail, { cause });
+        this.cruiseFault.name = 'CruiseTimingError';
+        throw this.cruiseFault;
+      }
+    }
+    d.elapsed = elapsed;
     const { offset, orbit } = this.departurePath(d, u);
     this.camera.position.copy(d.source.position).add(offset);
 
     const orbitOrientation = d.orientation.clone().premultiply(orbit);
-    const nextStop = this.stops[d.next];
     const nextSystem = destinationSystem(nextStop) === this.universe.current.starId
       ? this.universe.current : this.universe.system(destinationSystem(nextStop));
     if (nextSystem !== this.universe.current) nextSystem.update(this.time.jd, this.time.t);
@@ -2212,7 +2237,7 @@ export class ReachVoyageDirector {
     const weight = star ? ALIGNMENT.starWeight : ALIGNMENT.otherWeight;
     this.camera.quaternion.copy(orbitOrientation).slerp(facing, weight * smoothstep((u - delay) / (1 - delay)));
 
-    if (u < 1) return;
+    if (flightDuration === undefined) return;
     this.departure = null;
     this.stop = d.next;
     const stop = this.stops[this.stop];
@@ -2254,7 +2279,6 @@ export class ReachVoyageDirector {
       : stop.profile === 'probe' ? destination!.radius * 4.5
       : stop.profile === 'moon' ? destination!.radius * 5
       : Math.max(destination!.radius * 3.6, (destination!.data.rings?.outer ?? 0) * 2.2));
-    const flightDuration = this.resolveTiming('cruise') ?? this.timing.travel(stop);
     const arrival = blackHoleVantage?.direction ?? pointVantage?.direction ?? sagittariusOffset?.normalize()
       ?? binary?.direction ?? (point || stop.profile === 'star' ? approach
       : this.sunlitArrivalDirection(stop, approach, fromDestination, distance, flightDuration));

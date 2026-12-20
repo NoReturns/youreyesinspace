@@ -48,6 +48,9 @@ export interface ReachPanoramaFrame {
   activeRecipeKey?: string;
   /** Integrated stellar photosphere state mirrored to every panorama window. */
   stellarPhotosphere?: ReachPanoramaStellarPhotosphere;
+  /** Primary presentation clock during the cosmic-scale finale (seconds). */
+  finale?: number;
+  finaleDurations?: { outward: number; observation: number; back: number };
 }
 
 export interface ReachPanoramaStellarPhotosphere {
@@ -134,6 +137,10 @@ export function validFrame(value: unknown): value is ReachPanoramaFrame {
     || !['NEXT', 'DEPART', 'CRUISE'].includes(value.phase as string)
     || typeof value.secondsLeft !== 'number' || !Number.isFinite(value.secondsLeft)
     || typeof value.compositionShiftX !== 'number' || !Number.isFinite(value.compositionShiftX)
+    || (value.finale !== undefined && (typeof value.finale !== 'number' || !Number.isFinite(value.finale) || value.finale < 0
+      || !record(value.finaleDurations) || !positive(value.finaleDurations.outward)
+      || !positive(value.finaleDurations.observation) || !positive(value.finaleDurations.back)
+      || value.finale > value.finaleDurations.outward + value.finaleDurations.observation + value.finaleDurations.back))
     || (value.encounterProgress !== undefined && (typeof value.encounterProgress !== 'number'
       || !Number.isFinite(value.encounterProgress) || value.encounterProgress < 0 || value.encounterProgress > 1))
     || (value.observationTurn !== undefined && (typeof value.observationTurn !== 'number'
