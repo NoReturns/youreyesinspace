@@ -207,6 +207,7 @@ class TileNode {
 const _q = new Quaternion();
 const _camLocal = new Vector3();
 const _p = new Vector3();
+const _n = new Vector3();
 const _m4 = new Matrix4();
 const _sphere = new Sphere();
 
@@ -278,6 +279,11 @@ export class TileGlobe {
     const lat = latDeg * DEG;
     const lon = lonDeg * DEG;
     const sl = Math.sin(lat), cl = Math.cos(lat);
+    const axes = this.imagery.axesKm;
+    if (axes) {   // planetocentric coordinates on a three-axis ellipsoid
+      out.set(cl * Math.cos(lon), sl, -cl * Math.sin(lon));
+      return out.multiplyScalar(1 / Math.hypot(out.x / axes[0], out.y / axes[2], out.z / axes[1]));
+    }
     const N = this.Re / Math.sqrt(1 - this.e2 * sl * sl);
     return out.set(N * cl * Math.cos(lon), N * (1 - this.e2) * sl, -N * cl * Math.sin(lon));
   }
@@ -424,12 +430,16 @@ export class TileGlobe {
       const lat = n.cLat0 + (latSpan * i) / seg;
       for (let j = 0; j <= seg; j++, k++) {
         const lon = n.cLon0 + (lonSpan * j) / seg;
-        this.surfacePoint(lat, lon, _p).sub(n.center);
-        pos[k * 3] = _p.x; pos[k * 3 + 1] = _p.y; pos[k * 3 + 2] = _p.z;
+        this.surfacePoint(lat, lon, _p);
         const cl = Math.cos(lat * DEG);
         nor[k * 3] = cl * Math.cos(lon * DEG); nor[k * 3 + 1] = Math.sin(lat * DEG); nor[k * 3 + 2] = -cl * Math.sin(lon * DEG);
+        const axes = this.imagery.axesKm;
+        if (axes) _n.set(_p.x / axes[0] ** 2, _p.y / axes[2] ** 2, _p.z / axes[1] ** 2).normalize().toArray(nor, k * 3);
+        _p.sub(n.center);
+        pos[k * 3] = _p.x; pos[k * 3 + 1] = _p.y; pos[k * 3 + 2] = _p.z;
         uv[k * 2] = this.imagery.day.fullMap ? (lon + 180) / 360 : (lon - n.lon0) / n.span;
         uv[k * 2 + 1] = this.imagery.day.fullMap ? (lat + 90) / 180 : (lat - (n.latTop - n.span)) / n.span;
+        if (this.imagery.southUp) { uv[k * 2] = 1 - uv[k * 2]; uv[k * 2 + 1] = 1 - uv[k * 2 + 1]; }
       }
     }
     const idx = new Uint16Array(seg * seg * 6);

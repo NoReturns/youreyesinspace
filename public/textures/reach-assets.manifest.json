@@ -60,30 +60,30 @@
     {
       "assetId": "phobos-day-basic",
       "destinationBodyId": "phobos",
-      "sourceAttribution": "NASA/JPL-Caltech/USGS / Viking",
-      "licenseUsageTerms": "JPL image use policy: credit Courtesy NASA/JPL-Caltech; no endorsement. USGS processing credited. Observed global mosaic.",
-      "sourceUrl": "https://space.jpl.nasa.gov/tmaps/pix/mar1kuu2.jpg",
-      "downloadPath": "textures/reach-phobos-jpl.jpg",
-      "localRelativePath": "textures/reach-phobos-jpl.jpg",
-      "expectedFileSize": 138689,
-      "sha256": "84eb21c08626a0558d1e88ccb666bd1e914606146423f9ebcf6c09953d7543af",
-      "width": 1440,
-      "height": 720,
-      "resolution": "1440x720"
+      "sourceAttribution": "P. Stooke / NASA PDS",
+      "licenseUsageTerms": "Public domain (NASA PDS map guide); citation required: Stooke, P., Stooke Small Bodies Maps V3.0, MULTI-SA-MULTI-6-STOOKEMAPS-V3.0, NASA Planetary Data System, 2015. Brightness halved. Contains mosaic joins; for visualization, not measurement. Prepared by scripts/prepare-reach-moon-maps.py.",
+      "sourceUrl": "https://sbnarchive.psi.edu/pds3/multi_mission/MULTI_SA_MULTI_6_STOOKEMAPS_V3_0/document/m1phobos/phobos_cyl_cor_control.jpg",
+      "downloadPath": "textures/reach-phobos-stooke.jpg",
+      "localRelativePath": "textures/reach-phobos-stooke.jpg",
+      "expectedFileSize": 971986,
+      "sha256": "8e61c07c7f3cd3421644f913805b896dcbc118cd875302987b2786fd2ca8b10c",
+      "width": 3072,
+      "height": 1536,
+      "resolution": "3072x1536"
     },
     {
       "assetId": "deimos-day-basic",
       "destinationBodyId": "deimos",
-      "sourceAttribution": "NASA/JPL-Caltech/USGS / Viking",
-      "licenseUsageTerms": "JPL image use policy: credit Courtesy NASA/JPL-Caltech; no endorsement. USGS processing credited. Observed global mosaic.",
-      "sourceUrl": "https://space.jpl.nasa.gov/tmaps/pix/mar2kuu2.jpg",
-      "downloadPath": "textures/reach-deimos-jpl.jpg",
-      "localRelativePath": "textures/reach-deimos-jpl.jpg",
-      "expectedFileSize": 71976,
-      "sha256": "e8902c5b34e634c5146e5d8d2bf352bb5f45181c715ed15644edb5f009826ed6",
-      "width": 1440,
-      "height": 720,
-      "resolution": "1440x720"
+      "sourceAttribution": "P. Stooke / NASA PDS",
+      "licenseUsageTerms": "Public domain (NASA PDS map guide); citation required: Stooke, P., Stooke Small Bodies Maps V3.0, MULTI-SA-MULTI-6-STOOKEMAPS-V3.0, NASA Planetary Data System, 2015. Brightness halved. Sharpness varies with the source images; for visualization, not measurement. Prepared by scripts/prepare-reach-moon-maps.py.",
+      "sourceUrl": "https://sbnarchive.psi.edu/pds3/multi_mission/MULTI_SA_MULTI_6_STOOKEMAPS_V3_0/document/m2deimos/deimos_cyl_viking_mro.jpg",
+      "downloadPath": "textures/reach-deimos-stooke.jpg",
+      "localRelativePath": "textures/reach-deimos-stooke.jpg",
+      "expectedFileSize": 434781,
+      "sha256": "c7b3a068ec42bbea716576f2884c28a49d19ab8fe88f29a47f139a026f240cc0",
+      "width": 3072,
+      "height": 1536,
+      "resolution": "3072x1536"
     },
     {
       "assetId": "io-day-basic",
@@ -144,16 +144,16 @@
     {
       "assetId": "mimas-day-basic",
       "destinationBodyId": "mimas",
-      "sourceAttribution": "NASA/JPL-Caltech/USGS / Voyager",
-      "licenseUsageTerms": "JPL image use policy: credit Courtesy NASA/JPL-Caltech; no endorsement. USGS processing credited. Observed global mosaic.",
-      "sourceUrl": "https://space.jpl.nasa.gov/tmaps/pix/sat1vss2.jpg",
-      "downloadPath": "textures/reach-mimas-jpl.jpg",
-      "localRelativePath": "textures/reach-mimas-jpl.jpg",
-      "expectedFileSize": 111227,
-      "sha256": "c854a36beffc806bf1b86700f427c37d19f20f74e8e6275be2b4568e6c175a39",
-      "width": 1440,
-      "height": 720,
-      "resolution": "1440x720"
+      "sourceAttribution": "NASA/JPL-Caltech/Space Science Institute / Cassini PIA17214",
+      "licenseUsageTerms": "NASA media usage guidelines: credit required; no endorsement. Brightness raised 1.5 times. Prepared by scripts/prepare-reach-moon-maps.py.",
+      "sourceUrl": "https://assets.science.nasa.gov/dynamicimage/assets/science/psd/photojournal/pia/pia17/pia17214/PIA17214.tif?w=5760&h=2880&fit=clip",
+      "downloadPath": "textures/reach-mimas-cassini.jpg",
+      "localRelativePath": "textures/reach-mimas-cassini.jpg",
+      "expectedFileSize": 1053567,
+      "sha256": "7ef79b47cf8254abb9e306e4aff274709749bc87d5e5e2207a578b74fbb7c3f3",
+      "width": 3072,
+      "height": 1536,
+      "resolution": "3072x1536"
     },
     {
       "assetId": "enceladus-day-basic",
@@ -238,6 +238,20 @@
       "width": 4096,
       "height": 2048,
       "resolution": "4096x2048"
+    },
+    {
+      "assetId": "triton-day-basic",
+      "destinationBodyId": "triton",
+      "sourceAttribution": "NASA/JPL-Caltech/USGS / Voyager 2 PIA18668",
+      "licenseUsageTerms": "NASA media usage guidelines: credit required; no endorsement. Printed grid removed, enhanced colour reduced to a quarter, brightness raised 1.1 times. The third of the surface that Voyager 2 did not see is a plain tone. Prepared by scripts/prepare-reach-moon-maps.py.",
+      "sourceUrl": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18668/PIA18668.jpg",
+      "downloadPath": "textures/reach-triton-voyager.jpg",
+      "localRelativePath": "textures/reach-triton-voyager.jpg",
+      "expectedFileSize": 512550,
+      "sha256": "645f73485b4885d9437a61158270a448d77e2da1b45c73f4cf8f4df66ad28e9c",
+      "width": 3072,
+      "height": 1536,
+      "resolution": "3072x1536"
     }
   ]
 }

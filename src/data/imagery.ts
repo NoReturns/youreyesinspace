@@ -41,6 +41,16 @@ export interface BodyImagery {
   /** Short credit shown on screen while the layer is visible */
   credit: string;
   fallbackCredit?: string;
+  /**
+   * Semi-axes in km of a body that is far from round: towards longitude 0, towards longitude 90 east, polar.
+   * Drawing only. The body keeps its catalogue radius for navigation, framing and shadows.
+   */
+  axesKm?: readonly [number, number, number];
+  /**
+   * A moon on a retrograde orbit turns about a pole that points south on its map, because maps put north on the
+   * north side of the Solar System's plane. The map is turned half round about longitude 0.
+   */
+  southUp?: boolean;
   /** Add sun glint on water (detected from the imagery colour) */
   hasOceanSpecular?: boolean;
 }

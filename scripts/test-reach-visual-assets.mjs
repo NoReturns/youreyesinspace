@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { rolldown } from 'rolldown';
 
 const bundle = await rolldown({ input: 'src/reach/ReachVisualAssets.ts',
@@ -55,4 +57,30 @@ for (const id of ['earth-day-high', 'moon-day-high', 'io-day-4k', 'venus-radar-s
   'vesta-dawn-clear-filter-grayscale-4k', 'mercury-enhanced-color-4k', 'ceres-dawn-clear-filter-grayscale-4k'])
   assert.equal(reachMapLayout(id), undefined, id + ' is drawn as before');
 assert.equal(reachImagery('dione', { mode: 'basic', assets: [] }).day.layout, undefined, 'bundled maps keep their orientation');
+// Bundled moon maps: centred on longitude 0, read by eye as above. Triton's pole follows its retrograde orbit, so its map
+// is turned half round about longitude 0.
+const basic = { mode: 'basic', assets: [] };
+for (const [body, features] of Object.entries({
+  mimas: [['Herschel', -111.8, 0.19]], phobos: [['Stickney', -49, 0.36]], deimos: [['Swift', 1.8, 0.505]],
+  triton: [['Leviathan Patera', 28.5, 0.579], ['Akupara Maculae', 63, 0.675]],
+})) {
+  for (const [name, longitude, seen] of features)
+    assert.ok(Math.abs(longitude / 360 + 0.5 - seen) < 0.03, `${body}: ${name} is where a map centred on 0 puts it`);
+  assert.equal(reachImagery(body, basic).day.layout, undefined);
+}
+assert.deepEqual(reachImagery('phobos', basic).axesKm, [13.0, 11.4, 9.1]);
+assert.deepEqual(reachImagery('deimos', basic).axesKm, [7.8, 6.0, 5.1]);
+assert.equal(reachImagery('mimas', basic).axesKm, undefined, 'round moons keep the ordinary globe');
+for (const id of ['mimas', 'phobos', 'moon', 'earth']) assert.equal(reachImagery(id, basic).southUp, false);
+assert.equal(reachImagery('triton', basic).southUp, true);
+const bundledManifest = JSON.parse(readFileSync('public/textures/reach-assets.manifest.json', 'utf8')).assets;
+for (const asset of bundledManifest) {
+  const bytes = readFileSync('public/' + asset.localRelativePath);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256, asset.assetId + ' matches the manifest');
+  const shown = asset.assetId.endsWith('-day-basic') && reachImagery(asset.destinationBodyId, basic);
+  if (shown) assert.deepEqual([shown.day.url(), shown.day.tileSize], ['/' + asset.localRelativePath, asset.width], asset.assetId);
+}
+for (const id of ['mimas', 'phobos', 'deimos', 'triton'])
+  assert.ok(bundledManifest.some(a => a.assetId === id + '-day-basic'), id + ' is in the manifest');
+
 console.log('PASS Reach enhanced imagery selects 2K/4K tiers, available alternatives, procedural fallback, and map orientation');
