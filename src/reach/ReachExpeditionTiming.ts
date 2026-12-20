@@ -227,6 +227,8 @@ export function productionSuccessorPlannerTiming(): ReachExpeditionTiming {
   const authored = Object.keys(destinations).filter(id => timer.selectRecipe(id)).length;
   if (selected.size !== authored) throw new Error('Production successor recipe inventory mismatch');
   for (const key of selected) approvals.add(key);
+  // A V17.1 journey may resume while holding one of that release's endpoints. New visits never select them.
+  for (const key of localEndpoints) approvals.add(key);
   return timer;
 }
 

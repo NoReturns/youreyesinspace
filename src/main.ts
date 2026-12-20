@@ -339,6 +339,7 @@ class App implements UIHost {
   cosmicFinaleRef: CosmicScaleFinaleHandle | null = null;
   setCosmicFinaleRef(value: CosmicScaleFinaleHandle | null): void { this.cosmicFinaleRef = value; }
   private reachCheckpointWritable = true;
+  private reachFinaleDurations: { outward: number; observation: number; back: number } | undefined;
   private readonly arrivalTrace = REACH_TRACE
     ? new ReachArrivalTrace(REACH_NO_CORONA_BLEND, REACH_HIDE_ENCOUNTER_PLANETS) : null;
   private planetPreparation: AbortController | null = null;
@@ -454,8 +455,8 @@ class App implements UIHost {
     let savedJourney = REACH_PREVIEW_ROUTE || REACH_SURFACE_PREVIEW || REACH_ASTRONOMICAL_PILOT ? null : diagnosticJourney;
     if (this.reachStore) {
       primeUniverseForReachCheckpoint(this.universe, this.reachStore.read(), this.time.t);
-      const stored = inspectReachJourneyStore(this.reachStore, route, hasCheckpointBody,
-        localTimer?.cosmicScaleFinale()?.durations);
+      this.reachFinaleDurations = localTimer?.cosmicScaleFinale()?.durations;
+      const stored = inspectReachJourneyStore(this.reachStore, route, hasCheckpointBody, this.reachFinaleDurations);
       if (!savedJourney && !REACH_TRACE_FRESH) savedJourney = stored.state;
       this.reachCheckpointWritable = stored.canWrite;
       this.soak?.('restore', savedJourney, stored.canWrite, route.stops);
@@ -627,6 +628,17 @@ class App implements UIHost {
         this.reachTestStatus.style.cssText = 'position:fixed;left:16px;top:16px;z-index:1000;' +
           'padding:8px 12px;color:white;background:#000b;font:14px monospace;pointer-events:none';
         document.body.appendChild(this.reachTestStatus);
+      }
+      // Never present a replacement voyage as the owner's own journey.
+      if (this.reachStore && !this.reachCheckpointWritable) {
+        const notice = document.createElement('div');
+        notice.id = 'reach-restore-notice';
+        notice.setAttribute('role', 'status');
+        notice.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:1000;max-width:420px;padding:10px 14px;'
+          + 'border-radius:6px;color:#f3ead2;background:#000b;font:14px/1.45 system-ui,sans-serif;pointer-events:none';
+        notice.textContent = 'Your saved journey could not be opened. It has been kept unchanged. '
+          + 'This is a temporary voyage and will not be saved.';
+        document.body.appendChild(notice);
       }
       const countdown = readCountdownContract(true);
       this.reachCountdown = countdown ? new ReachCountdownOverlay(this.reach,
@@ -901,7 +913,8 @@ class App implements UIHost {
     try {
       const state = this.reach.capture();
       const written = this.reachPersistenceRoute && this.reachCheckpointHasBody
-        ? saveReachJourneyCheckpoint(this.reachStore, this.reachPersistenceRoute, state, this.reachCheckpointHasBody)
+        ? saveReachJourneyCheckpoint(this.reachStore, this.reachPersistenceRoute, state, this.reachCheckpointHasBody,
+          this.reachFinaleDurations)
         : saveReachJourney(this.reachStore, state);
       this.soak?.('checkpoint', state, written);
     } catch { this.soak?.('checkpoint', null, false); }

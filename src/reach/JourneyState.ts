@@ -569,6 +569,10 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
     : transitionVersion !== null && transitionVersion >= 4 ? direction : 'outbound';
   const predecessor = reachStopPredecessor;
   const successor = reachStopSuccessor;
+  // One-way expeditions briefly sent a journey that was heading home to the next outbound stop instead. Such a leg is
+  // still honest travel: finish it, then resume the return.
+  const misdirected = (fromId: unknown, toId: unknown): boolean => expedition && direction === 'inbound' && !inRouteTransition
+    && typeof fromId === 'string' && successor(routeIds, fromId) === toId;
   const currentRef = destinationRef(destination);
   const expectedBodyId = currentRef.kind === 'star'
     ? currentRef.starId.startsWith('l')
@@ -615,11 +619,11 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
   } else if (phase.kind === 'departure') {
     if (phase.sourceId !== expectedBodyId || typeof phase.nextId !== 'string'
       || !route.some((stop) => stop.id === phase.nextId) || !hasBody(phase.nextId)
-      || phase.nextId !== (inRouteTransition
+      || (phase.nextId !== (inRouteTransition
         ? transitionDirection === 'inbound'
           ? predecessor(transitionIds, state.destinationId) : successor(transitionIds, state.destinationId)
         : direction === 'inbound' ? predecessor(cycleIds, state.destinationId)
-          : successor(cycleIds, state.destinationId))
+          : successor(cycleIds, state.destinationId)) && !misdirected(state.destinationId, phase.nextId))
       || !(metricRoute ? isReachBoundedVector(phase.offset, phaseOffsetLimit) && phase.offset.some(n => n !== 0)
         : pointDestination ? interstellarVec3(phase.offset, pointOffsetLimit) && phase.offset.some(n => n !== 0)
         : nonzeroVec(phase.offset)) || !quat(phase.orientation) || !unit(phase.up)
@@ -708,25 +712,27 @@ export function parseReachJourney(raw: string | null, routeInput: readonly Reach
       if (currentLegs < 0 || (direction === 'inbound' && index === 0 && phase.kind !== 'cruise')
         || (direction === 'outbound' && index === route.length - 1 && phase.kind !== 'cruise'
           && !terminalOutboundObservation && !returning)) return null;
-      const max = addReachDistance(REACH_ZERO_DISTANCE,
-        (cycleLegs * (odometer.roundTrips as number) + currentLegs) * REACH_MAX_MODELED_LEG_KM
+      // A misdirected return adds at most the way back out and home again to the distance a journey can have covered.
+      const maxLegs = cycleLegs * (odometer.roundTrips as number) + currentLegs
+        + (expedition && (direction === 'inbound' || (odometer.roundTrips as number) > 0) ? cycleLegs : 0);
+      const max = addReachDistance(REACH_ZERO_DISTANCE, maxLegs * REACH_MAX_MODELED_LEG_KM
         * (1 + 8 * Number.EPSILON));
       if (compareReachDistance(completed, max) > 0) return null;
       const snapshotRoute = (routeInput as ReachRoute).navigation!.snapshotLeg;
       const estimated = odometer.completedEstimatedLegs as number;
       if (snapshotRoute ? !Number.isSafeInteger(estimated) || estimated < 0
-        || estimated > cycleLegs * (odometer.roundTrips as number) + currentLegs
+        || estimated > maxLegs
         : Object.hasOwn(odometer, 'completedEstimatedLegs')) return null;
     } else if (Object.hasOwn(odometer, 'completedDistanceParts')) return null;
     if (phase.kind === 'cosmicScale' ? odometer.leg !== null
       : phase.kind === 'departure' ? !record(odometer.leg) || odometer.leg.fromId !== state.destinationId
       || odometer.leg.toId !== phase.nextId
       : phase.kind === 'cruise' ? !record(odometer.leg)
-        || odometer.leg.fromId !== (inRouteTransition
+        || (odometer.leg.fromId !== (inRouteTransition
           ? transitionDirection === 'inbound'
             ? successor(transitionIds, state.destinationId) : predecessor(transitionIds, state.destinationId)
           : direction === 'inbound' ? successor(cycleIds, state.destinationId)
-            : predecessor(cycleIds, state.destinationId))
+            : predecessor(cycleIds, state.destinationId)) && !misdirected(odometer.leg.fromId, state.destinationId))
         || odometer.leg.toId !== state.destinationId
         : odometer.leg !== null) return null;
     if (metricRoute && active) {
@@ -904,9 +910,15 @@ export function capturePreExpansionRecovery(store: ReachJourneyStore, raw: strin
 
 /** Guards the first expanded-route persistence behind a verified pre-migration byte copy. */
 export function saveReachJourneyCheckpoint(store: ReachJourneyStore, route: ReachRoute,
-  state: ReachJourneyState, hasBody: (id: string) => boolean): boolean {
+  state: ReachJourneyState, hasBody: (id: string) => boolean,
+  configured?: Parameters<typeof restoredFinaleDurations>[1]): boolean {
   const raw = store.read();
   const outgoing = JSON.stringify(state);
+  // A save that the next start would reject must never replace one that it would accept.
+  if (parseReachJourney(outgoing, route, hasBody, configured) === null) {
+    console.warn('Reach checkpoint was not saved because it could not be restored');
+    return false;
+  }
   if (raw !== null && raw !== outgoing
     && shouldCapturePreExpansionRecovery(raw, route, hasBody, store)
     && !capturePreExpansionRecovery(store, raw, route)) return false;

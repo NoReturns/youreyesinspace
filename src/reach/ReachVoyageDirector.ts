@@ -1208,7 +1208,8 @@ export class ReachVoyageDirector {
   }
 
   private get returnsAlongRoute(): boolean {
-    if (this.expeditionFinaleActive()) return false;
+    // A journey already heading home when expeditions became one-way finishes that return, stop by stop.
+    if (this.expeditionFinaleActive()) return this.direction === 'inbound';
     return this.route.roundTrip === true || (this.route.id === REACH_ITINERARY_ID && this.route.version >= 4);
   }
 
@@ -1698,6 +1699,7 @@ export class ReachVoyageDirector {
   private tryDepartAfterObservation(orbitRate = 0): void {
     if (this.expeditionFinaleActive() && this.terminalOutboundStop) {
       this.awaitingEarthFinale = true;
+      this.cosmicFinaleLatch = this.roundTripCount;
       this.beginDeparture(0, orbitRate);
       return;
     }
@@ -1825,6 +1827,8 @@ export class ReachVoyageDirector {
         } else if (this.stops[this.stop].id === 'earth' && this.direction === 'inbound') {
           if (!preRoundTripArrival) this.roundTripCount++;
           this.direction = 'outbound';
+          // The finished return closes its trip here, without a finale. The next finale belongs to the next expedition.
+          if (this.expeditionFinaleActive()) this.cosmicFinaleLatch = this.roundTripCount;
           this.cycleItineraryVersion = this.route.version;
         }
       } else if (this.route.id === 'preview:woh-tarantula') {
