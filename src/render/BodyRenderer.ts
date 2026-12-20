@@ -326,8 +326,9 @@ export class BodyView {
           uStorm: { value: a.storm ? new Vector4(a.storm[0] * DEG, a.storm[1] * DEG, a.storm[2], 1) : new Vector4(0, 0, 0, 0) },
           uStormColor: { value: a.storm ? new Vector3(a.storm[3], a.storm[4], a.storm[5]) : new Vector3() },
           uStormPhase: { value: 0 },
+          uIceGiant: { value: a.iceGiant ? new Vector3(1, a.iceGiant.pole, a.iceGiant.clouds) : new Vector3() },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
-          uAtmDensity: { value: d.id === 'jupiter' ? 0 : d.atmosphere ? d.atmosphere.density : 0 },
+          uAtmDensity: { value: d.id === 'jupiter' ? 0 : d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0 },
           uCylindricalMap: { value: null },
           uUseCylindricalMap: { value: 0 },
         },
@@ -405,7 +406,7 @@ export class BodyView {
     }
 
     // Atmosphere shell
-    if (d.atmosphere && d.id !== 'jupiter') {
+    if (d.atmosphere && d.id !== 'jupiter' && d.atmosphere.glow !== 0) {
       this.atmosphereMat = this.earth?.atmosphereMat ?? new ShaderMaterial({
         vertexShader: Shaders.atmosphereVert,
         fragmentShader: Shaders.atmosphereFrag,

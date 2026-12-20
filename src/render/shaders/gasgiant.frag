@@ -14,6 +14,7 @@ uniform float uAtmDensity;
 uniform sampler2D uCylindricalMap;
 uniform float uUseCylindricalMap;
 uniform float uFlattening;
+uniform vec3 uIceGiant;      // enabled, paler pole, thin bright clouds
 
 varying vec3 vObjPos;
 varying vec3 vWorldPos;
@@ -45,6 +46,34 @@ float bandStreaks(float lat, float lon, float drift, float warp) {
        + snoise(vec3(lon * 6.0 + drift * 4.0, lat * 180.0 + warp * 14.0, uSeed * 5.0)) * 0.03;
 }
 
+// Uranus and Neptune. Noise is sampled on the sphere, never by longitude, so it has no seam and no pinch at the poles.
+vec3 iceGiant(vec3 p, float lat, float lon) {
+  float t = uAmbient.x;
+  vec3 q = vec3(p.x, p.y * 3.0, p.z) * 1.4 + uSeed;
+  float wave = snoise(q + vec3(t * 0.3, 0.0, 0.0));
+  if (uAmbient.z > 0.0) wave = ambientBlend(wave, snoise(q + vec3(uAmbient.y * 0.3, 0.0, 0.0)), uAmbient.z);
+  float belt = 0.5 + 0.5 * sin(p.y * uBandFreq * 3.14159265 + wave * uTurbulence);
+  vec3 color = mix(uBands[0], uBands[1], belt);
+  color = mix(color, uBands[2], uIceGiant.y * smoothstep(0.62, 0.95, abs(p.y)));
+
+  if (uStorm.w > 0.5) {
+    float dLon = mod(lon - uStorm.y - uStormPhase + 3.14159265, 6.2831853) - 3.14159265;
+    vec2 d = vec2(dLon * cos(uStorm.x) / 2.0, lat - uStorm.x) / uStorm.z;
+    color = mix(color, uStormColor, 0.8 * smoothstep(1.25, 0.35, length(d) + wave * 0.06));
+    // the bright cloud Voyager 2 saw along the spot's poleward edge
+    float edge = exp(-pow((length(d) - 1.15) / 0.12, 2.0)) * smoothstep(0.55, 1.0, -d.y / max(length(d), 1e-3));
+    color = mix(color, vec3(0.80, 0.88, 0.92), 0.45 * edge);
+  }
+  if (uIceGiant.z > 0.0) {
+    // wisps drawn out along latitude
+    float wisp = snoise(vec3(p.x * 2.0, p.y * 15.0, p.z * 2.0) + uSeed * 2.0);
+    float patches = snoise(p * 2.1 + uSeed * 4.0);
+    float belts = exp(-pow((abs(lat) - 0.56) / 0.16, 2.0));
+    color = mix(color, vec3(0.80, 0.88, 0.92), uIceGiant.z * belts * smoothstep(0.2, 1.0, wisp) * smoothstep(0.1, 0.7, patches));
+  }
+  return color;
+}
+
 void main() {
   #include <logdepthbuf_fragment>
 
@@ -59,6 +88,8 @@ void main() {
     float u = fract(atan(p.z, -p.x) / 6.2831853 + 1.0);
     float v = 0.5 + asin(clamp(surface.y, -1.0, 1.0)) / 3.14159265;
     albedo = texture2D(uCylindricalMap, vec2(u, v)).rgb;
+  } else if (uIceGiant.x > 0.5) {
+    albedo = iceGiant(p, lat, lon);
   } else {
   // Zonal flow: shear increases with latitude; time-animated drift
   float shear = 0.5 + cos(lat * 3.0);

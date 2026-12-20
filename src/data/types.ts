@@ -112,6 +112,11 @@ export type Appearance =
       /** Great-red-spot style storm: [lat deg, lon deg, size, r,g,b] */
       storm?: [number, number, number, number, number, number];
       hazeColor?: [number, number, number];
+      /**
+       * A hazy ice giant: faint bands in `bands` (dark, light), with a paler pole and thin bright clouds, each 0..1.
+       * Colours are used as given, without the contrast applied to the other procedural gas planets.
+       */
+      iceGiant?: { pole: number; clouds: number };
     }
   | {
       kind: 'star';
@@ -177,7 +182,7 @@ export interface Atmosphere {
   sunsetColor?: [number, number, number];
   /** The cloud deck hides the ground, so the drawn air starts at the cloud tops */
   aboveClouds?: boolean;
-  /** Brightness of the drawn air, where it should differ from `density` (default 1) */
+  /** Brightness of the drawn air, where it should differ from `density` (default 1); 0 draws no air beyond the disc */
   glow?: number;
   /** How quickly the air thins across the shell (default 3.5) */
   falloff?: number;
