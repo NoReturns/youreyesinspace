@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Matrix4, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, InstancedMesh, Mesh,
   MeshStandardMaterial, NormalBlending, PlaneGeometry, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Sphere, SphereGeometry,
-  SRGBColorSpace, TextureLoader, Vector3, Vector4, type Camera, type IUniform, type Quaternion, type Texture, type WebGLRenderer,
+  SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Camera, type IUniform, type Quaternion, type Texture, type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -365,7 +365,7 @@ export class BodyView {
           uLavaPhase: { value: 0 },
           uVariation: { value: a.variation ?? 0.5 },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
-          uAtmDensity: { value: d.atmosphere ? d.atmosphere.density : 0 },
+          uAtmDensity: { value: d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0 },
           uSunsetColor: { value: d.atmosphere?.sunsetColor ? vec3(d.atmosphere.sunsetColor) : new Vector3(1, 0.6, 0.35) },
         },
       });
@@ -378,7 +378,7 @@ export class BodyView {
       if (img) {
         this.tiles = new TileGlobe(body, img, lit, {
           atmColor: this.surfaceMat.uniforms.uAtmColor.value as Vector3,
-          atmDensity: d.atmosphere ? d.atmosphere.density : 0,
+          atmDensity: d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0,
           sunsetColor: this.surfaceMat.uniforms.uSunsetColor.value as Vector3,
         }, maxAnisotropy, this.earth);
         this.group.add(this.tiles.group);
@@ -414,11 +414,16 @@ export class BodyView {
           uSunRadius: { value: starRadius },
           uSunColor: { value: new Vector3(1, 1, 1) },
           uBodyPos: { value: new Vector3() },
-          uBodyRadius: { value: body.radius },
+          uBodyRadius: { value: body.radius * (1 + (d.atmosphere.aboveClouds ? d.clouds?.height ?? 0 : 0)) },
           uOuterRadius: { value: body.radius * (1 + d.atmosphere.height * 3.2) },
           uColor: { value: vec3(d.atmosphere.color) },
           uSunsetColor: { value: d.atmosphere.sunsetColor ? vec3(d.atmosphere.sunsetColor) : vec3(d.atmosphere.color) },
-          uDensity: { value: d.atmosphere.density },
+          uDensity: { value: d.atmosphere.density * (d.atmosphere.glow ?? 1) },
+          uFalloff: { value: d.atmosphere.falloff ?? 3.5 },
+          uForward: { value: d.atmosphere.forward ?? 0.6 },
+          uDetachedColor: { value: vec3(d.atmosphere.detached?.color ?? [0, 0, 0]) },
+          uDetached: { value: new Vector2(...(d.atmosphere.detached
+            ? [d.atmosphere.detached.altitude, d.atmosphere.detached.thickness] as const : [0, 0] as const)) },
           uOccluders: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
           uInside: { value: 0 },
           uAlpha: { value: 1 },
@@ -477,6 +482,7 @@ export class BodyView {
         uColor: { value: vec3(clouds.color) },
         uCoverage: { value: clouds.coverage },
         uOpacity: { value: clouds.opacity },
+        uLimb: { value: clouds.limb ?? 0.25 },
       },
       transparent: true,
       blending: NormalBlending,

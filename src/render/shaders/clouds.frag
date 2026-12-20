@@ -5,6 +5,7 @@ uniform vec3 uAmbient;   // noise clock: x = t, y = t - period, z = wrap blend (
 uniform vec3 uColor;
 uniform float uCoverage;
 uniform float uOpacity;
+uniform float uLimb;     // brightening toward the sunlit edge; 0.25 unless the body states its own
 
 varying vec3 vObjPos;
 varying vec3 vWorldPos;
@@ -51,7 +52,7 @@ void main() {
   vec3 col = uColor * (0.55 + 0.45 * (1.0 - thick * 0.6)) * diffuse;
   // silver lining at the terminator / limb
   float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-  col += uColor * rim * max(NdotL, 0.0) * 0.25;
+  col += uColor * rim * max(NdotL, 0.0) * uLimb;
   col += uColor * 0.002;
   col *= uSunColor;
 

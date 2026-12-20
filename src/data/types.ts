@@ -175,6 +175,16 @@ export interface Atmosphere {
   density: number;
   /** night-side glow (aurora-ish) */
   sunsetColor?: [number, number, number];
+  /** The cloud deck hides the ground, so the drawn air starts at the cloud tops */
+  aboveClouds?: boolean;
+  /** Brightness of the drawn air, where it should differ from `density` (default 1) */
+  glow?: number;
+  /** How quickly the air thins across the shell (default 3.5) */
+  falloff?: number;
+  /** Extra brightness when the Sun is behind the air (default 0.6) */
+  forward?: number;
+  /** A separate thin haze layer; altitude and half thickness are fractions of the shell */
+  detached?: { altitude: number; thickness: number; color: [number, number, number] };
 }
 
 export interface Clouds {
@@ -186,6 +196,8 @@ export interface Clouds {
   /** relative rotation speed vs planet (1 = locked) */
   speed: number;
   opacity: number;
+  /** Brightening toward the sunlit edge (default 0.25) */
+  limb?: number;
 }
 
 export interface Rings {
