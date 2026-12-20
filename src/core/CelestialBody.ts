@@ -16,6 +16,7 @@ const _tmp2 = new Vector3();
 const _m4 = new Matrix4();
 const _qSpin = new Quaternion();
 const _yAxis = new Vector3(0, 1, 0);
+const _spinPole = new Vector3();
 
 /** Position on a halo orbit, scene frame, km from the parent. `outward` is the unit direction away from the star. */
 function lagrangeHalo(halo: NonNullable<LagrangeFix['halo']>, jd: number, outward: Vector3, out: Vector3): void {
@@ -113,7 +114,12 @@ export class CelestialBody {
     if (o.kind !== 'simple' || o.frame === 'ecliptic') {
       this.orbitBasis.identity();
     } else {
-      basisFromPole(this.parent.pole, this.orbitBasis);
+      // Satellite elements are referred to the planet's equator, measured about its spin. The IAU north pole of a
+      // retrograde rotator (Venus, Uranus, Pluto) points against that spin, so take the opposite pole there: the
+      // Uranian moons and Charon then orbit in the same sense as their planet turns (DATA-01).
+      const spin = this.parent.data.rotationPeriod;
+      basisFromPole(typeof spin === 'number' && spin < 0 ? _spinPole.copy(this.parent.pole).negate() : this.parent.pole,
+        this.orbitBasis);
     }
   }
 

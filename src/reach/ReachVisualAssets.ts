@@ -98,6 +98,10 @@ export function selectReachAsset(bodyId: string, visuals: ReachVisualAssets, vie
     ?? available[0];
 }
 
+/** Moons whose body +Y, the orbit normal, is their planet's IAU south pole: retrograde Triton, and since DATA-01 the
+ * Uranian moons and Charon, which orbit in the sense of their retrograde planets. Their north-up maps are turned over. */
+const SOUTH_UP = new Set(['triton', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'charon']);
+
 export function reachImagery(bodyId: string, visuals: ReachVisualAssets): BodyImagery | undefined {
   if (visuals.mode === 'procedural') return undefined;
   const bundled = BUNDLED[bodyId];
@@ -111,7 +115,7 @@ export function reachImagery(bodyId: string, visuals: ReachVisualAssets): BodyIm
     credit: enhanced?.sourceAttribution ?? bundled!.credit,
     fallbackCredit: enhanced ? bundled?.credit : undefined,
     axesKm: AXES_KM[bodyId],
-    southUp: bodyId === 'triton',
+    southUp: SOUTH_UP.has(bodyId),
     hasOceanSpecular: bodyId === 'earth',
   };
 }

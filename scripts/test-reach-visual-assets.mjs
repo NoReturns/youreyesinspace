@@ -80,10 +80,12 @@ for (const [body, features] of Object.entries({
 assert.deepEqual(reachImagery('phobos', basic).axesKm, [13.0, 11.4, 9.1]);
 assert.deepEqual(reachImagery('deimos', basic).axesKm, [7.8, 6.0, 5.1]);
 assert.equal(reachImagery('mimas', basic).axesKm, undefined, 'round moons keep the ordinary globe');
-// The Uranian moons' pole in The Reach is Uranus's catalogue pole, the IAU north pole of their maps, and Charon's is Pluto's.
-for (const id of ['mimas', 'phobos', 'moon', 'earth', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'charon'])
+// Moons orbiting in their planet's sense of spin have +Y on that spin axis. For Uranus and Pluto, which rotate retrograde,
+// that is the IAU south pole of their maps (DATA-01); Triton orbits Neptune retrograde.
+for (const id of ['mimas', 'phobos', 'moon', 'earth'])
   assert.equal(reachImagery(id, basic).southUp, false, id);
-assert.equal(reachImagery('triton', basic).southUp, true);
+for (const id of ['triton', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'charon'])
+  assert.equal(reachImagery(id, basic).southUp, true, id);
 const bundledManifest = JSON.parse(readFileSync('public/textures/reach-assets.manifest.json', 'utf8')).assets;
 for (const asset of bundledManifest) {
   const bytes = readFileSync('public/' + asset.localRelativePath);

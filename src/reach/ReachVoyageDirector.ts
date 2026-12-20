@@ -811,9 +811,10 @@ const TARGET_SUNLIT_DOT = 0.6; // 80% of the disk visible
  */
 const PHOTOGRAPHED_SIDE: Readonly<Record<string, readonly [number, number, number]>> = {
   triton: [35, 0, TARGET_SUNLIT_DOT],
-  miranda: [-90, 0, MIN_SUNLIT_DOT], ariel: [-90, 0, MIN_SUNLIT_DOT], umbriel: [-90, 0, MIN_SUNLIT_DOT],
-  titania: [-90, 0, MIN_SUNLIT_DOT], oberon: [-90, 0, MIN_SUNLIT_DOT],
-  charon: [15, 10, TARGET_SUNLIT_DOT],
+  // Body frames of these moons point +Y along the orbit normal, which DATA-01 made the planet's spin axis: IAU south.
+  miranda: [90, 0, MIN_SUNLIT_DOT], ariel: [90, 0, MIN_SUNLIT_DOT], umbriel: [90, 0, MIN_SUNLIT_DOT],
+  titania: [90, 0, MIN_SUNLIT_DOT], oberon: [90, 0, MIN_SUNLIT_DOT],
+  charon: [-15, -10, TARGET_SUNLIT_DOT],
 };
 // Keep the departure endpoint shared with the spacecraft arrival-up prediction.
 const ALIGNMENT = {
