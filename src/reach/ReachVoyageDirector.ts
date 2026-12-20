@@ -1017,6 +1017,14 @@ export class ReachVoyageDirector {
     }
     return { stop: this.stops[this.stop], elapsed, remaining, departing };
   }
+  /**
+   * A moon flyby, shown with a compact card. Flybys never enter the observation stage, so this is separate from
+   * `observation` and changes no timing: the card fades in and out within the flyby's own duration.
+   */
+  get flybyObservation(): ReachObservation | null {
+    const f = this.stage === 'flyby' ? this.flyby : null;
+    return f ? { stop: this.stops[this.stop], elapsed: f.elapsed, remaining: Math.max(0, f.duration - f.elapsed), departing: true } : null;
+  }
   /** Elapsed seconds of the current cruise on its authoritative (saved) flight clock; 0 outside cruise. */
   get cruiseElapsed(): number {
     const flight = this.stage === 'cruise' ? this.camera.autopilot : null;

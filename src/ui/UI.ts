@@ -215,7 +215,7 @@ export class UI {
     galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
     encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
     earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows,
-    solarRanges = false, motionRow?: readonly [string, string], artisticText?: string): void {
+    solarRanges = false, motionRow?: readonly [string, string], artisticText?: string, compact = false): void {
     const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
       : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
     const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
@@ -300,6 +300,7 @@ export class UI {
         this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined, distance);
       else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex, distance);
       else if (starId) this.renderStarInfo(starId, distance);
+      else if (body && compact) this.renderCompactInfo(body, distance);
       else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position), distance, solarRanges);
       const maintenanceDescription = legacyMaintenance && reachStopId ? REACH_MAINTENANCE_CARDS[reachStopId] : undefined;
       if (maintenanceDescription) this.infoDesc.textContent = maintenanceDescription;
@@ -917,6 +918,19 @@ export class UI {
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = _(b.data.description ?? '')
       + (b.id === 'earth' && this.earthCredit ? ` Imagery: ${this.earthCredit}.` : '');
+  }
+
+  /** A moon flyby: name, distance from Earth, size, what is known of the surface, and the short description. */
+  private renderCompactInfo(b: CelestialBody, earthDistance?: ReachCardDistance): void {
+    this.infoName.textContent = b.name;
+    this.infoType.textContent = typeLabel(b.data.type);
+    this.infoParent.textContent = b.parent ? _('{name} sisteminde', { name: b.parent.name }) : _('Sistem merkezi');
+    const rows: Array<[string, string]> = reachDistanceRows(earthDistance).slice(0, 1);
+    rows.push(['Ortalama yarıçap', fmtRadius(b.radius, true)]);
+    const surface = b.data.facts?.['Yüzey'];
+    if (surface) rows.push(['Yüzey', surface]);
+    this.infoBody.innerHTML = rowsHtml(rows);
+    this.infoDesc.textContent = _(b.data.description ?? '');
   }
 
   private renderBarycenterInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>): void {

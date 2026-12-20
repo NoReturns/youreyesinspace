@@ -2596,7 +2596,8 @@ class App implements UIHost {
     const selDist = this.selected ? this.bodies.byId.get(this.selected.id)?.distance ?? 0 : 0;
     if (!REACH_MODE) this.ui.update(now, dt, selDist);
     else if (this.reach) {
-      const observation = this.reach.observation;
+      const flyby = this.reach.observation ? null : this.reach.flybyObservation;
+      const observation = this.reach.observation ?? flyby;
       const target = reachInfoTarget(observation, this.panorama?.isPrimaryDisplay !== false, destinationRef);
       const targetSystem = target?.kind === 'star' ? target.starId
         : target?.kind === 'landmark' || target?.kind === 'galaxy' ? 'c0' : target?.systemId;
@@ -2669,7 +2670,7 @@ class App implements UIHost {
         this.reach.encounterProgress, observation?.stop.id, observation?.stop.legacyMaintenance, earthLocator,
         solarRanges ?? ((LOCAL_171 || REACH_ASTRONOMICAL_PILOT) && observation
           ? (REACH_LONG_EPHEMERIS ? reachConsolidatedDistanceRows : reachExtendedDistanceRows)(observation.stop.id) : undefined),
-        solarRanges !== undefined, motionCard ?? undefined, this.reach.encounterArtisticText);
+        solarRanges !== undefined, motionCard ?? undefined, this.reach.encounterArtisticText, flyby !== null);
     }
     if (this.arrivalTrace && this.universe.current.starId === 'c64548') {
       const view = this.bodies.byId.get(star.id);
