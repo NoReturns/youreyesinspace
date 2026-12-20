@@ -18,14 +18,15 @@ export interface ReachVisualAssets {
 
 const BUNDLED: Record<string, { path: string; credit: string; width: number }> = {
   earth: { path: 'textures/reach-earth-bmng-2k.jpg', credit: 'NASA Earth Observatory / Blue Marble Next Generation', width: 2048 },
+  mercury: { path: 'textures/reach-mercury-messenger.jpg', credit: 'NASA/Johns Hopkins APL/Carnegie Institution of Washington / MESSENGER', width: 4096 },
   moon: { path: 'textures/reach-moon-lroc-2k.jpg', credit: 'NASA SVS / LRO Camera / Arizona State University', width: 2048 },
   mars: { path: 'textures/reach-mars-viking.jpg', credit: 'NASA/JPL-Caltech/USGS / Viking', width: 1440 },
   phobos: { path: 'textures/reach-phobos-stooke.jpg', credit: 'P. Stooke / NASA PDS', width: 3072 },
   deimos: { path: 'textures/reach-deimos-stooke.jpg', credit: 'P. Stooke / NASA PDS', width: 3072 },
   io: { path: 'textures/reach-io-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager and Galileo', width: 1440 },
   europa: { path: 'textures/reach-europa-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
-  ganymede: { path: 'textures/reach-ganymede-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
-  callisto: { path: 'textures/reach-callisto-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
+  ganymede: { path: 'textures/reach-ganymede-usgs.jpg', credit: 'USGS Astrogeology / NASA/JPL / Voyager and Galileo', width: 3072 },
+  callisto: { path: 'textures/reach-callisto-usgs.jpg', credit: 'USGS Astrogeology / NASA/JPL / Voyager and Galileo', width: 3072 },
   mimas: { path: 'textures/reach-mimas-cassini.jpg', credit: 'NASA/JPL-Caltech/Space Science Institute / Cassini', width: 3072 },
   enceladus: { path: 'textures/reach-enceladus-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },
   tethys: { path: 'textures/reach-tethys-jpl.jpg', credit: 'NASA/JPL-Caltech/USGS / Voyager', width: 1440 },

@@ -1,18 +1,22 @@
-"""Build the bundled Mimas, Phobos, Deimos and Triton maps from their original downloads.
+"""Build the bundled Mercury, Phobos, Deimos, Ganymede, Callisto, Mimas and Triton maps from their original downloads.
 
-Usage: python scripts/prepare-reach-moon-maps.py <folder with the originals> [width]
+Usage: python scripts/prepare-reach-body-maps.py <folder with the originals>
 
 Every map is equirectangular and centred on longitude 0. Changes made to the originals, all in linear light:
 - resized, and brightness scaled so that the moons keep a believable order of brightness next to their neighbours;
 - Triton only: the printed 30 degree grid is removed, the exaggerated colour is reduced, and the area that
-  Voyager 2 never saw is filled with one plain tone, the mean of the observed area, blended in over 14 degrees.
+  Voyager 2 never saw is filled with one plain tone, the mean of the observed area, blended in over 14 degrees;
+- Mercury, Callisto and Ganymede: small areas without data near the poles get the same kind of plain tone. On Mercury
+  that includes a burnt-out strip at the south pole;
+- Ganymede only: the colour is reduced to about a third and smoothed, because the source colours only some of its images, with hard edges;
+- those three: the brightest spots are compressed instead of clipped.
 No surface detail is added to any map.
 """
 import hashlib, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 Image.MAX_IMAGE_PIXELS = None
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'textures'
@@ -20,12 +24,17 @@ MAPS = {  # output: original, its SHA-256, brightness
     'reach-mimas-cassini.jpg': ('mimas-cassini-2017-global.jpg', '0e68f1e0da35d8541172c7f4fd232f7ddbb91b859352d0937377d9583cb8e398', 1.5),
     'reach-phobos-stooke.jpg': ('phobos-pds-stooke-viking-mro-cyl.jpg', 'd7f2d96f63076bc0150779e9dca7fdec2f1acff94d275602dbc3eaf75524b743', 0.5),
     'reach-deimos-stooke.jpg': ('deimos-pds-stooke-viking-mro-cyl.jpg', '90ff4ac7f23ece9255774cf72f9ed9ca5be861d9f2aa136977fc2d460141ad6d', 0.5),
+    'reach-mercury-messenger.jpg': ('mercury-nasa-PIA15063.jpg', 'f633fe2fc51656a9c5198cd34eaaf1fa5e5ae77c05461e012e19f4e14faa9f1f', 4.0),
+    'reach-callisto-usgs.jpg': ('callisto-usgs-voyager-galileo-1km.tif', 'e1f0bd2e0e05de605d067d6b5f5ededddaf31ca6c064562a1ca770f15a7dbaa3', 4.0),
+    'reach-ganymede-usgs.jpg': ('ganymede-usgs-voyager-galileo-color-1435m.tif', 'da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33', 1.5),
     'reach-triton-voyager.jpg': ('triton-nasa-PIA18668.jpg', 'eabcd1c5e4170a271d09cd4a525e838063f470ec88844265f916f42b8dfbd2cc', 1.1),
 }
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 TRITON_COLOUR = 0.25      # share of the original colour difference that is kept
 TRITON_TONE = np.array([1.05, 0.985, 0.94], dtype=np.float32)   # pale pinkish white balance
 FEATHER_DEGREES = 14
+CENTRED_ON_180 = ('reach-callisto-usgs.jpg', 'reach-ganymede-usgs.jpg')
+POLAR_FEATHER_DEGREES = 4
 
 
 def linear(image):
@@ -81,18 +90,73 @@ def triton(a, size):
     return tone * (1 - k) + a * k
 
 
+def fill_polar_gaps(a, size, burnt_latitude=None):
+    seen = (a.max(axis=2) > 0.0012).astype(np.float32)
+    weight = resize(seen[..., None], size)[..., 0]
+    a = resize(a, size)
+    h, w = a.shape[:2]
+    latitude = 90 - (np.arange(h) + 0.5) * 180 / h
+    # Only joined areas of some size near a pole lack data. Small black spots are shadows.
+    found, count = label((weight < 0.5) & (np.abs(latitude) > 50)[:, None])
+    sizes = np.bincount(found.ravel(), minlength=count + 1)
+    gap = (sizes > h * w * 0.0002)[found] & (found > 0)
+    if burnt_latitude is not None:
+        gap |= (latitude < burnt_latitude)[:, None]
+    area = np.cos(np.radians(latitude))[:, None] * ~gap
+    print('  plain share of the surface', round(1 - float(area.sum() / (np.cos(np.radians(latitude)).sum() * w)), 3),
+          'mean', np.round((a * area[..., None]).sum(axis=(0, 1)) / area.sum(), 3))
+    tone = (a * area[..., None]).sum(axis=(0, 1)) / area.sum()
+    inside = distance_transform_edt(np.concatenate([~gap] * 3, axis=1))[:, w:2 * w] * 180 / h
+    k = np.clip((inside - 0.3) / POLAR_FEATHER_DEGREES, 0, 1)
+    k = (k * k * (3 - 2 * k))[..., None]
+    return tone * (1 - k) + a * k
+
+
+def soften_colour(a):
+    luma = (a @ LUMA)[..., None]
+    ratio = a / np.maximum(luma, 0.02)
+    sigma = a.shape[0] * 6 / 180
+    ratio = np.stack([gaussian_filter(ratio[..., c], sigma, mode=('nearest', 'wrap')) for c in range(3)], axis=-1)
+    ratio /= (ratio @ LUMA)[..., None]
+    return luma * (1 + (ratio - 1) * 0.3)
+
+
+def mend_edges(a):
+    """Dark columns at the two image edges meet in the middle of the rolled map. Repeat their clean neighbours."""
+    a[:, :3], a[:, -3:] = a[:, 3:4], a[:, -4:-3]
+    return a
+
+
+def soft_highlights(a):
+    return np.where(a > 0.5, 1 - 0.5 * np.exp(-(a - 0.5) / 0.5), a)
+
+
 def main():
-    sources, width = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 3072
+    sources = Path(sys.argv[1])
     for name, (source, digest, gain) in MAPS.items():
         path = sources / source
         actual = hashlib.sha256(path.read_bytes()).hexdigest()
         if actual != digest:
             raise SystemExit(f'{source}: unexpected file, SHA-256 {actual}')
+        # Mercury is held on screen for minutes, and larger than the moons are in their flybys.
+        width = 4096 if 'mercury' in name else 3072
         size = (width, width // 2)
         a = linear(Image.open(path))
-        a = triton(a, size) if 'triton' in name else resize(a, size)
+        if 'triton' in name:
+            a = triton(a, size)
+        elif 'mercury' in name or name in CENTRED_ON_180:
+            a = fill_polar_gaps(mend_edges(a) if name in CENTRED_ON_180 else a, size, -86 if 'mercury' in name else None)
+            if 'ganymede' in name:
+                a = soften_colour(a)
+        else:
+            a = resize(a, size)
+        if name in CENTRED_ON_180:
+            a = np.roll(a, width // 2, axis=1)
         out = OUT / name
-        encoded(a * gain).save(out, quality=90, subsampling=0, optimize=True, progressive=True)
+        a = a * gain
+        if 'mercury' in name or name in CENTRED_ON_180:
+            a = soft_highlights(a)
+        encoded(a).save(out, quality=90, subsampling=0, optimize=True, progressive=True)
         print(name, width, out.stat().st_size, hashlib.sha256(out.read_bytes()).hexdigest())
 
 

@@ -23,7 +23,9 @@ assert.equal(selectReachAsset('moon', enhanced, 1920)?.assetId, 'moon-day-high')
 assert.equal(selectReachAsset('venus', enhanced, 3840)?.assetId, 'venus-radar-synthetic-color-2k');
 assert.equal(selectReachAsset('mars', { mode: 'basic', assets }, 3840), undefined);
 assert.equal(selectReachAsset('mercury', enhanced, 3840), undefined);
-assert.equal(reachImagery('mercury', { mode: 'enhanced', assets: [] }), undefined);
+assert.equal(reachImagery('vesta', { mode: 'enhanced', assets: [] }), undefined);
+assert.equal(reachImagery('mercury', { mode: 'enhanced', assets: [] }).day.url(), '/textures/reach-mercury-messenger.jpg');
+assert.equal(reachImagery('mercury', { mode: 'procedural', assets: [] }), undefined);
 assert.equal(reachImagery('ceres', { mode: 'enhanced', assets: [] }), undefined);
 
 // Map orientation. Where a named feature sits in each enhanced image (fraction of its width, read by eye) and its
@@ -57,11 +59,13 @@ for (const id of ['earth-day-high', 'moon-day-high', 'io-day-4k', 'venus-radar-s
   'vesta-dawn-clear-filter-grayscale-4k', 'mercury-enhanced-color-4k', 'ceres-dawn-clear-filter-grayscale-4k'])
   assert.equal(reachMapLayout(id), undefined, id + ' is drawn as before');
 assert.equal(reachImagery('dione', { mode: 'basic', assets: [] }).day.layout, undefined, 'bundled maps keep their orientation');
-// Bundled moon maps: centred on longitude 0, read by eye as above. Triton's pole follows its retrograde orbit, so its map
+// Bundled maps: centred on longitude 0, read by eye as above. Triton's pole follows its retrograde orbit, so its map
 // is turned half round about longitude 0.
 const basic = { mode: 'basic', assets: [] };
 for (const [body, features] of Object.entries({
   mimas: [['Herschel', -111.8, 0.19]], phobos: [['Stickney', -49, 0.36]], deimos: [['Swift', 1.8, 0.505]],
+  mercury: [['Caloris', 162.7, 0.95], ['Debussy', 12.5, 0.535], ['Rembrandt', 87.9, 0.745]],
+  callisto: [['Valhalla', -56, 0.345], ['Lofn', -22.3, 0.435]], ganymede: [['Osiris', -166.4, 0.037], ['Tros', -27.3, 0.425]],
   triton: [['Leviathan Patera', 28.5, 0.579], ['Akupara Maculae', 63, 0.675]],
 })) {
   for (const [name, longitude, seen] of features)
@@ -80,7 +84,7 @@ for (const asset of bundledManifest) {
   const shown = asset.assetId.endsWith('-day-basic') && reachImagery(asset.destinationBodyId, basic);
   if (shown) assert.deepEqual([shown.day.url(), shown.day.tileSize], ['/' + asset.localRelativePath, asset.width], asset.assetId);
 }
-for (const id of ['mimas', 'phobos', 'deimos', 'triton'])
+for (const id of ['mercury', 'callisto', 'ganymede', 'mimas', 'phobos', 'deimos', 'triton'])
   assert.ok(bundledManifest.some(a => a.assetId === id + '-day-basic'), id + ' is in the manifest');
 
 console.log('PASS Reach enhanced imagery selects 2K/4K tiers, available alternatives, procedural fallback, and map orientation');
