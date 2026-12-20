@@ -798,6 +798,12 @@ const PHOTOGRAPHIC_ORBIT_RADIANS = 30 * Math.PI / 180;
 const MOON_FLYBY_RATE = 0.025;
 const MIN_SUNLIT_DOT = 0.2; // correct views with less than 60% of the disk visible
 const TARGET_SUNLIT_DOT = 0.6; // 80% of the disk visible
+/**
+ * Middle of the photographed side of a moon that no spacecraft has seen whole, as latitude and longitude in degrees in
+ * the body's own frame. Voyager 2 saw Triton's south and, sharply, only the side facing Neptune. Triton's pole in The
+ * Reach is its southern one (BodyImagery.southUp), so positive latitude here is south on the map.
+ */
+const PHOTOGRAPHED_SIDE: Readonly<Record<string, readonly [number, number]>> = { triton: [35, 0] };
 // Keep the departure endpoint shared with the spacecraft arrival-up prediction.
 const ALIGNMENT = {
   departureDelay: 0, starWeight: 1, otherWeight: 0.3,
@@ -2376,6 +2382,17 @@ export class ReachVoyageDirector {
     this.arrivalSystem.update(this.time.jd + advance / DAY_S, this.time.t + advance);
     const body = this.arrivalSystem.get(stop.id)!;
     const toSun = new Vector3().subVectors(this.arrivalSystem.star.position, body.position).normalize();
+    const photographed = PHOTOGRAPHED_SIDE[stop.id];
+    if (photographed) {
+      const [latitude, longitude] = photographed.map(degrees => degrees * Math.PI / 180);
+      const view = new Vector3(Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude),
+        -Math.cos(latitude) * Math.sin(longitude)).applyQuaternion(body.rotation);
+      // As near to it as the light allows, on the shortest way from the sunlit side.
+      const side = view.clone().addScaledVector(toSun, -view.dot(toSun));
+      if (view.dot(toSun) < TARGET_SUNLIT_DOT && side.lengthSq() > 1e-6) view.copy(toSun).multiplyScalar(TARGET_SUNLIT_DOT)
+        .addScaledVector(side.normalize(), Math.sqrt(1 - TARGET_SUNLIT_DOT ** 2)).normalize();
+      if (view.dot(toSun) >= TARGET_SUNLIT_DOT - 1e-6 && this.moonArrivalClear(stop, view, distance, flightDuration)) return view;
+    }
     if (proposed.dot(toSun) >= MIN_SUNLIT_DOT) return proposed;
 
     // Closest three-quarter direction to the existing composition. An incoming
