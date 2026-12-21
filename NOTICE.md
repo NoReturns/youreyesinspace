@@ -52,7 +52,9 @@ the NASA insignia and name must not be used in a way that implies endorsement.
   Mimas map (PIA17214), Voyager 2 maps of Triton (PIA18668) and of Miranda, Ariel, Umbriel, Titania and Oberon
   (NASA/JPL-Caltech/USGS global mosaics), the New Horizons Charon mosaic (NASA/JHUAPL/SwRI, distributed by the USGS
   Astrogeology Science Center), and MESSENGER's Mercury (PIA15063, NASA/Johns Hopkins University Applied Physics
-  Laboratory/Carnegie Institution of Washington; its image use policy is still to be confirmed before public release).
+  Laboratory/Carnegie Institution of Washington). The
+  [MESSENGER usage statement](https://messenger.jhuapl.edu/Explore/Usage-Statement.html) makes that map available, with
+  credit, for non-commercial educational and public information purposes; it is not covered by the MIT licence.
   Areas the spacecraft did not observe are shown as one plain tone. No NASA, JPL, USGS or mission endorsement is implied.
 
 * `public/textures/reach-earth-clouds-viirs.jpg` (cloud density) and `public/textures/reach-earth-lights-viirs.jpg`
@@ -92,6 +94,47 @@ Loaded at runtime directly from NASA servers; see `src/data/imagery.ts`.
 They are referenced nominatively in the mission planner as well-known fictional vehicles for
 educational comparison with real spacecraft; this project is not affiliated with or endorsed by
 those owners.
+
+## Deep-sky photographs
+
+Cropped, resized to 512 px and JPEG-encoded copies in `public/nebulae/`. The point clouds built from them are visual
+approximations. They keep their own licences and are not relicensed as MIT. No endorsement is implied.
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [ESO](https://www.eso.org/public/outreach/copyright/):
+
+- [Carina Nebula](https://www.eso.org/public/images/eso0905a/): ESO
+- [Eagle Nebula](https://www.eso.org/public/images/eso0926a/): ESO
+- [Dumbbell Nebula](https://www.eso.org/public/images/eso9846a/): ESO
+- [Omega Centauri](https://www.eso.org/public/images/eso0844a/): ESO
+- [Lagoon Nebula](https://www.eso.org/public/images/eso0936a/): ESO
+- [Tarantula Nebula](https://www.eso.org/public/images/eso1023a/): TRAPPIST/E. Jehin/ESO
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [ESA/Hubble](https://esahubble.org/copyright/):
+
+- [SN 1987A](https://esahubble.org/images/potw1142a/): ESA/Hubble & NASA
+- [Orion Nebula](https://esahubble.org/images/heic0601a/): NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA)
+  and the Hubble Space Telescope Orion Treasury Project Team
+- [Crab Nebula](https://esahubble.org/images/heic0515a/): NASA, ESA and Allison Loll/Jeff Hester (Arizona State
+  University). Acknowledgement: Davide De Martin (ESA/Hubble)
+- [Ring Nebula](https://esahubble.org/images/opo9901a/): Hubble Heritage Team (AURA/STScI/NASA/ESA)
+- [Helix Nebula](https://esahubble.org/images/opo0432d/): NASA, ESA, C.R. O'Dell (Vanderbilt University), and M. Meixner,
+  P. McCullough, and G. Bacon (Space Telescope Science Institute)
+- [Pleiades](https://esahubble.org/images/opo0420b/): NASA, ESA and AURA/Caltech
+
+[JPL image use policy](https://www.jpl.nasa.gov/jpl-image-use-policy/):
+
+- [Cassiopeia A](https://science.nasa.gov/photojournal/cassiopeia-a-death-becomes-her/): NASA/JPL-Caltech/STScI/CXC/SAO, PIA03519
+
+## V18 encounters and finale
+
+- Didymos and Dimorphos are sculpted meshes fitted to the DART shape models in the
+  [NASA Planetary Data System](https://pds-smallbodies.astro.umd.edu/). The Hyperion, Chariklo and 3I/ATLAS bodies are our own
+  geometry, made from published measurements.
+- Twenty-six galaxies take their sky positions from [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- The finale's microwave sky is derived from the WMAP nine-year data published by
+  [NASA LAMBDA](https://lambda.gsfc.nasa.gov/), which places no restrictions on use. The cosmic web is this project's own
+  simulation. Neither is an endorsement by NASA or the WMAP science team.
 
 ## V9 photographic encounters (existing assets)
 
@@ -176,10 +219,11 @@ have object-specific coverage and uncertainty.
 [JPL data use](https://ssd.jpl.nasa.gov/faq.html) /
 [Horizons documentation](https://ssd.jpl.nasa.gov/horizons/manual.html).
 
-## Stage 4G isolated ephemeris
+## Ephemeris pack, 2020 to 2050
 
-Local developer builds can evaluate geometric positions from NASA/JPL NAIF
-SPK coefficients and NASA/JPL Solar System Dynamics Horizons states. See
-the Stage 4G source lock for individual kernels and source URLs. The Reach
-coefficient pack has a separate internal format and is supplied for local
-review pending clearance for redistribution of the derived data.
+The voyage evaluates geometric positions from `reach-kernel/`, a pack produced by The Reach. It is a modified derivative and not
+an official NASA, JPL or NAIF product. The planets, Sun and moons use position coefficients clipped from the JPL solutions
+DE440s, MAR099s, JUP365, SAT441, URA111L, NEP097 and PLU060, distributed by the
+[Navigation and Ancillary Information Facility](https://naif.jpl.nasa.gov/naif/rules.html) (NAIF). The small bodies are refitted
+from [JPL Horizons](https://ssd.jpl.nasa.gov/faq.html) files. `PROVENANCE.txt` beside the pack lists the changes and the source
+hashes. Credit: NASA/JPL-Caltech. The pack is not part of the source repository.

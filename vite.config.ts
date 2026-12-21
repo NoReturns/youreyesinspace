@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
@@ -9,17 +10,28 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 const BUILD_ID = process.env.BUILD_ID ?? Date.now().toString(36);
 const reachPackage = process.env.REACH_PACKAGE === '1';
 const kernelInput = process.env.REACH_KERNEL_INPUT;
-// Private owner build only. The redistributable package prohibition below still applies.
+// The public release may carry one ephemeris pack: the labelled one recorded in scripts/reach-ephemeris/public-pack.json.
+const publicEphemeris = reachPackage && process.env.REACH_PUBLIC_EPHEMERIS === '1';
+const kernelFiles = ['index.json', 'positions.bin', ...(publicEphemeris ? ['PROVENANCE.txt'] : [])];
+if (publicEphemeris) {
+  const { files } = JSON.parse(readFileSync(resolve('scripts/reach-ephemeris/public-pack.json'), 'utf8')) as { files: Record<string, string> };
+  for (const name of kernelFiles) {
+    if (!kernelInput || createHash('sha256').update(readFileSync(resolve(kernelInput, name))).digest('hex') !== files[name]) {
+      throw new Error(`Reach release packaging accepts only the ephemeris pack in public-pack.json: ${name} differs`);
+    }
+  }
+}
+// The V17.1 and V18 voyage: private local builds, and the public release with the pack above.
 const local171 = process.env.VITE_REACH_LOCAL_171 === '1';
 const longEphemeris = local171 || process.env.VITE_REACH_LONG_EPHEMERIS === '1';
-if (local171 && (reachPackage || !kernelInput || Object.keys(process.env).some(
+if (local171 && ((reachPackage && !publicEphemeris) || !kernelInput || Object.keys(process.env).some(
   name => name.startsWith('VITE_REACH_') && name !== 'VITE_REACH_LOCAL_171'))) {
   throw new Error('Local V17.1 requires a private kernel and no pilot or redistribution flags');
 }
 if (process.env.VITE_REACH_AUDIT02_DH === '1' && !longEphemeris) {
   throw new Error('Audit 02 D-H requires the isolated long-ephemeris build');
 }
-if (reachPackage && (longEphemeris || kernelInput)) {
+if (reachPackage && !(publicEphemeris && local171) && (longEphemeris || kernelInput)) {
   throw new Error('Reach release packaging cannot use local ephemeris coefficients');
 }
 if (!local171 && longEphemeris && (process.env.VITE_REACH_ASTRONOMICAL_PILOT !== '1' || !kernelInput)) {
@@ -53,7 +65,7 @@ export default defineConfig({
       if (longEphemeris && kernelInput) {
         const kernelDir = resolve(reachOutputDir, 'reach-kernel');
         mkdirSync(kernelDir, { recursive: true });
-        for (const name of ['index.json', 'positions.bin']) {
+        for (const name of kernelFiles) {
           copyFileSync(resolve(kernelInput, name), resolve(kernelDir, name));
         }
       }

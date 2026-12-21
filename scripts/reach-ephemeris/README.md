@@ -3,8 +3,8 @@
 A clean checkout builds the ordinary Reach package with `npm ci`, then
 `REACH_PACKAGE=1` and `npm run build`. Leave all `VITE_REACH_*` pilot flags
 and `REACH_KERNEL_INPUT` unset. The standard output is `dist`. A build with
-the long ephemeris requires an isolated output directory and cannot use
-`REACH_PACKAGE=1`. The standard runtime follows the V17 route and journey key.
+the long ephemeris requires an isolated output directory. `REACH_PACKAGE=1` refuses
+it, except for the public pack below. The standard runtime follows the V17 route and journey key.
 
 To reproduce the isolated provider, use Python 3.12 or later, NumPy,
 `jplephem==2.23` and `spiceypy==8.0.1` in a local environment. Use separate
@@ -34,6 +34,15 @@ different NumPy and platform builds is unverified. The archive is required
 if a new Horizons query no longer returns the pinned SPK. For playback use
 the isolated development host and profile, with its astronomical origin
 and pilot parameter. The browser has no runtime Python or network dependency.
+
+## Public pack
+
+`prepare-public-pack.mjs <kernel folder> <new folder>` writes the pack for the public package: the same coefficients, with
+The Reach named as producer in every track label and in `PROVENANCE.txt`, as the
+[NAIF rules](https://naif.jpl.nasa.gov/naif/rules.html) ask of a modified kernel. `public-pack.json` records its hashes.
+A release build accepts that pack and no other, with `REACH_PACKAGE=1`, `REACH_PUBLIC_EPHEMERIS=1`,
+`VITE_REACH_LOCAL_171=1` and `REACH_KERNEL_INPUT`. Its `clearance` field stays `unresolved`, and the package must not be
+published, until NAIF confirms or the pack is rebuilt from other sources.
 
 Keep raw SPKs, downloaded responses, generated index and coefficients,
 and the isolated web output outside source and public assets. See
