@@ -9,7 +9,7 @@ import { reachTimingDraw } from './ReachTimingSeed';
 import type { DurationRange } from './ReachTiming';
 import { REACH_V18_INTEGRATION_CANDIDATE, REACH_V18_PRODUCTION_SUCCESSOR } from './ReachV18IntegrationGate';
 import type { CosmicScaleFinaleConfig } from './cosmicScale/ReachCosmicScaleFinale';
-import { recipeKey, recipeRevision, selectRecipe, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
+import { recipeKey, recipeRevision, selectRecipe, V171_PRODUCTION_CHANNEL, type RecipeChannel, type TimingRecipe } from './ReachRecipeRevisions';
 export type { TimingRecipe } from './ReachRecipeRevisions';
 
 // Each batch build saves under its own names, so it can never read or replace another build's journey.
@@ -227,8 +227,10 @@ export function productionSuccessorPlannerTiming(): ReachExpeditionTiming {
   const authored = Object.keys(destinations).filter(id => timer.selectRecipe(id)).length;
   if (selected.size !== authored) throw new Error('Production successor recipe inventory mismatch');
   for (const key of selected) approvals.add(key);
-  // A V17.1 journey may resume while holding one of that release's endpoints. New visits never select them.
+  // A V17.1 journey may resume while holding one of that release's endpoints.
   for (const key of localEndpoints) approvals.add(key);
+  // V18 Local RC1 to RC3 held revision 1 where V17.1 used a later one (RECIPE-01). Their journeys may still resume.
+  for (const key of localEndpoints) approvals.add(key.slice(0, key.lastIndexOf('@')) + '@1');
   return timer;
 }
 
@@ -236,7 +238,7 @@ export function productionSuccessorPlannerTiming(): ReachExpeditionTiming {
 export function localProductionTiming(): ReachExpeditionTiming {
   if (REACH_V18_INTEGRATION_CANDIDATE) return integrationPlannerTiming();
   if (REACH_V18_PRODUCTION_SUCCESSOR) return productionSuccessorPlannerTiming();
-  const timer = new ReachExpeditionTiming('screensaver', undefined, 'candidate-04c-25');
+  const timer = new ReachExpeditionTiming('screensaver', undefined, V171_PRODUCTION_CHANNEL);
   const selected = new Set<string>();
   for (const id of Object.keys(destinations)) {
     const recipe = timer.selectRecipe(id);

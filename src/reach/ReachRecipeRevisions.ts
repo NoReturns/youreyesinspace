@@ -40,7 +40,7 @@ const REACH_V18_SUCCESSOR_RUNTIME: boolean = REACH_V18_INTEGRATION_CANDIDATE || 
 const REACH_V18_INTEGRATION_COMA: boolean =
   typeof __REACH_V18_INTEGRATION_COMA__ !== 'undefined' && __REACH_V18_INTEGRATION_COMA__;
 const V18_BATCH_RECIPE_IDS = ['l-v18-trappist1', 'l-v18-wd1856', 'l-v18-kepler16', 'hyperion', 'didymos', 'chariklo', 'atlas3i'] as const;
-/** The revision every production visit of these recipes uses. */
+/** The revision every production visit of these recipes uses. Every other recipe keeps its V17.1 production revision. */
 export const PRODUCTION_SUCCESSOR_ACCEPTED: Readonly<Record<string, number>> = REACH_V18_PRODUCTION_SUCCESSOR
   ? Object.freeze({
     'l-v14-bootes': 3,
@@ -770,6 +770,9 @@ const CHANNELS: Record<RecipeChannel, Readonly<Record<string, number>>> = {
 };
 export const RECIPE_CHANNELS: readonly RecipeChannel[] = Object.freeze(Object.keys(CHANNELS) as RecipeChannel[]);
 
+/** The channel V17.1 Local RC3 shipped with, which V18 continues (PRODUCTION-RECIPE-POLICY, category A). */
+export const V171_PRODUCTION_CHANNEL = 'candidate-04c-25' satisfies RecipeChannel;
+
 /** Preferred executable revision for a new visit on the integration-candidate planner. */
 export function integrationPreferredTimingRecipe(destinationId: string): TimingRecipe | undefined {
   if (!REACH_V18_INTEGRATION_CANDIDATE) return undefined;
@@ -792,8 +795,8 @@ export function integrationPreferredTimingRecipe(destinationId: string): TimingR
 export function selectRecipe(destinationId: string, channel: RecipeChannel = 'accepted'): RecipeRevision | undefined {
   if (REACH_V18_PRODUCTION_SUCCESSOR && channel === 'accepted') {
     const recipeId = recipeIdFor(destinationId);
-    const pinned = recipeId === undefined ? undefined : PRODUCTION_SUCCESSOR_ACCEPTED[recipeId];
-    if (pinned !== undefined) return registry.get(recipeId!)?.get(pinned);
+    return recipeId === undefined ? undefined : registry.get(recipeId)?.get(
+      PRODUCTION_SUCCESSOR_ACCEPTED[recipeId] ?? CHANNELS[V171_PRODUCTION_CHANNEL][recipeId] ?? 1);
   }
   if (REACH_V18_INTEGRATION_CANDIDATE && channel === 'integration-candidate-planner') {
     const preferred = integrationPreferredTimingRecipe(destinationId);
