@@ -21,6 +21,7 @@ import beltFrag from './belt.frag?raw';
 import galaxyCloudVert from './galaxycloud.vert?raw';
 import nebulaCloudVert from './nebulacloud.vert?raw';
 import galaxyVert from './galaxy.vert?raw';
+import galaxyCylindricalVert from './galaxy-cylindrical.vert?raw';
 import galaxyFrag from './galaxy.frag?raw';
 import tileVert from './tile.vert?raw';
 import tileFrag from './tile.frag?raw';
@@ -58,6 +59,7 @@ export const Shaders = {
   galaxyCloudVert,
   nebulaCloudVert,
   galaxyVert,
+  galaxyCylindricalVert,
   galaxyFrag,
   beamVert,
   beamFrag,

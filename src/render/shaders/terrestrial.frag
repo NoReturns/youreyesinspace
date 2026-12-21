@@ -2,7 +2,7 @@
 
 uniform mat4 modelMatrix;
 uniform float uSeed;
-uniform float uTime;
+uniform float uLavaPhase; // lava shimmer phase, radians in [0, 2pi) (AnimationClock.cyclePhase)
 uniform vec3 uOcean;
 uniform vec3 uLandLow;
 uniform vec3 uLandMid;
@@ -16,6 +16,7 @@ uniform float uCityLights;
 uniform float uVolcanic;
 uniform float uVariation;
 uniform float uIrregular;
+uniform float uPlain;        // 1 => one even tone (landMid), no relief or invented detail
 uniform vec3 uAtmColor;
 uniform float uAtmDensity;
 uniform vec3 uSunsetColor;
@@ -48,13 +49,14 @@ void main() {
   vec3 Ngeo = normalize(vWorldNormal);
 
   // --- height & normal perturbation ---
-  float h = heightAt(p);
+  bool plain = uPlain > 0.5;
+  float h = plain ? 0.5 : heightAt(p);
   vec3 T = normalize(cross(abs(p.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), p));
   vec3 B = cross(p, T);
   // scale epsilon with screen-space derivative so bump detail doesn't alias at distance
   float eps = clamp(length(fwidth(p)) * 1.5, 0.0015, 0.03);
-  float hT = heightAt(normalize(p + T * eps));
-  float hB = heightAt(normalize(p + B * eps));
+  float hT = plain ? h : heightAt(normalize(p + T * eps));
+  float hB = plain ? h : heightAt(normalize(p + B * eps));
   float bumpScale = 0.02 / eps;
   // small bodies: regolith-softened relief — the mesh already carries the big shape
   if (uIrregular > 0.0) bumpScale *= mix(1.0, 0.4, uIrregular);
@@ -71,7 +73,9 @@ void main() {
   // --- albedo ---
   vec3 albedo;
   float variation = fbm(p * 1.3 + uSeed * 2.7, 3) * uVariation;
-  if (ocean) {
+  if (plain) {
+    albedo = uLandMid;
+  } else if (ocean) {
     float depth = clamp((uSeaLevel - h) / max(uSeaLevel, 0.01), 0.0, 1.0);
     albedo = mix(uOcean * 1.6, uOcean * 0.55, smoothstep(0.0, 0.5, depth));
     // shallow shelf tint
@@ -175,7 +179,7 @@ void main() {
   }
 
   if (lavaGlow > 0.0) {
-    color += vec3(1.0, 0.35, 0.05) * lavaGlow * (0.6 + 0.4 * sin(uTime * 0.7 + h * 40.0));
+    color += vec3(1.0, 0.35, 0.05) * lavaGlow * (0.6 + 0.4 * sin(uLavaPhase + h * 40.0));
   }
 
   gl_FragColor = vec4(color * uAlpha, 1.0);

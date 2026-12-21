@@ -1,3 +1,6 @@
+import type { IrregularShapeId } from '../render/irregular/shapes';
+import type { SmallBodyId } from '../render/smallbody/skins';
+
 export type BodyType = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'comet' | 'barycenter' | 'spacecraft' | 'blackhole' | 'pulsar';
 
 /**
@@ -53,6 +56,12 @@ export interface LagrangeFix {
   point: 'L1' | 'L2';
   /** distance from the parent, km */
   distance: number;
+  /**
+   * Real orbit around the point: position from the parent's centre, km, as a Fourier series in the rotating frame
+   * (x away from the star, y along the parent's motion, z ecliptic north). Each row is [x, y, z], in the order
+   * constant, cos, sin, cos 2, sin 2. Replaces `distance` as the position.
+   */
+  halo?: { epoch: number; period: number; terms: readonly (readonly [number, number, number])[] };
 }
 
 /**
@@ -97,6 +106,8 @@ export type Appearance =
       volcanic?: boolean;
       /** large-scale colour variation strength */
       variation?: number;
+      /** One even tone (landMid) with no relief or generated detail: for bodies with no surface map at all */
+      plain?: boolean;
     }
   | {
       kind: 'gas';
@@ -109,6 +120,11 @@ export type Appearance =
       /** Great-red-spot style storm: [lat deg, lon deg, size, r,g,b] */
       storm?: [number, number, number, number, number, number];
       hazeColor?: [number, number, number];
+      /**
+       * A hazy ice giant: faint bands in `bands` (dark, light), with a paler pole and thin bright clouds, each 0..1.
+       * Colours are used as given, without the contrast applied to the other procedural gas planets.
+       */
+      iceGiant?: { pole: number; clouds: number };
     }
   | {
       kind: 'star';
@@ -172,6 +188,16 @@ export interface Atmosphere {
   density: number;
   /** night-side glow (aurora-ish) */
   sunsetColor?: [number, number, number];
+  /** The cloud deck hides the ground, so the drawn air starts at the cloud tops */
+  aboveClouds?: boolean;
+  /** Brightness of the drawn air, where it should differ from `density` (default 1); 0 draws no air beyond the disc */
+  glow?: number;
+  /** How quickly the air thins across the shell (default 3.5) */
+  falloff?: number;
+  /** Extra brightness when the Sun is behind the air (default 0.6) */
+  forward?: number;
+  /** A separate thin haze layer; altitude and half thickness are fractions of the shell */
+  detached?: { altitude: number; thickness: number; color: [number, number, number] };
 }
 
 export interface Clouds {
@@ -183,6 +209,8 @@ export interface Clouds {
   /** relative rotation speed vs planet (1 = locked) */
   speed: number;
   opacity: number;
+  /** Brightening toward the sunlit edge (default 0.25) */
+  limb?: number;
 }
 
 export interface Rings {
@@ -196,6 +224,10 @@ export interface Rings {
 }
 
 export interface BodyData {
+  /** Authored solid geometry. Without it the body is drawn as a spheroid. */
+  shape?: IrregularShapeId;
+  /** Solid geometry prepared beforehand and read from a file on the way to the body. */
+  small?: SmallBodyId;
   id: string;
   name: string;
   type: BodyType;

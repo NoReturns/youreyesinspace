@@ -96,17 +96,20 @@ export class Overlay {
     blackHoles: NamedStarScreen[] = [],
     landmarks: LandmarkScreen[] = [],
     pin: SurfacePinScreen | null = null,
+    projectPoint?: (relative: Vector3) => Vector3,
   ): ScreenItem[] {
     const ctx = this.ctx;
     const W = this.width, H = this.height;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     this.items.length = 0;
+    const project = (relative: Vector3): Vector3 =>
+      projectPoint ? projectPoint(relative) : relative.project(camera);
 
     // Project all bodies
     const byId = new Map<string, ScreenItem>();
     for (const v of views) {
-      _v.copy(v.relPos).project(camera);
+      project(_v.copy(v.relPos));
       const inFront = _v.z < 1 && _v.z > -1;
       const x = (_v.x * 0.5 + 0.5) * W;
       const y = (-_v.y * 0.5 + 0.5) * H;
@@ -147,7 +150,7 @@ export class Overlay {
         if (!this.showStarNames && !s.landmark) continue;
         if (selectedStar && selectedStar.kind === 'star' && selectedStar.name === s.name) continue;
         if (occluders.length && occluded(s.dir)) continue;
-        _v.copy(s.dir).multiplyScalar(1e11).project(camera);
+        project(_v.copy(s.dir).multiplyScalar(1e11));
         if (_v.z > 1 || _v.z < -1) continue;
         const x = (_v.x * 0.5 + 0.5) * W;
         const y = (-_v.y * 0.5 + 0.5) * H;
@@ -183,7 +186,7 @@ export class Overlay {
       for (const s of namedGalaxies) {
         if (selectedStar && selectedStar.kind === 'galaxy' && selectedStar.name === s.name) continue;
         if (occluders.length && occluded(s.dir)) continue;
-        _v.copy(s.dir).multiplyScalar(1e11).project(camera);
+        project(_v.copy(s.dir).multiplyScalar(1e11));
         if (_v.z > 1 || _v.z < -1) continue;
         const x = (_v.x * 0.5 + 0.5) * W;
         const y = (-_v.y * 0.5 + 0.5) * H;
@@ -201,7 +204,7 @@ export class Overlay {
       for (const s of landmarks) {
         if (selectedStar && selectedStar.kind === 'landmark' && selectedStar.name === s.name) continue;
         if (occluders.length && occluded(s.dir)) continue;
-        _v.copy(s.dir).multiplyScalar(1e11).project(camera);
+        project(_v.copy(s.dir).multiplyScalar(1e11));
         if (_v.z > 1 || _v.z < -1) continue;
         const x = (_v.x * 0.5 + 0.5) * W;
         const y = (-_v.y * 0.5 + 0.5) * H;
@@ -241,7 +244,7 @@ export class Overlay {
       for (const s of blackHoles) {
         if (selectedStar && selectedStar.name === s.name) continue;
         if (occluders.length && occluded(s.dir)) continue;
-        _v.copy(s.dir).multiplyScalar(1e11).project(camera);
+        project(_v.copy(s.dir).multiplyScalar(1e11));
         if (_v.z > 1 || _v.z < -1) continue;
         const x = (_v.x * 0.5 + 0.5) * W;
         const y = (-_v.y * 0.5 + 0.5) * H;
@@ -264,7 +267,7 @@ export class Overlay {
 
     // Selected catalogue star / galaxy: reticle + name
     if (selectedStar) {
-      _v.copy(selectedStar.dir).multiplyScalar(1e11).project(camera);
+      project(_v.copy(selectedStar.dir).multiplyScalar(1e11));
       if (_v.z < 1 && _v.z > -1) {
         const x = (_v.x * 0.5 + 0.5) * W;
         const y = (-_v.y * 0.5 + 0.5) * H;
@@ -383,7 +386,7 @@ export class Overlay {
 
     // Tour surface pin: a dot on the feature, a leader line and the feature's name
     if (pin) {
-      _v.copy(pin.dir).project(camera);
+      project(_v.copy(pin.dir));
       if (_v.z < 1 && _v.z > -1) {
         const x = (_v.x * 0.5 + 0.5) * W;
         const y = (-_v.y * 0.5 + 0.5) * H;

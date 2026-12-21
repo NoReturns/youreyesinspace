@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, Scene, ShaderMaterial, Vector3, Vector4,
+  AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, Scene, ShaderMaterial, Vector2, Vector3, Vector4,
   type PerspectiveCamera,
 } from 'three';
 import { SKY_RADIUS_KM } from '../core/constants';
@@ -59,6 +59,7 @@ export class ProcStarPoints {
           uCamPc: { value: new Vector3() },
           uPixelRatio: { value: 1 },
           uSkyRadius: { value: SKY_RADIUS_KM },
+          uReachBinaryRange: { value: new Vector2() },
           uHideIndex: { value: -1 },
           uMagLimit: { value: 8.5 },
           uSoftness: { value: 0.0 },
@@ -77,6 +78,10 @@ export class ProcStarPoints {
   }
 
   setVisible(v: boolean): void { for (const t of this.views) t.points.visible = v; }
+
+  setReachBinaryRange(distancePc: number, radiusPc: number): void {
+    for (const view of this.views) view.mat.uniforms.uReachBinaryRange.value.set(distancePc, radiusPc);
+  }
 
   /** Tint every generated star green (debug / "what is real?" view) */
   setHighlight(on: boolean): void { for (const t of this.views) t.mat.uniforms.uTint.value.w = on ? 0.85 : 0; }

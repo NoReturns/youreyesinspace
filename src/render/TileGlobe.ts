@@ -1,16 +1,18 @@
 import {
   BufferAttribute, BufferGeometry, Frustum, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Sphere, SRGBColorSpace,
-  Texture, TextureLoader, Vector3, type Camera, type IUniform,
+  Texture, TextureLoader, Vector3, Vector4, type Camera, type IUniform,
 } from 'three';
 import type { CelestialBody } from '../core/CelestialBody';
 import type { BodyImagery, TileProvider } from '../data/imagery';
 import { DEG } from '../core/constants';
 import { Shaders } from './shaders';
+import type { EarthLook } from './earth/EarthLook';
 
 type Uniforms = Record<string, IUniform>;
 type TexStatus = 'idle' | 'queued' | 'loading' | 'ready' | 'error';
 
 interface TexSlot {
+  usedFallback?: boolean;
   status: TexStatus;
   tex: Texture | null;
 }
@@ -81,6 +83,7 @@ class TileLoader {
         tex.anisotropy = this.maxAnisotropy;
         tex.needsUpdate = true;
         slot.tex = tex;
+        slot.usedFallback = url !== job.url;
         slot.status = 'ready';
         this.textureCount++;
       },
@@ -204,8 +207,8 @@ class TileNode {
 const _q = new Quaternion();
 const _camLocal = new Vector3();
 const _p = new Vector3();
+const _n = new Vector3();
 const _m4 = new Matrix4();
-const _frustum = new Frustum();
 const _sphere = new Sphere();
 
 /**
@@ -218,6 +221,13 @@ export class TileGlobe {
   active = false;
   /** Tiles drawn last frame */
   drawn = 0;
+
+  /** Reach full maps have a single root. Credit the texture that actually loaded. */
+  get credit(): string {
+    const surface = this.imagery.day.fullMap && this.roots[0]?.day.usedFallback
+      ? this.imagery.fallbackCredit ?? this.imagery.credit : this.imagery.credit;
+    return surface + (this.look?.credit ?? '');
+  }
 
   private readonly roots: TileNode[] = [];
   private readonly Re: number;
@@ -234,6 +244,7 @@ export class TileGlobe {
     lit: Uniforms,
     extra: { atmColor: Vector3; atmDensity: number; sunsetColor: Vector3 },
     maxAnisotropy: number,
+    private readonly look: EarthLook | null = null,
   ) {
     tileLoader.maxAnisotropy = Math.max(tileLoader.maxAnisotropy, maxAnisotropy);
     this.Re = body.equatorialRadius;
@@ -268,6 +279,11 @@ export class TileGlobe {
     const lat = latDeg * DEG;
     const lon = lonDeg * DEG;
     const sl = Math.sin(lat), cl = Math.cos(lat);
+    const axes = this.imagery.axesKm;
+    if (axes) {   // planetocentric coordinates on a three-axis ellipsoid
+      out.set(cl * Math.cos(lon), sl, -cl * Math.sin(lon));
+      return out.multiplyScalar(1 / Math.hypot(out.x / axes[0], out.y / axes[2], out.z / axes[1]));
+    }
     const N = this.Re / Math.sqrt(1 - this.e2 * sl * sl);
     return out.set(N * cl * Math.cos(lon), N * (1 - this.e2) * sl, -N * cl * Math.sin(lon));
   }
@@ -276,7 +292,8 @@ export class TileGlobe {
    * Per-frame LOD selection. `camPos` is the absolute camera position; the body's own
    * `position`/`rotation` are used to move into the body frame in double precision.
    */
-  update(camPos: Vector3, camera: Camera, pxPerRad: number): void {
+  update(camPos: Vector3, camera: Camera, pxPerRad: number,
+    sectorCameras?: readonly Camera[]): void {
     this.frame++;
     const now = performance.now();
     const b = this.body;
@@ -287,8 +304,10 @@ export class TileGlobe {
     const camLon = Math.atan2(-_camLocal.z, _camLocal.x) / DEG;
     const horizon = Math.acos(Math.min(1, this.Re / Math.max(camDist, this.Re))) / DEG;
 
-    _m4.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix);
-    _frustum.setFromProjectionMatrix(_m4);
+    const frustums = (sectorCameras ?? [camera]).map(source => {
+      _m4.copy(source.matrixWorld).invert().premultiply(source.projectionMatrix);
+      return new Frustum().setFromProjectionMatrix(_m4);
+    });
 
     this.active = this.roots.every((r) => r.day.status === 'ready');
 
@@ -309,7 +328,7 @@ export class TileGlobe {
       _p.copy(n.center).applyQuaternion(b.rotation).add(b.position).sub(camPos);
       _sphere.center.copy(_p);
       _sphere.radius = n.boundRadius;
-      if (!_frustum.intersectsSphere(_sphere)) return;
+      if (!frustums.some(frustum => frustum.intersectsSphere(_sphere))) return;
 
       // --- LOD: screen size of one texel at the nearest point of the patch
       this.surfacePoint(lat, lon, _p);
@@ -340,6 +359,9 @@ export class TileGlobe {
       const u = n.material!.uniforms;
       u.uDay.value = daySrc.day.tex;
       mapInto(n, daySrc, u.uDayMap.value as Vector3);
+      const layout = daySrc.day.usedFallback ? undefined : this.imagery.day.layout;
+      (u.uDayLayout.value as Vector4).set(layout ? 1 : 0, (layout?.centerLongitude ?? 0) / 360,
+        (layout?.badEdgeDegrees ?? 0) / 360, (layout?.seamBalanceDegrees ?? 0) / 360);
       const nightSrc = this.imagery.night ? n.source('night') : null;
       if (nightSrc) {
         u.uNight.value = nightSrc.night.tex;
@@ -396,7 +418,7 @@ export class TileGlobe {
   /** Grid patch on the ellipsoid, positions relative to the patch centre (body frame). */
   private buildMesh(n: TileNode): Mesh {
     const extent = Math.max(n.cLon1 - n.cLon0, n.cLat1 - n.cLat0);
-    const seg = this.imagery.day.fullMap ? 96 : Math.min(48, Math.max(12, Math.ceil(extent / 3)));
+    const seg = this.look ? this.look.segments : this.imagery.day.fullMap ? 96 : Math.min(48, Math.max(12, Math.ceil(extent / 3)));
     const verts = (seg + 1) * (seg + 1);
     const pos = new Float32Array(verts * 3);
     const nor = new Float32Array(verts * 3);
@@ -408,12 +430,16 @@ export class TileGlobe {
       const lat = n.cLat0 + (latSpan * i) / seg;
       for (let j = 0; j <= seg; j++, k++) {
         const lon = n.cLon0 + (lonSpan * j) / seg;
-        this.surfacePoint(lat, lon, _p).sub(n.center);
-        pos[k * 3] = _p.x; pos[k * 3 + 1] = _p.y; pos[k * 3 + 2] = _p.z;
+        this.surfacePoint(lat, lon, _p);
         const cl = Math.cos(lat * DEG);
         nor[k * 3] = cl * Math.cos(lon * DEG); nor[k * 3 + 1] = Math.sin(lat * DEG); nor[k * 3 + 2] = -cl * Math.sin(lon * DEG);
+        const axes = this.imagery.axesKm;
+        if (axes) _n.set(_p.x / axes[0] ** 2, _p.y / axes[2] ** 2, _p.z / axes[1] ** 2).normalize().toArray(nor, k * 3);
+        _p.sub(n.center);
+        pos[k * 3] = _p.x; pos[k * 3 + 1] = _p.y; pos[k * 3 + 2] = _p.z;
         uv[k * 2] = this.imagery.day.fullMap ? (lon + 180) / 360 : (lon - n.lon0) / n.span;
         uv[k * 2 + 1] = this.imagery.day.fullMap ? (lat + 90) / 180 : (lat - (n.latTop - n.span)) / n.span;
+        if (this.imagery.southUp) { uv[k * 2] = 1 - uv[k * 2]; uv[k * 2 + 1] = 1 - uv[k * 2 + 1]; }
       }
     }
     const idx = new Uint16Array(seg * seg * 6);
@@ -433,11 +459,13 @@ export class TileGlobe {
 
     const mat = new ShaderMaterial({
       vertexShader: Shaders.tileVert,
-      fragmentShader: Shaders.tileFrag,
+      fragmentShader: this.look?.surfaceShader ?? Shaders.tileFrag,
       uniforms: {
         ...this.baseUniforms,
+        ...this.look?.uniforms,
         uDay: { value: null },
         uDayMap: { value: new Vector3(0, 0, 1) },
+        uDayLayout: { value: new Vector4() },
         uNight: { value: null },
         uNightMap: { value: new Vector3(0, 0, 1) },
         uHasNight: { value: 0 },

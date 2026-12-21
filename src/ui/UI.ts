@@ -1,4 +1,11 @@
+import { isReachBodyEncounter } from '../reach/ReachV18Registry';
+import { isReachV17Encounter, REACH_V17_INFO, reachV17Label } from '../reach/ReachV17';
+import { REACH_MAINTENANCE_CARDS } from '../reach/ReachLegacyMaintenance';
+import { REACH_CATALOG_EARTH_DISTANCES, reachSolarEarthDistance } from '../reach/ReachEarthDistance';
 import type { CelestialBody } from '../core/CelestialBody';
+import { REACH_ENCOUNTER_IMAGES, type ReachEncounterImage, type ReachEncounterImageId } from '../reach/ReachEncounterImages';
+import type { ReachInfoPlacement } from '../reach/ReachInfoCard';
+import { reachSn1885Band, reachSn1993jEpoch, SN1993J_EPOCHS } from '../reach/ReachV13Stage2';
 import { MissionPanel, type MissionPanelHost } from './MissionPanel';
 import { TourPanel } from './TourPanel';
 import type { TourPlayer } from '../core/TourPlayer';
@@ -11,9 +18,14 @@ import type { CameraController } from '../camera/CameraController';
 import type { StarPoints } from '../render/StarPoints';
 import type { GalaxySprites } from '../render/GalaxySprites';
 import type { LandmarkSprites } from '../render/LandmarkSprites';
+import { REACH_DEVELOPER_INFO, type ReachDeveloperEncounter } from '../reach/ReachStage1';
+import { fireworksCue } from '../reach/ReachV12Stage4';
+import { reachV14FlareCue, reachV14KilonovaCue } from '../reach/ReachV14Stage4';
+import { LANDMARK_IMAGES } from '../data/landmarkImages';
 import { LANDMARK_KIND_LABEL } from '../data/landmarks';
+import { starCardMetadata } from '../data/StarCatalog';
 import { AU_KM, LIGHT_YEAR_KM, PARSEC_KM, RAD } from '../core/constants';
-import { LUM_CLASS_DESC, SUN_MASS_KG } from '../astro/stellar';
+import { SUN_MASS_KG } from '../astro/stellar';
 import { GALAXY_TYPE_LABEL } from '../galaxy/GalaxyModel';
 import { catalogIndexOf, type StarId } from '../core/Universe';
 import type { Settings } from './Settings';
@@ -116,6 +128,14 @@ const SETTING_DEFS: SettingDef[] = [
 ];
 
 /** Info-grid rows → HTML; labels and plain-text values are run through the dictionary */
+type ReachScientificDistanceRows = readonly (readonly [string, string])[];
+type ReachCardDistance = string | ReachScientificDistanceRows;
+
+function reachDistanceRows(distance?: ReachCardDistance): [string, string][] {
+  if (typeof distance === 'string') return [['Distance from Earth', distance]];
+  return distance?.map(([label, value]) => [label, value]) ?? [];
+}
+
 function rowsHtml(rows: Array<[string, string] | 'sep'>): string {
   return rows
     .map((r) => (r === 'sep' ? '<div class="sep"></div>' : `<dt>${_(r[0])}</dt><dd>${_(r[1])}</dd>`))
@@ -143,6 +163,10 @@ export class UI {
   readonly missionPanel: MissionPanel;
   readonly tourPanel: TourPanel;
   private lastInfoUpdate = 0;
+  private reachInfoId: string | null = null;
+  private earthLocator: HTMLDivElement | null = null;
+  private reachInfoHeight = 0;
+  private reachInfoAvailableHeight = 0;
   private toastTimer = 0;
   private searchIndex = -1;
   private fpsAcc = 0;
@@ -168,6 +192,119 @@ export class UI {
     if (window.matchMedia('(max-width: 700px)').matches) this.info.classList.add('collapsed');
     $('info-expand').addEventListener('click', () => this.info.classList.toggle('collapsed'));
     $('info-close').addEventListener('click', () => { host.select(null); host.selectStar(null); host.selectGalaxy(null); host.selectLandmark(null); });
+  }
+
+  enableReachInfo(): void {
+    this.info.classList.remove('collapsed');
+    document.body.appendChild(this.info);
+    // Track the untransformed border box after content reflow or a width change.
+    new ResizeObserver(([entry]) => {
+      this.reachInfoHeight = entry.borderBoxSize[0].blockSize;
+      this.scaleReachInfo();
+    }).observe(this.info, { box: 'border-box' });
+  }
+
+  private scaleReachInfo(): void {
+    if (this.reachInfoHeight > 0)
+      this.info.style.setProperty('--reach-card-scale',
+        String(Math.min(1, this.reachInfoAvailableHeight / this.reachInfoHeight)));
+  }
+
+  updateReachInfo(body: CelestialBody | null, starId: StarId | null,
+    placement: ReachInfoPlacement | null, opacity: number, landmarkIndex: number | null = null,
+    galaxyIndex: number | null = null, encounterImage?: ReachEncounterImageId, stage1?: ReachDeveloperEncounter,
+    encounterProgress = 0, reachStopId?: string, legacyMaintenance = false,
+    earthLocator?: { x: number; y: number; z: number }, scientificDistances?: ReachScientificDistanceRows,
+    solarRanges = false, motionRow?: readonly [string, string], artisticText?: string, compact = false): void {
+    const id = galaxyIndex !== null ? `galaxy:g${galaxyIndex}` : landmarkIndex === null ? starId ?? body?.id ?? null
+      : this.host.universe.landmarks[landmarkIndex]?.def.id ?? null;
+    const earthOpacity = id === 'galaxy:g0' && placement && earthLocator && Math.abs(earthLocator.z) <= 1
+      ? opacity * Math.max(0, Math.min(1, (0.96 - Math.max(Math.abs(earthLocator.x), Math.abs(earthLocator.y))) / 0.10))
+      : 0;
+    if (earthOpacity > 0 && earthLocator) {
+      if (!this.earthLocator) {
+        this.earthLocator = document.createElement('div');
+        this.earthLocator.id = 'reach-earth-locator';
+        this.earthLocator.textContent = 'Earth';
+        document.body.appendChild(this.earthLocator);
+      }
+      this.earthLocator.hidden = false;
+      this.earthLocator.style.left = `${(earthLocator.x + 1) * 50}%`;
+      this.earthLocator.style.top = `${(1 - earthLocator.y) * 50}%`;
+      this.earthLocator.style.opacity = String(earthOpacity);
+    } else if (this.earthLocator) {
+      this.earthLocator.hidden = true;
+    }
+    if (!id || !placement) {
+      this.info.hidden = true;
+      this.reachInfoId = null;
+      return;
+    }
+    this.info.hidden = false;
+    this.info.dataset.side = placement.side;
+    this.info.dataset.vertical = placement.vertical;
+    this.info.style.width = `${placement.width}px`;
+    this.info.style.setProperty('--reach-card-edge', `${placement.edgeInset}px`);
+    this.info.style.setProperty('--reach-card-vertical-inset', `${placement.verticalInset}px`);
+    this.reachInfoAvailableHeight = placement.availableHeight;
+    this.scaleReachInfo();
+    this.info.style.opacity = String(opacity);
+    if (id !== this.reachInfoId) {
+      this.reachInfoId = id;
+      this.lastInfoUpdate = -Infinity;
+    }
+    const now = performance.now();
+    if (now - this.lastInfoUpdate < 250) return;
+    this.lastInfoUpdate = now;
+    if (stage1) {
+      const info = REACH_DEVELOPER_INFO[stage1];
+      this.infoType.textContent = info.kind;
+      this.infoName.textContent = info.name;
+      this.infoParent.textContent = 'Illustrative encounter';
+      const home = isReachBodyEncounter(stage1) ? this.host.universe.current.byId.get('earth') : undefined;
+      const rows = reachDistanceRows(scientificDistances ?? (home && body
+        ? reachSolarEarthDistance(body.position.distanceTo(home.position)) : info.distance));
+      if (stage1 === 'fireworks-history') {
+        this.infoParent.textContent = 'Compressed historical time';
+        rows.push(motionRow ? [...motionRow] : ['Supernova', fireworksCue(encounterProgress)?.name ?? 'Between recorded events']);
+      }
+      if (isReachV17Encounter(stage1)) {
+        const { observed, reconstructed, artistic } = REACH_V17_INFO[stage1];
+        // Stage 04B-1: a candidate revision's single motion entry replaces the accepted "Time shown" row.
+        const view = motionRow ? [...motionRow] as [string, string] : reachV17Label(stage1, encounterProgress);
+        this.infoParent.textContent = 'Illustrative encounter';
+        if (view) rows.push(view);
+        if ('scale' in REACH_V17_INFO[stage1]) rows.push(['Scale', String(REACH_V17_INFO[stage1].scale)]);
+        rows.push(['Observed', observed], ['Reconstructed', reconstructed], ['Artistic', artisticText ?? artistic]);
+      }
+      else if (stage1 !== 'fireworks-history' && motionRow) rows.push([...motionRow]);
+      else if (stage1 === 'sn1993j-radio')
+        rows.push(['Radio epoch', SN1993J_EPOCHS[reachSn1993jEpoch(encounterProgress)].year]);
+      if (!motionRow && stage1 === 'at2022tsd-flares') rows.push(['Optical epoch', reachV14FlareCue(encounterProgress).label]);
+      if (!motionRow && stage1 === 'gw170817-kilonova') rows.push(['Optical epoch', reachV14KilonovaCue(encounterProgress).label]);
+      if (stage1 === 'sn1885-absorption')
+        rows.push(['Absorption band', reachSn1885Band(encounterProgress)]);
+      if (stage1 === 'mirach-depth') {
+        const view = encounterProgress < 0.255 ? 'Magnified Earth sightline'
+          : encounterProgress < 0.63 ? 'Travel to NGC 404' : 'Local view of NGC 404';
+        this.infoParent.textContent = view;
+      }
+      this.infoBody.innerHTML = rowsHtml(rows);
+      this.infoDesc.textContent = scientificDistances && info.calibratedDescription
+        ? info.calibratedDescription : info.description;
+    } else {
+      const earth = this.host.universe.current.byId.get('earth');
+      const distance = scientificDistances ?? (reachStopId && REACH_CATALOG_EARTH_DISTANCES[reachStopId]
+        || (body && earth ? reachSolarEarthDistance(body.position.distanceTo(earth.position)) : undefined));
+      if (galaxyIndex !== null)
+        this.renderGalaxyInfo(galaxyIndex, encounterImage ? REACH_ENCOUNTER_IMAGES[encounterImage] : undefined, distance);
+      else if (landmarkIndex !== null) this.renderLandmarkInfo(landmarkIndex, distance);
+      else if (starId) this.renderStarInfo(starId, distance);
+      else if (body && compact) this.renderCompactInfo(body, distance);
+      else if (body) this.renderInfo(body, body.position.distanceTo(this.host.camera.position), distance, solarRanges);
+      const maintenanceDescription = legacyMaintenance && reachStopId ? REACH_MAINTENANCE_CARDS[reachStopId] : undefined;
+      if (maintenanceDescription) this.infoDesc.textContent = maintenanceDescription;
+    }
   }
 
   /* ---------------- Time ---------------- */
@@ -467,6 +604,8 @@ export class UI {
   }
 
   private creditText: string | null = null;
+  /** The Reach hides the corner credit, so Earth's card names its map sources. Null elsewhere. */
+  earthCredit: string | null = null;
   private readonly creditEl = $('imagery-credit');
 
   /** Bottom-left credit for streamed imagery (null hides it) */
@@ -573,7 +712,19 @@ export class UI {
     }
   }
 
-  private renderGalaxyInfo(i: number): void {
+  private renderGalaxyInfo(i: number, image?: ReachEncounterImage, earthDistance?: ReachCardDistance): void {
+    if (image?.details) {
+      this.infoName.textContent = image.details.name;
+      this.infoType.textContent = image.details.kind;
+      this.infoParent.textContent = 'Observational field';
+      const rows = reachDistanceRows(earthDistance);
+      if (!Array.isArray(earthDistance)) {
+        for (const [name, value] of image.details.rows) rows.push([name, value]);
+      }
+      this.infoBody.innerHTML = rowsHtml(rows);
+      this.infoDesc.textContent = image.caption;
+      return;
+    }
     const u = this.host.universe;
     const g = u.galaxies;
     const type = g.typeOf(i);
@@ -587,24 +738,24 @@ export class UI {
     const R = g.radius[i];
     const absMag = g.absMag[i];
     const lum = Math.pow(10, (4.83 - absMag) / 2.5);
-    const rows: Array<[string, string] | 'sep'> = [];
-    rows.push(['Uzaklık', `${fmtLightYears(camDist)} (${fmtDistance(camDist)})`]);
-    rows.push(['Kadir (buradan)', fixed(this.host.galaxySprites.apparentMag(i), 1)]);
-    rows.push(['Görünür yarıçap', fmtDeg(this.host.galaxySprites.apparent(i).angRad * RAD, 2)]);
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
+    rows.push(['Kameraya uzaklık', fmtDistance(camDist)]);
+    rows.push(['Görünür kadir (kameradan)', fixed(this.host.galaxySprites.apparentMag(i), 1)]);
+    rows.push(['Açısal yarıçap (kameradan)', fmtDeg(this.host.galaxySprites.apparent(i).angRad * RAD, 2)]);
     rows.push('sep');
-    rows.push(['Güneş\'e uzaklık', `${fmtLightYears(distSunKm)} (${fixed((g.distancePc(i) / 1e6), 3)} Mpc)`]);
+    if (!Array.isArray(earthDistance)) rows.push(['Güneş\'e uzaklık', `${fmtLightYears(distSunKm)} (${fixed((g.distancePc(i) / 1e6), 3)} Mpc)`]);
     rows.push(['Hubble tipi', _(GALAXY_TYPE_LABEL[type])]);
-    rows.push(['Çap', `${fixed(((R * 2) / 1000), 1)} kpc (${fmtLightYears(R * 2 * PARSEC_KM)})`]);
+    rows.push(['Model çapı', `${fixed(((R * 2) / 1000), 1)} kpc (${fmtLightYears(R * 2 * PARSEC_KM)})`]);
     rows.push(['Mutlak kadir', fixed(absMag, 1)]);
     rows.push(['Parlaklık', `${lum.toExponential(2)} L☉`]);
     rows.push(['Yıldız sayısı (tahmini)', `~${(lum * 3).toExponential(1).replace('e+', '×10^')}`]);
     if (i < g.catalogCount && i !== 0) rows.push(['Kaynak', 'Messier / NGC (yaklaşık parametreler)']);
-    rows.push(['Işık gecikmesi', fmtDuration(camDist / 299_792.458)]);
+    rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
-    this.infoDesc.textContent = g.model(i).p.description ?? '';
+    this.infoDesc.textContent = image?.caption ?? g.model(i).p.description ?? '';
   }
 
-  private renderLandmarkInfo(i: number): void {
+  private renderLandmarkInfo(i: number, earthDistance?: ReachCardDistance): void {
     const u = this.host.universe;
     const l = u.landmarks[i];
     const d = l.def;
@@ -613,44 +764,54 @@ export class UI {
     this.infoParent.textContent = `${u.galaxies.name(l.galaxy)} · ${_('gerçek nesne')}`;
     const rel = u.landmarkRelative(i, this.host.camera.position);
     const camDist = rel.length();
-    const rows: Array<[string, string] | 'sep'> = [];
-    rows.push(['Uzaklık', `${fmtLightYears(camDist)} (${fmtDistance(camDist)})`]);
-    rows.push(['Görünür yarıçap', fmtDeg(this.host.landmarkSprites.angularRadius(i) * RAD, 2)]);
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
+    rows.push(['Kameraya uzaklık', fmtDistance(camDist)]);
+    rows.push(['Açısal yarıçap (kameradan)', fmtDeg(this.host.landmarkSprites.angularRadius(i) * RAD, 2)]);
     const appMag = d.absMag + 5 * Math.log10(Math.max(camDist / PARSEC_KM, 1e-7)) - 5;
-    rows.push(['Kadir (buradan)', fixed(appMag, 1)]);
+    rows.push(['Görünür kadir (kameradan)', fixed(appMag, 1)]);
     rows.push('sep');
-    rows.push(['Güneş\'e uzaklık', fmtLightYears(l.positionPc.length() * PARSEC_KM)]);
-    rows.push(['Yarıçap (görsel)', fmtLightYears(d.radiusPc * PARSEC_KM)]);
+    rows.push([d.distancePc === undefined ? 'Model uzaklığı (Güneş\'ten)' : 'Güneş\'e uzaklık', fmtLightYears(l.positionPc.length() * PARSEC_KM)]);
+    rows.push(['Görsel model yarıçapı', fmtLightYears(d.radiusPc * PARSEC_KM)]);
     rows.push(['Mutlak kadir', fixed(d.absMag, 1)]);
     rows.push('sep');
-    for (const [k, v] of Object.entries(d.facts)) rows.push([k, v]);
-    rows.push(['Işık gecikmesi', fmtDuration(camDist / 299_792.458)]);
+    for (const [k, v] of Object.entries(d.facts)) {
+      if (k === 'Uzaklık') rows.push(['Katalog uzaklığı (Dünya\'dan)', v]);
+      else if (k === 'Görünür kadir') rows.push(['Katalog görünür kadir (Dünya\'dan)', v]);
+      else if (k === 'Çap' || k === 'Boyut') rows.push([k === 'Çap' ? 'Fiziksel çap (katalog)' : 'Fiziksel boyut (katalog)', v]);
+      else rows.push([k, v]);
+    }
+    rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
-    this.infoDesc.textContent = `${d.description} ${_('(Görsel: gerçek konum ve boyutta prosedürel bir temsil; fotoğraf değildir.)')}`;
+    const photo = LANDMARK_IMAGES[d.id];
+    this.infoDesc.textContent = `${d.description} ${photo
+      ? _('Fotoğraf: {source}. Üç boyutlu bulut görsel bir modeldir.', { source: photo.source })
+      : this.host.landmarkSprites.photoFor(d.id) ? 'Image-derived model of the observed cluster field.'
+      : _('Görsel: prosedürel model; fotoğraf değildir.')}`;
   }
 
-  private renderStarInfo(id: StarId): void {
+  private renderStarInfo(id: StarId, earthDistance?: ReachCardDistance): void {
     const u = this.host.universe;
     const s = u.starInfo(id);
     const ci = catalogIndexOf(id);
     const isBH = u.blackHole(id) !== undefined;
     const isExtra = u.extraSystem(id) !== undefined;
     const isProc = ci < 0 && !isExtra;
+    const card = starCardMetadata(s);
     this.infoName.textContent = s.name;
-    this.infoType.textContent = isBH ? _('Kara delik sistemi') : _('Yıldız') + ' · ' + (s.isWhiteDwarf ? _('Beyaz cüce') : _(LUM_CLASS_DESC[s.lumClass] ?? ''));
+    this.infoType.textContent = isBH ? _('Kara delik sistemi') : _('Yıldız') + ' · ' + _(card.classification);
     const galName = ci < 0 ? u.galaxies.name(u.galaxyOfStar(id)) : '';
     this.infoParent.textContent = isExtra ? `${_('Gerçek nesne')} · ${galName}` : isProc ? `${_('Prosedürel yıldız')} · ${galName}` : s.names?.constellation ? _('{name} takımyıldızı', { name: s.names.constellation }) : _('Yıldız kataloğu (HYG)');
 
     const rel = u.starRelative(id, this.host.camera.position);
     const camDist = rel.length();
-    const rows: Array<[string, string] | 'sep'> = [];
-    rows.push(['Uzaklık', fmtDistance(camDist)]);
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
+    rows.push(['Kameraya uzaklık', fmtDistance(camDist)]);
     const appMag = this.host.starApparentMag(id) ?? (s.absMag + 5 * Math.log10(Math.max(camDist / PARSEC_KM, 1e-7)) - 5);
-    rows.push(['Kadir (buradan)', fixed(appMag, 2)]);
+    rows.push(['Görünür kadir (kameradan)', fixed(appMag, 2)]);
     rows.push('sep');
-    rows.push(['Güneş\'e uzaklık', isProc ? fmtLightYears(s.distancePc * PARSEC_KM) : `${fixed((s.distancePc * PARSEC_KM / LIGHT_YEAR_KM), 2)} ly (${fixed(s.distancePc, 2)} pc)`]);
-    rows.push(['Spektral sınıf', s.catalogSpectral || s.spectral]);
-    if (!isProc) rows.push(['Kadir (Dünya\'dan)', fixed(s.mag, 2)]);
+    if (!Array.isArray(earthDistance)) rows.push(['Güneş\'e uzaklık', isProc ? fmtLightYears(s.distancePc * PARSEC_KM) : `${fixed((s.distancePc * PARSEC_KM / LIGHT_YEAR_KM), 2)} ly (${fixed(s.distancePc, 2)} pc)`]);
+    rows.push(['Spektral sınıf', card.spectral]);
+    if (!isProc) rows.push(['Görünür kadir (Dünya\'dan)', fixed(s.mag, 2)]);
     rows.push(['Mutlak kadir', fixed(s.absMag, 2)]);
     rows.push(['B−V renk', fixed(s.bv, 2)]);
     rows.push('sep');
@@ -667,7 +828,7 @@ export class UI {
     const moons = sys.bodies.filter((b) => b.data.type === 'moon').length;
     rows.push(['Gezegenler', planets ? `${planets}${moons ? ` ${_('(+{n} uydu)', { n: moons })}` : ''}` : 'Yok']);
     if (sys.belts.length) rows.push(['Kuşaklar', sys.belts.map((b) => _(b.name)).join(', ')]);
-    rows.push(['Işık gecikmesi', fmtDuration(camDist / 299_792.458)]);
+    rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
 
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = isProc
@@ -675,9 +836,10 @@ export class UI {
       : u.hasMeasuredInfo(id)
         ? `${_(sys.star.data.description ?? '')} ${_('(* Tayf ve yörünge ölçümlerinden gelen değerler; katalog tahminlerinin yerini alır.)')}`
         : `${_(sys.star.data.description ?? '')} ${_('(* Kadir, uzaklık ve B−V renginden türetilen tahminler.)')}`;
+    if (card.note) this.infoDesc.textContent += ` ${_(card.note)}`;
   }
 
-  private renderInfo(b: CelestialBody, camDist: number): void {
+  private renderInfo(b: CelestialBody, camDist: number, earthDistance?: ReachCardDistance, solarRanges = false): void {
     const u = this.host.universe;
     const star = u.star;
     const starTemp = u.current.starTemperature;
@@ -688,9 +850,9 @@ export class UI {
       ? _('{name} ile çift sistem', { name: partner.name })
       : b.parent ? _('{name} sisteminde', { name: b.parent.name }) : _('Sistem merkezi');
 
-    const rows: Array<[string, string] | 'sep'> = [];
+    const rows: Array<[string, string] | 'sep'> = reachDistanceRows(earthDistance);
     if (b.data.type === 'spacecraft') {
-      this.renderSpacecraftInfo(b, camDist, rows);
+      this.renderSpacecraftInfo(b, camDist, rows, solarRanges);
       return;
     }
     if (b.data.type === 'barycenter') {
@@ -698,7 +860,7 @@ export class UI {
       return;
     }
     if (b.data.type === 'blackhole') {
-      this.renderBlackHoleInfo(b, camDist, rows);
+      this.renderBlackHoleInfo(b, camDist, rows, Array.isArray(earthDistance));
       return;
     }
     if (b.data.type === 'pulsar') {
@@ -728,8 +890,10 @@ export class UI {
       rows.push(['Perihelion', isPrimaryType(b.parent.data.type) ? `${fixed(((r.a * (1 - r.e)) / AU_KM), 4)} AU` : fmtDistance(r.a * (1 - r.e))]);
       rows.push(['Aphelion', isPrimaryType(b.parent.data.type) ? `${fixed(((r.a * (1 + r.e)) / AU_KM), 4)} AU` : fmtDistance(r.a * (1 + r.e))]);
       rows.push(['Anlık yörünge hızı', `${fixed(b.orbitalSpeed, 3)} km/s`]);
-      rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
-      if (!isPrimaryType(b.parent.data.type)) rows.push([_("{name}'a uzaklık", { name: star.name }), `${fixed((b.distanceToStar / AU_KM), 4)} AU`]);
+      if (!solarRanges) {
+        rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
+        if (!isPrimaryType(b.parent.data.type)) rows.push([_("{name}'a uzaklık", { name: star.name }), `${fixed((b.distanceToStar / AU_KM), 4)} AU`]);
+      }
       rows.push(['Etki küresi (SOI)', fmtDistance(b.soiRadius)]);
       rows.push('sep');
     }
@@ -748,9 +912,23 @@ export class UI {
     }
     if (b.parent && camDist > 0) {
       const lightTime = camDist / 299_792.458;
-      rows.push(['Işık gecikmesi', fmtDuration(lightTime)]);
+      rows.push(['Işık yolculuğu (kameradan)', fmtDuration(lightTime)]);
     }
 
+    this.infoBody.innerHTML = rowsHtml(rows);
+    this.infoDesc.textContent = _(b.data.description ?? '')
+      + (b.id === 'earth' && this.earthCredit ? ` Imagery: ${this.earthCredit}.` : '');
+  }
+
+  /** A moon flyby: name, distance from Earth, size, what is known of the surface, and the short description. */
+  private renderCompactInfo(b: CelestialBody, earthDistance?: ReachCardDistance): void {
+    this.infoName.textContent = b.name;
+    this.infoType.textContent = typeLabel(b.data.type);
+    this.infoParent.textContent = b.parent ? _('{name} sisteminde', { name: b.parent.name }) : _('Sistem merkezi');
+    const rows: Array<[string, string]> = reachDistanceRows(earthDistance).slice(0, 1);
+    rows.push(['Ortalama yarıçap', fmtRadius(b.radius, true)]);
+    const surface = b.data.facts?.['Yüzey'];
+    if (surface) rows.push(['Yüzey', surface]);
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = _(b.data.description ?? '');
   }
@@ -774,12 +952,13 @@ export class UI {
       for (const c of comps) rows.push([_("{name}'ın yörünge yarıçapı", { name: c.name }), c.resolved!.a > AU_KM * 0.05 ? `${fixed(c.resolved!.a / AU_KM, 3)} AU` : fmtDistance(c.resolved!.a)]);
       rows.push(['Dış merkezlik', fixed(first.resolved.e, 3)]);
     }
-    rows.push(['Işık gecikmesi', fmtDuration(camDist / 299_792.458)]);
+    rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = _('Çift sistemin ortak kütle merkezi: iki bileşen de bu görünmez noktanın etrafında, kütleleriyle ters orantılı yarıçaplarda ve her zaman karşılıklı konumlarda dolanır. Ağır bileşen küçük, hafif bileşen büyük bir yörünge çizer.');
   }
 
-  private renderBlackHoleInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>): void {
+  private renderBlackHoleInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>,
+    hasScientificDistance: boolean): void {
     const rs = b.radius;
     const mSun = b.data.mass / SUN_MASS_KG;
     const partner = binaryPartner(b) ?? b.parent;
@@ -812,8 +991,10 @@ export class UI {
       rows.push(['Yörüngedeki yıldızlar', b.children.map((c) => c.name).join(', ')]);
       rows.push('sep');
     }
-    if (b.data.facts) for (const [k, v] of Object.entries(b.data.facts)) if (k !== 'Kütle') rows.push([k, v]);
-    rows.push(['Işık gecikmesi', fmtDuration(camDist / 299_792.458)]);
+    for (const [label, value] of Object.entries(b.data.facts ?? {})) {
+      if (label !== 'Kütle' && !(hasScientificDistance && label === 'Uzaklık')) rows.push([label, value]);
+    }
+    rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = `${_(b.data.description ?? '')} ${_('Görüntü: Schwarzschild metriğinde ışık yollarının (null jeodezikler) ekran uzayında gerçek zamanlı izlenmesi; diskte Doppler ışıması ve kütleçekimsel kırmızıya kayma uygulanır.')}`;
   }
@@ -854,19 +1035,21 @@ export class UI {
       rows.push('sep');
     }
     if (b.data.facts) for (const [k, v] of Object.entries(b.data.facts)) if (k !== 'Kütle' && k !== 'Periyot') rows.push([k, v]);
-    rows.push(['Işık gecikmesi', fmtDuration(camDist / 299_792.458)]);
+    rows.push(['Işık yolculuğu (kameradan)', fmtDuration(camDist / 299_792.458)]);
     this.infoBody.innerHTML = rowsHtml(rows);
     this.infoDesc.textContent = `${_(b.data.description ?? '')} ${_('Görüntü: dönme ekseninden eğik manyetik eksen boyunca iki ışın konisi; koni her dönüşte bakış doğrultusunu süpürdüğünde parlaklık atar (deniz feneri etkisi). Işın geometrisi temsilîdir.')}`;
   }
 
-  private renderSpacecraftInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>): void {
+  private renderSpacecraftInfo(b: CelestialBody, camDist: number, rows: Array<[string, string] | 'sep'>,
+    solarRanges: boolean): void {
     const u = this.host.universe;
     const star = u.star;
     const earth = u.current.byId.get('earth');
     const o = b.data.orbit;
     const mission = o?.kind === 'trajectory' ? this.host.missions.byBody(b) : undefined;
     this.infoParent.textContent = o?.kind === 'surface' ? _('{name} yüzeyinde', { name: b.parent!.name })
-      : o?.kind === 'lagrange' ? _('{a}–{b} {point} noktası', { a: star.name, b: b.parent!.name, point: o.point })
+      : o?.kind === 'lagrange' ? solarRanges ? 'Sun-Earth L2 region'
+        : _('{a}–{b} {point} noktası', { a: star.name, b: b.parent!.name, point: o.point })
       : o?.kind === 'linear' ? _('Yıldızlararası / hiperbolik yörünge')
       : mission ? `${_('Görev')}: ${mission.plan.originName} → ${mission.plan.targetName}`
       : b.parent ? _('{name} yörüngesinde', { name: b.parent.name }) : '';
@@ -895,11 +1078,11 @@ export class UI {
     const au = (km: number) => km > AU_KM * 0.05
       ? `${fixed((km / AU_KM), km > AU_KM ? 2 : 4)} AU`
       : `${fmtDistance(km)} (${fixed((km / AU_KM), 4)} AU)`;
-    rows.push([_("{name}'a uzaklık", { name: star.name }), au(b.distanceToStar)]);
-    if (earth && b !== earth) {
+    if (!solarRanges) rows.push([_("{name}'a uzaklık", { name: star.name }), au(b.distanceToStar)]);
+    if (!solarRanges && earth && b !== earth) {
       const dEarth = b.position.distanceTo(earth.position);
-      rows.push(['Dünya\'ya uzaklık', au(dEarth)]);
-      rows.push(['Işık gecikmesi (Dünya)', fmtDuration(dEarth / 299_792.458)]);
+      if (rows[0]?.[0] !== 'Distance from Earth') rows.push(['Dünya\'ya uzaklık', au(dEarth)]);
+      rows.push(['Işık yolculuğu (Dünya\'dan)', fmtDuration(dEarth / 299_792.458)]);
     }
     if (o?.kind === 'linear') {
       rows.push([_('Hız ({name} referansı)', { name: star.name }), `${fixed(b.orbitalSpeed, 2)} km/s (${fixed((b.orbitalSpeed * 3600), 0)} ${_('km/sa')})`]);
@@ -909,11 +1092,11 @@ export class UI {
     } else if (b.parent && b.resolved) {
       const r = b.resolved;
       rows.push(['Yörünge periyodu', b.periodDisplay()]);
-      if (b.parent !== star) rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
+      if (!solarRanges && b.parent !== star) rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
       rows.push(['Periapsis / apoapsis', `${fmtDistance(r.a * (1 - r.e))} / ${fmtDistance(r.a * (1 + r.e))}`]);
       rows.push(['Eğiklik', fmtDeg(r.i * RAD)]);
       rows.push(['Anlık yörünge hızı', `${fixed(b.orbitalSpeed, 2)} km/s`]);
-    } else if (b.parent) {
+    } else if (!solarRanges && b.parent) {
       rows.push([_("{name}'a uzaklık", { name: b.parent.name }), fmtDistance(b.localPosition.length())]);
     }
     rows.push('sep');
@@ -925,6 +1108,8 @@ export class UI {
     }
     this.infoBody.innerHTML = rowsHtml(rows);
     const rep = b.data.appearance.kind === 'spacecraft' && b.data.appearance.representative;
-    this.infoDesc.textContent = `${_(b.data.description ?? '')} ${_('Konum, 2025 başı JPL Horizons verilerinden yaklaşık olarak türetilmiştir;')} ${_('3B model: NASA 3D Resources')}${rep ? ' ' + _('(temsilî)') : ''}.`;
+    const sceneSource = solarRanges ? 'The rendered trajectory is illustrative.'
+      : _('Konum, 2025 başı JPL Horizons verilerinden yaklaşık olarak türetilmiştir;');
+    this.infoDesc.textContent = `${_(b.data.description ?? '')} ${sceneSource} ${_('3B model: NASA 3D Resources')}${rep ? ' ' + _('(temsilî)') : ''}.`;
   }
 }

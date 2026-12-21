@@ -1,0 +1,20 @@
+{
+  "note": "The only ephemeris pack that a release build accepts. Redistribution: owner accepted it provisionally on 2026-12-21; do not publish before NAIF's answer or a rebuild.",
+  "clearance": "unresolved",
+  "files": {
+    "positions.bin": "6ee0ad65fcf49edd5f45f0751d62983bf7c45f9f18e3c03b324c78945fe7b108",
+    "index.json": "2f95b882529865a024268623fea123e32c3033c950f1bcd66a296c3da9d3ce06",
+    "PROVENANCE.txt": "0edd132d48ce1f48c778b0cfa655234db7f5bab6aea07380941bfc331a355e18"
+  },
+  "horizons": {
+    "chariklo": {
+      "sha256": "a1191eb2d57d4238761a91b1c1284adcf7417bcf2f3ed00f4aa04ba9f62612e2"
+    },
+    "didymos": {
+      "sha256": "8f62a9100fc0fd75a8f419d68a8a12480da828e201df0916e5ce361b5e0d6417"
+    },
+    "atlas3i": {
+      "sha256": "aa355d8093c687549a618cea232a7840e0a9fb31f8f00dbb75c1b4de166b20f5"
+    }
+  }
+}

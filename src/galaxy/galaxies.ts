@@ -70,6 +70,22 @@ const CATALOG: CatalogGalaxy[] = [
   { name: 'Antenler (NGC 4038/4039)', ra: 180.470, dec: -18.867, distMpc: 22, type: 'Irr', diameterKpc: 30, absMag: -21.0, desc: 'Birleşmekte olan iki sarmal galaksi.' },
 ];
 
+// Developer-only catalogue entry appended after the stable MIT galaxy IDs.
+const CARTWHEEL: CatalogGalaxy = {
+  name: 'Cartwheel Galaxy', ra: 9.42321, dec: -33.71306, distMpc: 150, type: 'Irr',
+  diameterKpc: 45, absMag: -21, pa: 28, inc: 35,
+  desc: 'An infrared view of the collision rings and nearby companions.',
+};
+
+// Keep the Stage 2 anchor first when a Stage 3 destination is enabled.
+const DISTANT_OBSERVATIONS: readonly CatalogGalaxy[] = [
+  { name: "Stephan's Quintet", ra: 338.98958, dec: 33.95991, distMpc: 90,
+    type: 'Irr', diameterKpc: 84, absMag: -22, inc: 28 },
+  // The route uses the foreground lens light-travel distance, in a flat 0.3/0.7 cosmology (H0=70).
+  { name: 'Cosmic Horseshoe', ra: 177.138125, dec: 19.50097, distMpc: 1419,
+    type: 'E', diameterKpc: 50, absMag: -22, axis: 0.85 },
+];
+
 export const TYPE_CODE: Record<GalaxyType, number> = { E: 0, S0: 1, S: 2, SB: 3, Irr: 4 };
 const TYPE_BY_CODE: GalaxyType[] = ['E', 'S0', 'S', 'SB', 'Irr'];
 
@@ -136,8 +152,12 @@ export class GalaxyIndex {
   readonly pitch: Float32Array;
   private readonly models = new Map<number, GalaxyModel>();
 
-  constructor(proceduralCount = 110_000) {
-    const N = 1 + CATALOG.length + proceduralCount;
+  private readonly catalog: readonly CatalogGalaxy[];
+
+  constructor(proceduralCount = 110_000, includeCartwheel = false, includeDistantObservations = false) {
+    this.catalog = includeDistantObservations ? [...CATALOG, CARTWHEEL, ...DISTANT_OBSERVATIONS]
+      : includeCartwheel ? [...CATALOG, CARTWHEEL] : CATALOG;
+    const N = 1 + this.catalog.length + proceduralCount;
     this.positions = new Float32Array(N * 3);
     this.radius = new Float32Array(N);
     this.absMag = new Float32Array(N);
@@ -146,7 +166,7 @@ export class GalaxyIndex {
     this.normal = new Float32Array(N * 3);
     this.major = new Float32Array(N * 3);
     this.axisRatio = new Float32Array(N);
-    this.catalogCount = 1 + CATALOG.length;
+    this.catalogCount = 1 + this.catalog.length;
 
     const basis = new Matrix3();
     const setBasis = (i: number, b: Matrix3) => {
@@ -167,7 +187,7 @@ export class GalaxyIndex {
 
     // Real galaxies
     const dir = new Vector3();
-    CATALOG.forEach((g, k) => {
+    this.catalog.forEach((g, k) => {
       const i = 1 + k;
       raDecToScene(g.ra, g.dec, dir);
       const d = g.distMpc * MPC;
@@ -312,7 +332,7 @@ export class GalaxyIndex {
   /** untranslated (source) name — use for matching catalogue references */
   rawName(i: number): string {
     if (i === 0) return 'Samanyolu';
-    if (i < this.catalogCount) return CATALOG[i - 1].name;
+    if (i < this.catalogCount) return this.catalog[i - 1].name;
     return `Galaksi YE-${(this.seed[i] % 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`;
   }
 
@@ -355,7 +375,7 @@ export class GalaxyIndex {
       axisRatio: this.axisRatio[i],
       description: i === 0
         ? _('Ev galaksimiz: ~13 milyar yıllık, 100–400 milyar yıldızlı çubuklu sarmal. Güneş, merkezden ~8.2 kpc uzakta Orion Kolu\'nda yer alır.')
-        : i < this.catalogCount ? (CATALOG[i - 1].desc ? _(CATALOG[i - 1].desc!) : undefined) : _('Prosedürel olarak üretilmiş galaksi; konumu kozmik ağ yoğunluk modelinden, yapısı Hubble tipinden türetildi.'),
+        : i < this.catalogCount ? (this.catalog[i - 1].desc ? _(this.catalog[i - 1].desc!) : undefined) : _('Prosedürel olarak üretilmiş galaksi; konumu kozmik ağ yoğunluk modelinden, yapısı Hubble tipinden türetildi.'),
       catalog: i < this.catalogCount,
       distancePc: this.distancePc(i),
     };

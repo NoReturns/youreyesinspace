@@ -8,6 +8,8 @@ export interface LandmarkImage {
   file: string;
   /** half-width of the photograph in units of the landmark's `radiusPc` */
   span: number;
+  /** Optional shallow image-derived cloud depth, as a fraction of the half-width. */
+  depthFraction?: number;
   /** credit line (not translated: names/institutions) */
   source: string;
 }
@@ -24,10 +26,15 @@ export const LANDMARK_IMAGES: Record<string, LandmarkImage> = {
   'l-casa': { file: 'casa', span: 1.5, source: 'NASA/JPL-Caltech/STScI/CXC/SAO (Hubble + Spitzer + Chandra)' },
   'l-30dor': { file: '30dor', span: 1.4, source: 'TRAPPIST / E. Jehin / ESO (CC BY 4.0)' },
   'l-sn1987a': { file: 'sn1987a', span: 1.6, source: 'ESA/Hubble & NASA (CC BY 4.0)' },
-  'l-ngc346': { file: 'ngc346', span: 1.4, source: 'ESA/Hubble & NASA, A. Nota, P. Massey, E. Sabbi, C. Murray, M. Zamani (CC BY 4.0)' },
-  'l-ngc604': { file: 'ngc604', span: 1.4, source: 'NASA, Hubble Space Telescope' },
+  'l-ngc346': { file: 'ngc346', span: 1.4, source: 'ESA/Hubble & NASA, A. Nota, P. Massey, E. Sabbi, C. Murray, M. Zamani (ESA/Hubble) (CC BY 4.0)' },
+  'l-ngc604': { file: 'ngc604', span: 1.4, source: 'Hui Yang (University of Illinois) and NASA/ESA (CC BY 4.0); rotated, cropped and resized' },
   'l-pleiades': { file: 'pleiades', span: 1.5, source: 'NASA, ESA, AURA/Caltech, Palomar Observatory' },
   'l-omegacen': { file: 'omegacen', span: 1.3, source: 'ESO (CC BY 4.0)' },
+};
+
+export const NGC1850_IMAGE: LandmarkImage = {
+  file: 'ngc1850', span: 1.4, depthFraction: 0.065,
+  source: 'ESA, NASA and Martino Romaniello (European Southern Observatory, Germany)',
 };
 
 /** atlas layout: N×N slots of SLOT px */

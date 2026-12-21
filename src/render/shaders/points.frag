@@ -3,6 +3,9 @@ uniform float uSoftness; // 0 = hard star, 1 = soft glow
 uniform vec4 uTint;      // rgb + strength: "procedural content" highlight (0 = off, default)
 varying vec3 vColor;
 varying float vAlpha;
+#ifdef REACH_CLOSE_TRANSIENT_OPTICS
+varying float vCloseOptics;
+#endif
 #ifdef STAR_POINTS
 varying float vStarSize;
 #endif
@@ -51,6 +54,10 @@ void main() {
   if (r > 1.0) discard;
   a = pointProfile(r);
 #endif
+  #ifdef REACH_CLOSE_TRANSIENT_OPTICS
+    // Keep the magnified optical spill from showing the sprite's circular cutoff.
+    a *= 1.0 - vCloseOptics * smoothstep(0.46, 1.0, r);
+  #endif
   vec3 col = mix(vColor, uTint.rgb * max(vColor.r, max(vColor.g, vColor.b)), uTint.a);
   gl_FragColor = vec4(col * a * vAlpha, 1.0);
   #include <tonemapping_fragment>

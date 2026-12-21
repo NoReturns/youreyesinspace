@@ -30,10 +30,16 @@ interface Autopilot {
   q0: Quaternion;
   /** 'goto': screen-up at arrival (unit); default keeps the roll the flight started with */
   up1?: Vector3;
+  /** Fixed offset from the point anchor to the authored aim, in scene km. */
+  pointAim?: Vector3;
   /** Reach departure: ease into the usual flight, matching it by one-quarter duration. */
   gentleStart?: boolean;
+  /** Supplied only by Reach. Explorer and unmarked legacy legs use travel progress. */
+  alignmentSeconds?: number;
   /** Reach long cruise: a small, deterministic viewing drift around the flight aim. */
   cinematicCruise?: boolean;
+  /** Reach-only local-view roll from this flight's starting orientation, in radians. */
+  rollDelta?: number;
 }
 
 const _v = new Vector3();
@@ -239,11 +245,12 @@ export class CameraController {
    * Fly to a fixed point of the current frame (e.g. a galaxy centre) and stop `arriveDist` km
    * away, approaching along `approachDir` (unit, from the point toward the camera's final spot).
    */
-  goToPoint(point: Vector3, arriveDist: number, approachDir?: Vector3, anchor?: { radius: number; name: string }): void {
+  goToPoint(point: Vector3, arriveDist: number, approachDir?: Vector3,
+    anchor?: { radius: number; name: string }, durationS?: number): void {
     const r0 = _v.copy(this.position).sub(point);
     const dir1 = approachDir ? approachDir.clone().normalize() : (r0.lengthSq() > 0 ? r0.clone().normalize() : new Vector3(0, 0.3, 1).normalize());
     const ratio = Math.max(r0.length(), 1) / arriveDist;
-    const duration = 3 + Math.min(6, Math.abs(Math.log10(ratio)) * 1.1);
+    const duration = durationS ?? 3 + Math.min(6, Math.abs(Math.log10(ratio)) * 1.1);
     this.autopilot = {
       kind: 'gotoPoint', target: null, point: point.clone(), anchor, t: 0, duration,
       r0: r0.clone(), dir1, dist1: arriveDist, q0: this.quaternion.clone(),
@@ -339,16 +346,32 @@ export class CameraController {
         const dot = Math.min(Math.max(from.dot(ap.dir1), -1), 1);
         const ang = Math.acos(dot);
         let dir: Vector3;
-        if (ang < 1e-4) dir = from;
+        if (raw === 1 && ap.pointAim) dir = ap.dir1;
+        else if (ang < 1e-4) dir = from;
         else {
           const sa = Math.sin(ang);
           dir = _v2.copy(from).multiplyScalar(Math.sin((1 - s) * ang) / sa).addScaledVector(ap.dir1, Math.sin(s * ang) / sa);
         }
         this.position.copy(tgtPos).addScaledVector(dir, dist);
+        // An orbital spacecraft can be across its parent from the previous stop.
+        // Keep the interpolated close approach outside the parent's solid surface.
+        if (ap.kind === 'goto' && tgt?.data.type === 'spacecraft'
+          && tgt.data.orbit?.kind === 'simple' && tgt.parent) {
+          const clear = _v.copy(this.position).sub(tgt.parent.position);
+          const minimum = tgt.parent.radius * 1.005;
+          if (clear.lengthSq() < minimum * minimum) {
+            if (clear.lengthSq() < 1e-12) clear.copy(tgt.position).sub(tgt.parent.position);
+            this.position.copy(tgt.parent.position).add(clear.setLength(minimum));
+          }
+        }
         // orientation: blend toward looking at target
-        _m.lookAt(new Vector3(), _v.copy(tgtPos).sub(this.position), ap.up1 ? _v2.copy(ap.up1) : _v2.set(0, 1, 0).applyQuaternion(ap.q0));
+        const aim = ap.pointAim
+          ? _v.copy(dir).multiplyScalar(-dist).add(ap.pointAim)
+          : _v.copy(tgtPos).sub(this.position);
+        _m.lookAt(new Vector3(), aim, ap.up1 ? _v2.copy(ap.up1) : _v2.set(0, 1, 0).applyQuaternion(ap.q0));
         _q.setFromRotationMatrix(_m);
-        this.quaternion.copy(ap.q0).slerp(_q, smoothstep(Math.min(1, s * 1.6)));
+        const turn = ap.alignmentSeconds === undefined ? s * 1.6 : ap.t / ap.alignmentSeconds;
+        this.quaternion.copy(ap.q0).slerp(_q, smoothstep(turn));
         if (ap.cinematicCruise && ap.duration >= 120) {
           const elapsed = Math.min(ap.t, ap.duration);
           const envelope = smoothstep(Math.min(1, elapsed / 24))
@@ -357,6 +380,10 @@ export class CameraController {
           const pitch = envelope * 0.04 * Math.sin(elapsed * Math.PI * 2 / 330 + 0.8);
           this.quaternion.multiply(_q2.setFromAxisAngle(Y, yaw));
           this.quaternion.multiply(_q2.setFromAxisAngle(X, pitch));
+        }
+        if (ap.rollDelta) {
+          this.quaternion.multiply(_q2.setFromAxisAngle(Z,
+            ap.rollDelta * smoothstep((raw - 0.25) / 0.5)));
         }
       } else {
         _m.lookAt(new Vector3(), _v.copy(tgtPos).sub(this.position), _v2.set(0, 1, 0).applyQuaternion(ap.q0));
@@ -367,14 +394,14 @@ export class CameraController {
         if (ap.kind === 'goto' && tgt) {
           this.mode = 'orbit';
           this.setReference(tgt);
-          this.lookAt(tgt.position);
+          if (!ap.pointAim) this.lookAt(tgt.position);
         } else if (ap.kind === 'gotoPoint' && ap.anchor && ap.point) {
           // settle into orbit around the point so drag / wheel keep working
           this.anchor = { position: ap.point.clone(), radius: ap.anchor.radius, name: ap.anchor.name };
           this.target = null;
           this.setReference(null);
           this.mode = 'orbit';
-          this.lookAt(ap.point);
+          if (!ap.pointAim) this.lookAt(ap.point);
         }
         this.autopilot = null;
       }

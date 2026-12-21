@@ -13,6 +13,8 @@ export class StarSystem {
   readonly bodies: CelestialBody[] = [];
   readonly byId = new Map<string, CelestialBody>();
   readonly roots: CelestialBody[] = [];
+  /** Presentation-only parent-relative positions; see setPresentationOffset. */
+  private readonly presentationOffsets = new Map<string, Vector3>();
 
   constructor(
     readonly id: string,
@@ -110,6 +112,27 @@ export class StarSystem {
       if (b.parent && !b.parent.data.pole) b.updateOrbitBasis();
       b.update(jd, tSeconds);
     }
+    for (const id of this.presentationOffsets.keys()) this.placeBody(id);
+  }
+
+  /**
+   * Show a childless body at a fixed, non-rotating offset (km, scene frame) from its parent, or at its
+   * evaluated position again with null. Only the effective `position` changes: the orbit is still
+   * evaluated, and `localPosition` remains the evaluated parent-relative position.
+   */
+  setPresentationOffset(id: string, offset: Vector3 | null): void {
+    if (offset) this.presentationOffsets.set(id, offset.clone());
+    else if (!this.presentationOffsets.delete(id)) return;
+    this.placeBody(id);
+  }
+
+  presentationOffset(id: string): Vector3 | null {
+    return this.presentationOffsets.get(id)?.clone() ?? null;
+  }
+
+  private placeBody(id: string): void {
+    const b = this.byId.get(id);
+    if (b?.parent) b.position.copy(b.parent.position).add(this.presentationOffsets.get(id) ?? b.localPosition);
   }
 
   /** Body whose gravitational influence dominates a point (system-local km). */

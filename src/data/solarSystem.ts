@@ -1,6 +1,7 @@
 import type { BodyData, JplElements, SimpleElements } from './types';
 import type { GeneratedBelt } from '../gen/SystemGenerator';
-import { J2000_JD } from '../core/constants';
+import { AU_KM, J2000_JD } from '../core/constants';
+import { REACH_V18_BATCH2_BODIES } from '../reach/ReachV18Batch2';
 import { SPACECRAFT } from './spacecraft';
 
 /* ------------------------------------------------------------------ */
@@ -31,6 +32,11 @@ function moonOrbit(
 
 function helio(a: number, e: number, i: number, node: number, argPeri: number, M0: number, period: number, epoch = J2000_JD): SimpleElements {
   return { kind: 'simple', a: a * 149597870.7, e, i, node, argPeri, M0, epoch, period, frame: 'ecliptic' };
+}
+
+/** Osculating elements from JPL Horizons for 2026 December 4. */
+function horizons2026(a: number, e: number, i: number, node: number, argPeri: number, M0: number, period: number): SimpleElements {
+  return { kind: 'simple', a: a * AU_KM, e, i, node, argPeri, M0, epoch: 2461378.5, period, frame: 'ecliptic' };
 }
 
 const GRAY: [number, number, number] = [0.42, 0.41, 0.40];
@@ -71,8 +77,9 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: jpl(0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255,
       0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418),
     appearance: { kind: 'terrestrial', seed: 21, landLow: [0.45, 0.30, 0.15], landMid: [0.62, 0.45, 0.25], landHigh: [0.80, 0.65, 0.40], craters: 0.1, roughness: 0.8, variation: 0.5 },
-    atmosphere: { color: [0.95, 0.85, 0.60], height: 0.04, density: 1.6 },
-    clouds: { seed: 22, color: [0.96, 0.90, 0.72], coverage: 1.0, height: 0.012, speed: 60, opacity: 0.97 },
+    // The haze above the cloud tops ends near 100 km.
+    atmosphere: { color: [0.95, 0.85, 0.60], height: 0.0056, density: 1.6, glow: 0.12, aboveClouds: true },
+    clouds: { seed: 22, color: [0.96, 0.90, 0.72], coverage: 1.0, height: 0.012, speed: 60, opacity: 0.97, limb: 0 },
     temperature: 737,
     description: 'Yoğun CO₂ atmosferi ve sülfürik asit bulutlarıyla kaplı, sera etkisi nedeniyle Güneş Sistemi\'nin en sıcak gezegeni. Retrograd döner: bir Venüs günü (243 gün) bir Venüs yılından uzundur.',
     facts: { 'Yüzey basıncı': '92 bar', 'Atmosfer': '%96.5 CO₂, %3.5 N₂', 'Uydular': '0' },
@@ -100,7 +107,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(384_400, 0.0549, 5.145, 27.321661, 135.27, { frame: 'ecliptic', node: 125.08, argPeri: 318.15, nodeRate: -0.0529539, periRate: 0.1114041 }),
     appearance: { kind: 'terrestrial', seed: 33, landLow: [0.22, 0.22, 0.23], landMid: [0.38, 0.38, 0.38], landHigh: [0.58, 0.57, 0.55], craters: 1.0, roughness: 1.0, variation: 0.6 },
     description: 'Dünya\'nın tek doğal uydusu ve Güneş Sistemi\'nin beşinci büyük uydusu. Kilitli dönüş nedeniyle hep aynı yüzünü Dünya\'ya gösterir.',
-    facts: { 'Yüzey çekimi': '1.62 m/s²', 'Ortalama uzaklık': '384 400 km' },
+    facts: { 'Yüzey çekimi': '1.62 m/s²', 'Ortalama uzaklık': '384 400 km', 'Yüzey': 'Tamamen haritalandı (yörünge araçları)' },
   },
 
   /* ---------------- Mars ---------------- */
@@ -124,6 +131,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(9376, 0.0151, 1.08, 0.31891, 40),
     appearance: { kind: 'terrestrial', seed: 42, landLow: [0.18, 0.17, 0.16], landMid: [0.30, 0.28, 0.26], landHigh: [0.42, 0.40, 0.38], craters: 1.0, roughness: 1.4, variation: 0.3 },
     description: 'Mars\'ın büyük ve iç uydusu. Mars\'a o kadar yakındır ki gelgit kuvvetleri onu ~50 milyon yıl içinde parçalayacak veya yüzeye düşürecek.',
+    facts: { 'Yüzey': 'Viking ve Mars yörünge araçları; netlik değişir' },
   },
   {
     id: 'deimos', name: 'Deimos', type: 'moon', parent: 'mars',
@@ -131,6 +139,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(23_463, 0.0002, 1.79, 1.26244, 200),
     appearance: { kind: 'terrestrial', seed: 43, landLow: [0.20, 0.19, 0.18], landMid: [0.32, 0.31, 0.30], landHigh: [0.44, 0.42, 0.40], craters: 0.6, roughness: 1.2, variation: 0.3 },
     description: 'Mars\'ın küçük dış uydusu. Regolitle yumuşamış kraterli yüzeye sahip, muhtemelen yakalanmış bir asteroit.',
+    facts: { 'Yüzey': 'Viking ve Mars yörünge araçları; netlik değişir' },
   },
 
   /* ---------------- Jupiter ---------------- */
@@ -156,6 +165,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(421_800, 0.0041, 0.05, 1.769138, 10),
     appearance: { kind: 'terrestrial', seed: 52, landLow: [0.85, 0.75, 0.30], landMid: [0.95, 0.88, 0.55], landHigh: [0.60, 0.35, 0.15], craters: 0, roughness: 0.9, volcanic: true, variation: 1.0 },
     description: 'Güneş Sistemi\'nin jeolojik olarak en aktif cismi: 400\'den fazla aktif yanardağ. Jüpiter\'in gelgit ısıtması sülfür bileşikleriyle rengârenk bir yüzey yaratır.',
+    facts: { 'Yüzey': 'Voyager ve Galileo; netlik değişir' },
   },
   {
     id: 'europa', name: 'Europa', type: 'moon', parent: 'jupiter',
@@ -163,6 +173,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(671_100, 0.0094, 0.47, 3.551181, 120),
     appearance: { kind: 'terrestrial', seed: 53, landLow: [0.60, 0.42, 0.32], landMid: [0.88, 0.86, 0.84], landHigh: [0.97, 0.97, 0.98], craters: 0.05, roughness: 0.4, variation: 0.8 },
     description: 'Buz kabuğunun altında Dünya\'nın tüm okyanuslarından fazla sıvı su barındırdığı düşünülen uydu. Yüzeyi çizgi ve çatlaklarla kaplı, çok az kraterli.',
+    facts: { 'Yüzey': 'Voyager ve Galileo; netlik değişir' },
   },
   {
     id: 'ganymede', name: 'Ganymede', type: 'moon', parent: 'jupiter',
@@ -170,6 +181,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(1_070_400, 0.0013, 0.20, 7.154553, 250),
     appearance: { kind: 'terrestrial', seed: 54, landLow: [0.30, 0.27, 0.25], landMid: [0.48, 0.45, 0.42], landHigh: [0.72, 0.72, 0.72], craters: 0.5, roughness: 0.9, variation: 0.9 },
     description: 'Güneş Sistemi\'nin en büyük uydusu; Merkür\'den büyüktür. Kendi manyetik alanına sahip bilinen tek uydudur.',
+    facts: { 'Yüzey': 'Voyager ve Galileo; netlik değişir' },
   },
   {
     id: 'callisto', name: 'Callisto', type: 'moon', parent: 'jupiter',
@@ -177,6 +189,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(1_882_700, 0.0074, 0.19, 16.689018, 300),
     appearance: { kind: 'terrestrial', seed: 55, landLow: [0.15, 0.14, 0.13], landMid: [0.30, 0.28, 0.26], landHigh: [0.62, 0.62, 0.62], craters: 1.0, roughness: 1.0, variation: 0.5 },
     description: 'Güneş Sistemi\'nin en yoğun kraterlenmiş yüzeyi. Jeolojik olarak ölü, ~4 milyar yıllık antik bir yüzey.',
+    facts: { 'Yüzey': 'Voyager ve Galileo; netlik değişir' },
   },
 
   /* ---------------- Saturn ---------------- */
@@ -202,6 +215,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(185_540, 0.0196, 1.57, 0.942422, 15),
     appearance: { kind: 'terrestrial', seed: 63, landLow: [0.55, 0.55, 0.56], landMid: [0.75, 0.75, 0.76], landHigh: [0.92, 0.92, 0.93], craters: 1.0, roughness: 1.4, variation: 0.2 },
     description: '130 km çapındaki Herschel krateri ile "Ölüm Yıldızı"na benzeyen buzlu uydu.',
+    facts: { 'Yüzey': 'Voyager ve Cassini; netlik değişir' },
   },
   {
     id: 'enceladus', name: 'Enceladus', type: 'moon', parent: 'saturn',
@@ -209,6 +223,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(238_040, 0.0047, 0.01, 1.370218, 75),
     appearance: { kind: 'terrestrial', seed: 64, landLow: [0.80, 0.85, 0.90], landMid: [0.92, 0.95, 0.98], landHigh: [1.0, 1.0, 1.0], craters: 0.2, roughness: 0.5, variation: 0.3 },
     description: 'Güney kutbundan su buharı ve buz püskürten gayzerlere sahip; yüzey altı okyanusu astrobiyolojinin öncelikli hedeflerinden. Güneş Sistemi\'nin en yansıtıcı cismi.',
+    facts: { 'Yüzey': 'Voyager ve Cassini; netlik değişir' },
   },
   {
     id: 'tethys', name: 'Tethys', type: 'moon', parent: 'saturn',
@@ -216,6 +231,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(294_670, 0.0001, 1.09, 1.887802, 140),
     appearance: { kind: 'terrestrial', seed: 65, landLow: [0.62, 0.63, 0.65], landMid: [0.80, 0.81, 0.83], landHigh: [0.95, 0.95, 0.96], craters: 0.8, roughness: 1.0, variation: 0.3 },
     description: 'Neredeyse tamamen su buzundan oluşan uydu. Ithaca Chasma adlı dev vadi çevresinin dörtte üçünü dolaşır.',
+    facts: { 'Yüzey': 'Voyager ve Cassini; netlik değişir' },
   },
   {
     id: 'dione', name: 'Dione', type: 'moon', parent: 'saturn',
@@ -223,6 +239,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(377_420, 0.0022, 0.03, 2.736915, 210),
     appearance: { kind: 'terrestrial', seed: 66, landLow: [0.55, 0.56, 0.58], landMid: [0.76, 0.77, 0.79], landHigh: [0.93, 0.93, 0.95], craters: 0.7, roughness: 0.9, variation: 0.4 },
     description: 'Parlak buz uçurumlarıyla ("wispy terrain") tanınan buzlu uydu.',
+    facts: { 'Yüzey': 'Voyager ve Cassini; netlik değişir' },
   },
   {
     id: 'rhea', name: 'Rhea', type: 'moon', parent: 'saturn',
@@ -230,17 +247,20 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(527_070, 0.0010, 0.33, 4.5175, 290),
     appearance: { kind: 'terrestrial', seed: 67, landLow: [0.55, 0.56, 0.57], landMid: [0.74, 0.75, 0.76], landHigh: [0.90, 0.90, 0.91], craters: 0.9, roughness: 1.0, variation: 0.3 },
     description: 'Satürn\'ün ikinci büyük uydusu; yoğun kraterli buz yüzeyi.',
+    facts: { 'Yüzey': 'Voyager ve Cassini; netlik değişir' },
   },
   {
     id: 'titan', name: 'Titan', type: 'moon', parent: 'saturn',
     radius: 2574.7, mass: 1.3452e23, albedo: 0.22, rotationPeriod: 'sync',
     orbit: moonOrbit(1_221_870, 0.0288, 0.31, 15.945421, 330),
     appearance: { kind: 'terrestrial', seed: 68, ocean: [0.10, 0.08, 0.05], landLow: [0.35, 0.25, 0.12], landMid: [0.55, 0.40, 0.20], landHigh: [0.70, 0.58, 0.38], seaLevel: 0.42, craters: 0.05, roughness: 0.6, variation: 0.6 },
-    atmosphere: { color: [0.95, 0.65, 0.30], height: 0.10, density: 1.6 },
-    clouds: { seed: 69, color: [0.90, 0.62, 0.30], coverage: 1.0, height: 0.04, speed: 1.5, opacity: 0.92 },
+    // The main haze fades within about 250 km. The detached layer is drawn near 500 km, where Cassini first saw it.
+    atmosphere: { color: [0.95, 0.65, 0.30], height: 0.0728, density: 1.6, glow: 0.45, falloff: 8, aboveClouds: true,
+      detached: { altitude: 0.8, thickness: 0.13, color: [0.011, 0.0095, 0.016] } },
+    clouds: { seed: 69, color: [0.90, 0.62, 0.30], coverage: 1.0, height: 0.04, speed: 1.5, opacity: 1, limb: 0 },
     temperature: 94,
     description: 'Yoğun azot atmosferine sahip tek uydu. Yüzeyinde sıvı metan-etan gölleri ve denizleri, hidrokarbon yağmuru ve kum tepeleri vardır.',
-    facts: { 'Yüzey basıncı': '1.45 bar', 'Atmosfer': '%95 N₂, %5 CH₄' },
+    facts: { 'Yüzey basıncı': '1.45 bar', 'Atmosfer': '%95 N₂, %5 CH₄', 'Yüzey': 'Pus altında gizli; Cassini kızılötesinde haritaladı' },
   },
   {
     id: 'iapetus', name: 'Iapetus', type: 'moon', parent: 'saturn',
@@ -248,6 +268,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(3_560_840, 0.0283, 15.47, 79.3215, 60, { frame: 'laplace' }),
     appearance: { kind: 'terrestrial', seed: 70, landLow: [0.08, 0.06, 0.04], landMid: [0.45, 0.42, 0.38], landHigh: [0.88, 0.88, 0.86], craters: 0.8, roughness: 1.0, variation: 1.0 },
     description: 'Bir yarısı kömür karası, diğer yarısı kar beyazı olan "yin-yang" uydu. Ekvatorunda 20 km yüksekliğinde gizemli bir sırt uzanır.',
+    facts: { 'Yüzey': 'Voyager ve Cassini; netlik değişir' },
   },
 
   /* ---------------- Uranus ---------------- */
@@ -258,10 +279,12 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: jpl(19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503,
       -0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589),
     appearance: {
-      kind: 'gas', seed: 71, bandFreq: 4.0, turbulence: 0.15,
-      bands: [[0.60, 0.85, 0.90], [0.55, 0.80, 0.88], [0.66, 0.88, 0.92], [0.58, 0.82, 0.90]],
+      // Natural colour after Irwin et al. 2024: both ice giants are pale greenish blue, Neptune slightly bluer.
+      kind: 'gas', seed: 71, bandFreq: 3.0, turbulence: 0.25,
+      bands: [[0.35, 0.61, 0.66], [0.38, 0.64, 0.69], [0.49, 0.71, 0.72]],
+      iceGiant: { pole: 0.55, clouds: 0 },
     },
-    atmosphere: { color: [0.6, 0.9, 1.0], height: 0.02, density: 0.5 },
+    atmosphere: { color: [0.6, 0.9, 1.0], height: 0.02, density: 0.5, glow: 0 },
     rings: { inner: 41_800, outer: 51_150, color: [0.45, 0.45, 0.48], opacity: 0.35, seed: 72, gaps: [[44_700, 2_400], [47_600, 1_600], [49_000, 1_200]] },
     temperature: 76,
     description: 'Dönme ekseni 98° yatık olan buz devi; neredeyse yörünge düzleminde "yuvarlanır". Metan atmosferi ona soluk camgöbeği rengini verir.',
@@ -273,6 +296,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(129_900, 0.0013, 4.34, 1.413479, 30),
     appearance: { kind: 'terrestrial', seed: 73, landLow: [0.40, 0.40, 0.42], landMid: [0.60, 0.60, 0.62], landHigh: [0.82, 0.82, 0.84], craters: 0.6, roughness: 1.6, variation: 0.6 },
     description: 'Güneş Sistemi\'nin en yüksek uçurumu Verona Rupes (20 km) burada. Yüzeyi birbirinden kopuk jeolojik bölgelerin yamalı bohçası gibidir.',
+    facts: { 'Yüzey': 'Voyager 2, 1986: yalnız güney yarısı; düz alan görülmedi' },
   },
   {
     id: 'ariel', name: 'Ariel', type: 'moon', parent: 'uranus',
@@ -280,6 +304,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(190_900, 0.0012, 0.04, 2.520379, 100),
     appearance: { kind: 'terrestrial', seed: 74, landLow: [0.45, 0.45, 0.46], landMid: [0.66, 0.66, 0.67], landHigh: [0.88, 0.88, 0.89], craters: 0.5, roughness: 1.0, variation: 0.3 },
     description: 'Uranüs\'ün en parlak ve jeolojik olarak en genç yüzeyli uydusu.',
+    facts: { 'Yüzey': 'Voyager 2, 1986: yalnız güney yarısı; düz alan görülmedi' },
   },
   {
     id: 'umbriel', name: 'Umbriel', type: 'moon', parent: 'uranus',
@@ -287,6 +312,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(266_000, 0.0039, 0.13, 4.144177, 170),
     appearance: { kind: 'terrestrial', seed: 75, landLow: [0.20, 0.20, 0.21], landMid: [0.33, 0.33, 0.34], landHigh: [0.55, 0.55, 0.56], craters: 0.9, roughness: 1.0, variation: 0.3 },
     description: 'Uranüs\'ün en karanlık büyük uydusu. Kutbunda parlak "Wunda" halkası bulunur.',
+    facts: { 'Yüzey': 'Voyager 2, 1986: yalnız güney yarısı; düz alan görülmedi' },
   },
   {
     id: 'titania', name: 'Titania', type: 'moon', parent: 'uranus',
@@ -294,6 +320,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(436_300, 0.0011, 0.08, 8.705872, 240),
     appearance: { kind: 'terrestrial', seed: 76, landLow: [0.35, 0.34, 0.34], landMid: [0.55, 0.54, 0.54], landHigh: [0.78, 0.78, 0.78], craters: 0.7, roughness: 1.0, variation: 0.3 },
     description: 'Uranüs\'ün en büyük uydusu; dev kanyonlar ve fay sistemleriyle kaplı.',
+    facts: { 'Yüzey': 'Voyager 2, 1986: yalnız güney yarısı; düz alan görülmedi' },
   },
   {
     id: 'oberon', name: 'Oberon', type: 'moon', parent: 'uranus',
@@ -301,6 +328,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(583_500, 0.0014, 0.07, 13.463239, 310),
     appearance: { kind: 'terrestrial', seed: 77, landLow: [0.30, 0.29, 0.28], landMid: [0.50, 0.48, 0.47], landHigh: [0.72, 0.71, 0.70], craters: 0.9, roughness: 1.0, variation: 0.4 },
     description: 'Uranüs\'ün en dış büyük uydusu; kraterli, eski bir yüzeye ve 6 km yüksekliğinde bir dağa sahip.',
+    facts: { 'Yüzey': 'Voyager 2, 1986: yalnız güney yarısı; düz alan görülmedi' },
   },
 
   /* ---------------- Neptune ---------------- */
@@ -311,15 +339,18 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: jpl(30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574,
       0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664),
     appearance: {
-      kind: 'gas', seed: 81, bandFreq: 5.0, turbulence: 0.5,
-      bands: [[0.20, 0.35, 0.85], [0.25, 0.45, 0.95], [0.18, 0.30, 0.75], [0.35, 0.55, 1.0]],
-      storm: [-25, 80, 0.09, 0.08, 0.12, 0.35],
+      // The spot is the Great Dark Spot of 1989 (Voyager 2), at its place and size then. It has since gone.
+      kind: 'gas', seed: 81, bandFreq: 4.0, turbulence: 0.6,
+      bands: [[0.22, 0.45, 0.62], [0.27, 0.51, 0.68], [0.32, 0.55, 0.69]],
+      storm: [-20, 80, 0.13, 0.13, 0.31, 0.49],
+      iceGiant: { pole: 0.3, clouds: 0.55 },
     },
-    atmosphere: { color: [0.4, 0.6, 1.0], height: 0.02, density: 0.5 },
+    atmosphere: { color: [0.5, 0.75, 0.95], height: 0.02, density: 0.5, glow: 0 },
     rings: { inner: 53_000, outer: 63_000, color: [0.45, 0.42, 0.42], opacity: 0.25, seed: 82, gaps: [[56_000, 3_000], [60_500, 1_500]] },
     temperature: 72,
     description: 'Güneş\'ten en uzak gezegen. Güneş Sistemi\'nin en hızlı rüzgârları (2100 km/sa) burada eser. Teleskopla değil, matematikle keşfedilmiştir (1846).',
-    facts: { 'Uydular': '16', 'Yörünge periyodu': '164.8 yıl', 'Keşif': '1846, Le Verrier / Galle' },
+    facts: { 'Uydular': '16', 'Yörünge periyodu': '164.8 yıl', 'Keşif': '1846, Le Verrier / Galle',
+      'Koyu leke': 'Voyager 2\'nin 1989\'da gördüğü hâliyle; sonradan kayboldu' },
   },
   {
     id: 'triton', name: 'Triton', type: 'moon', parent: 'neptune',
@@ -329,6 +360,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     atmosphere: { color: [0.7, 0.75, 0.9], height: 0.015, density: 0.15 },
     temperature: 38,
     description: 'Neptün etrafında retrograd dönen tek büyük uydu — muhtemelen yakalanmış bir Kuiper Kuşağı cismi. Azot gayzerleri ve "kavun kabuğu" arazisi ile bilinir.',
+    facts: { 'Yüzey': 'Voyager 2, 1989: üçte ikisi; düz alan görülmedi' },
   },
 
   /* ---------------- Pluto system ---------------- */
@@ -339,7 +371,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: jpl(39.48211675, 0.24882730, 17.14001206, 238.92903833, 224.06891629, 110.30393684,
       -0.00031596, 0.00005170, 0.00004818, 145.20780515, -0.04062942, -0.01183482),
     appearance: { kind: 'terrestrial', seed: 91, landLow: [0.35, 0.22, 0.15], landMid: [0.72, 0.60, 0.50], landHigh: [0.95, 0.93, 0.90], ice: [0.97, 0.96, 0.95], iceCaps: 0.6, craters: 0.3, roughness: 0.8, variation: 1.0 },
-    atmosphere: { color: [0.55, 0.65, 0.95], height: 0.03, density: 0.2 },
+    atmosphere: { color: [0.55, 0.65, 0.95], height: 0.03, density: 0.2, glow: 0.2, forward: 8 },
     temperature: 44,
     description: 'Kuiper Kuşağı\'nın en ünlü cüce gezegeni. Azot buzundan oluşan kalp şeklindeki Sputnik Planitia, mavi katmanlı atmosfer ve Charon ile ikili sistem oluşturur.',
     facts: { 'Keşif': '1930, Clyde Tombaugh', 'Uydular': '5', 'Yeniden sınıflandırma': '2006 (cüce gezegen)' },
@@ -350,6 +382,7 @@ export const SOLAR_SYSTEM: BodyData[] = [
     orbit: moonOrbit(19_591, 0.0002, 0.08, 6.387230, 180),
     appearance: { kind: 'terrestrial', seed: 92, landLow: [0.35, 0.34, 0.34], landMid: [0.55, 0.54, 0.54], landHigh: [0.78, 0.76, 0.75], craters: 0.5, roughness: 0.9, variation: 0.5 },
     description: 'Plüton\'un yarısı büyüklüğündeki uydusu; kızılımsı kutup bölgesi (Mordor Macula) Plüton\'dan kaçan metanla oluşmuştur.',
+    facts: { 'Yüzey': 'New Horizons, 2015: uzak güney görülmedi, düz gösterilir' },
   },
 
   /* ---------------- Dwarf planets & asteroids ---------------- */
@@ -370,17 +403,23 @@ export const SOLAR_SYSTEM: BodyData[] = [
   },
   {
     id: 'eris', name: 'Eris', type: 'dwarf', parent: 'sun',
-    radius: 1163, mass: 1.6466e22, albedo: 0.96, rotationPeriod: 25.9, tilt: 78,
+    // Synchronous with Dysnomia's orbit, 15.78590 d (Holler et al. 2021): light-curve period 15.771 ± 0.008 d
+    // (Bernstein et al. 2023, PSJ 4, 115) and about 15.8 d (Szakáts et al. 2023, A&A 669, L3). Formerly 25.9 h.
+    radius: 1163, mass: 1.6466e22, albedo: 0.96, rotationPeriod: 378.8616, tilt: 78,
     orbit: helio(67.864, 0.43607, 44.040, 35.951, 151.639, 205.99, 204_199),
-    appearance: { kind: 'terrestrial', seed: 103, landLow: [0.80, 0.82, 0.85], landMid: [0.92, 0.93, 0.95], landHigh: [1.0, 1.0, 1.0], craters: 0.1, roughness: 0.5, variation: 0.2 },
+    // No spacecraft has visited Eris and no surface map exists, so it is one even, very bright tone (albedo 0.96).
+    appearance: { kind: 'terrestrial', seed: 103, landLow: [0.84, 0.84, 0.85], landMid: [0.84, 0.84, 0.85], landHigh: [0.84, 0.84, 0.85], plain: true },
     description: 'Plüton\'dan daha kütleli en büyük bilinen cüce gezegen. Keşfi Plüton\'un yeniden sınıflandırılmasını tetikledi. Metan buzuyla kaplı çok parlak yüzey.',
-    facts: { 'Keşif': '2005, M. Brown vd.', 'Uydu': 'Dysnomia' },
+    facts: { 'Keşif': '2005, M. Brown vd.', 'Uydu': 'Dysnomia', 'Yüzey': 'Haritası yok; tek düz ton olarak gösterilir' },
   },
   {
     id: 'haumea', name: 'Haumea', type: 'dwarf', parent: 'sun',
-    radius: 780, flattening: 0.45, mass: 4.006e21, albedo: 0.66, rotationPeriod: 3.9155, tilt: 15,
+    radius: 780, flattening: 0.45, mass: 4.006e21, albedo: 0.66, rotationPeriod: 3.9155,
+    // Ortiz et al. (2017): preferred J2000 pole and a 70 km equatorial ring centred at 2,287 km.
+    pole: { ra: 285.1, dec: -10.6 },
     orbit: helio(43.116, 0.19642, 28.2137, 122.167, 239.041, 218.205, 103_468),
     appearance: { kind: 'terrestrial', seed: 104, landLow: [0.70, 0.70, 0.72], landMid: [0.85, 0.85, 0.87], landHigh: [0.98, 0.98, 1.0], craters: 0.1, roughness: 0.5, variation: 0.3 },
+    rings: { inner: 2252, outer: 2322, color: [0.50, 0.47, 0.43], opacity: 0.38, seed: 104 },
     description: 'Yalnızca 3.9 saatte dönen, bu yüzden elipsoid şeklinde uzamış cüce gezegen. Kendi halka sistemine sahip bilinen ilk trans-Neptün cismi.',
   },
   {
@@ -402,6 +441,23 @@ export const SOLAR_SYSTEM: BodyData[] = [
 
   /* ---------------- Spacecraft ---------------- */
   ...SPACECRAFT,
+
+  /* ---------------- V17 irregular bodies ---------------- */
+  // Listed last, where the accepted V17 previews placed them. Each names an authored shape; without one it draws as a spheroid.
+  {
+    id: 'arrokoth', name: 'Arrokoth', type: 'asteroid', parent: 'sun', shape: 'arrokoth', radius: 9.948, mass: 2.06e15,
+    albedo: .21, rotationPeriod: 15.4453, pole: { ra: 319.37, dec: -25.588 },
+    orbit: horizons2026(44.0558675, .03515868, 2.45142077, 159.0201393, 188.1367562, 312.2484366, 106808.0689),
+    appearance: { kind: 'terrestrial', seed: 486, landLow: [.16, .09, .07], landMid: [.28, .17, .12], landHigh: [.42, .28, .21], craters: .2, roughness: 1, variation: .3 },
+  },
+  {
+    id: 'comet-67p', name: '67P/Churyumov-Gerasimenko', type: 'comet', parent: 'sun', shape: 'comet67p', radius: 1.65, mass: 9.982e12,
+    albedo: .06, rotationPeriod: 12.4041, pole: { ra: 69.54, dec: 64.11 },
+    orbit: horizons2026(3.458972205, .6494495673, 3.865911835, 36.28398829, 22.24097516, 284.5333365, 2349.735808),
+    appearance: { kind: 'terrestrial', seed: 67, landLow: [.06, .055, .05], landMid: [.12, .11, .10], landHigh: [.2, .19, .18], craters: .2, roughness: 2, variation: .3 },
+  },
+  // Present only in the isolated V18 Batch 2 build.
+  ...REACH_V18_BATCH2_BODIES,
 ];
 
 export const PLANET_HOTKEYS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'sun'];

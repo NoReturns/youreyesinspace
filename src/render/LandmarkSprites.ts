@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { SKY_RADIUS_KM } from '../core/constants';
 import type { Landmark } from '../core/Universe';
-import { LANDMARK_ATLAS_GRID, LANDMARK_ATLAS_SLOT, LANDMARK_IMAGES } from '../data/landmarkImages';
+import { LANDMARK_ATLAS_GRID, LANDMARK_ATLAS_SLOT, LANDMARK_IMAGES, type LandmarkImage } from '../data/landmarkImages';
 import { GalaxyCloud } from './GalaxyCloud';
 import { loadNebulaImage } from './NebulaImages';
 import { Shaders } from './shaders';
@@ -37,7 +37,8 @@ export class LandmarkSprites {
   private readonly pool: LandmarkScreen[] = [];
   private atlasFadeStart = 0;
 
-  constructor(readonly landmarks: Landmark[], scene: Scene) {
+  constructor(readonly landmarks: Landmark[], scene: Scene,
+    private readonly photos: Readonly<Record<string, LandmarkImage>> = LANDMARK_IMAGES) {
     const n = landmarks.length;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     const rad = new Float32Array(n), kind = new Float32Array(n), mag = new Float32Array(n), seed = new Float32Array(n), idx = new Float32Array(n);
@@ -47,11 +48,12 @@ export class LandmarkSprites {
       pos[i * 3] = l.positionPc.x; pos[i * 3 + 1] = l.positionPc.y; pos[i * 3 + 2] = l.positionPc.z;
       col[i * 3] = l.def.color[0]; col[i * 3 + 1] = l.def.color[1]; col[i * 3 + 2] = l.def.color[2];
       rad[i] = l.def.radiusPc;
-      kind[i] = KIND_CODE[l.def.kind];
+      // Nonluminous developer anchors exist for camera and card lookup only.
+      kind[i] = l.def.color.every(channel => channel === 0) ? -1 : KIND_CODE[l.def.kind];
       mag[i] = l.def.absMag;
       seed[i] = (i * 7.31) % 13;
       idx[i] = i;
-      const photo = LANDMARK_IMAGES[l.def.id];
+      const photo = photos[l.def.id];
       if (photo && files.length < LANDMARK_ATLAS_GRID * LANDMARK_ATLAS_GRID) {
         img[i] = files.length; span[i] = photo.span; files.push(photo.file); imageIndices.push(i);
       } else {
@@ -150,6 +152,8 @@ export class LandmarkSprites {
     return best;
   }
 
+  photoFor(id: string): LandmarkImage | undefined { return this.photos[id]; }
+
   setVisible(v: boolean): void { this.mesh.visible = v; }
 
   /** Once the volumetric clouds exist, photographed sprites fade out as they get resolved */
@@ -174,7 +178,8 @@ export class LandmarkSprites {
    * @param currentSystem id of the current system (a star landmark we're in is drawn as a body)
    * @param galaxyDist function giving the camera's distance to a galaxy centre in galaxy radii
    */
-  update(camPc: Vector3, pxPerRad: number, currentSystem: string, galaxyRatio: (gi: number) => number): void {
+  update(camPc: Vector3, pxPerRad: number, currentSystem: string, galaxyRatio: (gi: number) => number,
+    suppressedId?: string): void {
     this.camPc.copy(camPc);
     const u = this.mat.uniforms;
     u.uCamPc.value.copy(camPc);
@@ -184,7 +189,10 @@ export class LandmarkSprites {
     this.named.length = 0;
     for (let i = 0; i < this.landmarks.length; i++) {
       const l = this.landmarks[i];
-      if (l.systemId !== null && l.systemId === currentSystem) { hide = i; continue; }
+      if (l.def.id === suppressedId || (l.systemId !== null && l.systemId === currentSystem)) {
+        hide = i;
+        continue;
+      }
       // labels: only when the host galaxy is resolved (inside or close), so a far galaxy's
       // landmarks don't pile onto its own label
       if (galaxyRatio(l.galaxy) > 4) continue;

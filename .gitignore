@@ -8,3 +8,6 @@ dist
 /validation/star-stability/**/*.png
 
 /validation/star-stability/**/*.png
+
+# Output of the capture and inspection scripts.
+/validation/

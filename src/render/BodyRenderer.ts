@@ -1,10 +1,11 @@
 import {
-  AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, Mesh,
+  AdditiveBlending, AmbientLight, BackSide, Box3, CircleGeometry, Matrix4, Color, CylinderGeometry, DirectionalLight, DoubleSide, FrontSide, Group, InstancedMesh, Mesh,
   MeshStandardMaterial, NormalBlending, PlaneGeometry, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Sphere, SphereGeometry,
-  SRGBColorSpace, TextureLoader, Vector3, Vector4, type Camera, type IUniform, type Quaternion, type Texture,
+  SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, type Camera, type IUniform, type Quaternion, type Texture, type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import type { CelestialBody } from '../core/CelestialBody';
 import type { StarSystem } from '../core/StarSystem';
 import { DEG, PARSEC_KM } from '../core/constants';
@@ -12,8 +13,18 @@ import { temperatureToRgb } from '../astro/stellar';
 import { IMAGERY } from '../data/imagery';
 import { reachImagery, type ReachVisualAssets } from '../reach/ReachVisualAssets';
 import { Shaders } from './shaders';
+import { stellarConvection, setStellarConvectionPhase } from './StellarConvection';
 import { TileGlobe } from './TileGlobe';
+import { EarthLook } from './earth/EarthLook';
+import { IrregularBody, type IrregularHost } from './irregular/IrregularBody';
+import { IRREGULAR_SKINS } from './irregular/skins';
+import { SmallBody, type SmallBodyState } from './smallbody/SmallBody';
+import { SMALL_BODIES } from './smallbody/skins';
+import { renderReadiness } from './RenderReadiness';
+import { CraftLook, repairCraftModel } from './SpacecraftLook';
+import { reachCraftCentre } from '../reach/ReachSpacecraft';
 import { buildProceduralShip, disposeGroup } from './ProceduralShips';
+import { AMBIENT_RATE, ambientClock, CYCLE_RATE, cyclePhase, spinNeedsIntegration } from './AnimationClock';
 
 export interface RenderSettings {
   atmospheres: boolean;
@@ -22,15 +33,42 @@ export interface RenderSettings {
   shadows: boolean;
   /** real imagery tiles (NASA GIBS / Solar System Treks) on bodies listed in IMAGERY */
   imagery: boolean;
+  /** Experimental panorama: cull imagery tiles against every selected source sector. */
+  tileCameras?: readonly Camera[];
   /** tour work light: lift the night side of these bodies (0 = off, 1 = lit as at noon) */
   fill?: ReadonlyMap<string, number> | null;
+  /** Body being flown to. Its authored geometry is built on the way. */
+  upcoming?: string | null;
+  /** Placement of a prepared small body's members, from the scene clock of the visit. */
+  smallBody?: (id: string, toSun: Vector3) => SmallBodyState;
+  /** The Reach: orientation of a pointed spacecraft, or null to keep the body's own. */
+  craftAttitude?: (body: CelestialBody) => Quaternion | null;
+  /** The Reach: compile a spacecraft's programs on the way to it, before it is drawn. Null where that is unavailable. */
+  prepareCraft?: (probe: Scene) => Promise<void> | null;
   /** tour comparison body fading in / out (brightness 0..1) */
   ghost?: { id: string; alpha: number } | null;
 }
 
 const _v = new Vector3();
 const _n = new Vector3();
+const _yAxis = new Vector3(0, 1, 0);
+const _m4 = new Matrix4();
+const _pivot = new Matrix4();
+const _cone = new Matrix4();
+/** Spin phases sampled, evenly over one full rotation, by the rotation-averaged pulsar beam envelope. */
+const BEAM_EXPOSURE_COPIES = 32;
+/**
+ * Display stretch of the integrated envelope. 1 is the plain time average of the instantaneous
+ * beam over a whole rotation; a beam 2 x beamHalfAngle wide sweeping a cone of opening
+ * magneticTilt covers a point only ~1/8 of each turn, so the plain average is too faint to see.
+ * 8 lifts the envelope back to roughly the instantaneous beam's peak brightness, like a
+ * stretched long exposure (an illustrative display gain). It scales the whole envelope uniformly: the swept shape, its
+ * constancy from frame to frame and the claimed spin frequency are unchanged.
+ */
+const BEAM_EXPOSURE_GAIN = 8;
 const _v2 = new Vector3();
+/** JWST, the largest, is complete in 35 frames, while still a few pixels across. */
+const CRAFT_PARTS_PER_FRAME = 48;
 
 type Uniforms = Record<string, IUniform>;
 
@@ -70,24 +108,103 @@ function ringGapUniforms(body: CelestialBody): Vector4[] {
   return out;
 }
 
+/** Stellar photosphere material. Shared by live stars and the program-preparation probe. */
+function starSurfaceMaterial(baseUniforms: Uniforms, temperature: number, intensity: number,
+  convection: ReturnType<typeof stellarConvection>): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: Shaders.surfaceVert,
+    fragmentShader: Shaders.starFrag,
+    defines: convection === 'betelgeuse' ? { BETELGEUSE_CONVECTION: 1 }
+      : convection === 'woh-g64' ? { WOH_G64_CONVECTION: 1 } : {},
+    uniforms: { ...baseUniforms, uTemperature: { value: temperature }, uIntensity: { value: intensity },
+      uDrift: { value: new Vector3() }, uMotionStrength: { value: 0 }, uColorWarmth: { value: 0 },
+      ...(convection ? { uConvectionPhase: { value: new Vector3() } } : {}) },
+  });
+}
+
+/** Corona billboard material, tinted by the photosphere temperature. */
+function coronaMaterial(color: Color, convection: ReturnType<typeof stellarConvection>): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: Shaders.billboardVert,
+    fragmentShader: Shaders.coronaFrag,
+    defines: convection === 'woh-g64' ? { WOH_G64_DUST: 1 } : {},
+    uniforms: {
+      uAmbient: { value: new Vector3() },
+      uDrift: { value: new Vector3() },
+      uMotionStrength: { value: 0 },
+      uColorWarmth: { value: 0 },
+      uColor: { value: color },
+      uIntensity: { value: 1.0 },
+      uCoreRadius: { value: 1 / 7 },
+    },
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+  });
+}
+
+let stellarProbe: Scene | null = null;
+/**
+ * A probe holding the ordinary stellar surface and corona programs (no convection variant), for
+ * preparation before the first stellar system is entered. Its materials stay alive for the page,
+ * so the linked programs remain in Three's cache for the live materials that reuse them.
+ */
+export function stellarProgramProbe(): Scene {
+  if (stellarProbe) return stellarProbe;
+  const base: Uniforms = { uSeed: { value: 1 }, uAmbient: { value: new Vector3() }, uIrregular: { value: 0 },
+    uFlattening: { value: 0 } };
+  stellarProbe = new Scene();
+  for (const mesh of [new Mesh(new SphereGeometry(1, 8, 6), starSurfaceMaterial(base, 5800, 0.75, null)),
+    new Mesh(new PlaneGeometry(2, 2), coronaMaterial(new Color(1, 1, 1), null))]) {
+    mesh.frustumCulled = false;
+    stellarProbe.add(mesh);
+  }
+  return stellarProbe;
+}
+
 /** Renders one celestial body: surface, clouds, atmosphere, rings, corona. */
-// NASA 3D Resources GLBs are Draco-compressed; three r186 resolves the decoder (wasm) through
-// the bundler, so it ships as a hashed asset alongside the app.
+// Legacy NASA GLBs use Draco; the ISS VTAD model uses KTX2 textures. Both decoders ship offline.
 const gltfLoader = new GLTFLoader().setDRACOLoader(new DRACOLoader());
 /** Loaded glTF scenes by URL (shared between views, cloned per body) */
 const modelCache = new Map<string, Promise<Group>>();
 const textureLoader = new TextureLoader();
+const ISS_MODEL = '/models/iss-vtad-uastc-joined.glb';
+const ISS_FALLBACK_MODEL = '/models/iss.glb';
+
+/** Configure KTX2 for this WebView before any glTF request. */
+export function initializeSpacecraftModelLoader(renderer: WebGLRenderer, preloadIss: boolean): void {
+  const transcoderPath = import.meta.env.DEV ? '/node_modules/three/examples/jsm/libs/basis/' : '/basis/';
+  gltfLoader.setKTX2Loader(new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(renderer));
+  if (preloadIss) {
+    // Reach visits ISS early; warm the shared cache before approach on each display.
+    void loadModel(ISS_MODEL).catch((error) => console.error('ISS model and fallback failed to load', error));
+  }
+}
 
 function loadModel(url: string): Promise<Group> {
   let p = modelCache.get(url);
   if (!p) {
-    p = new Promise<Group>((resolve, reject) => {
+    const fetchModel = (path: string) => new Promise<Group>((resolve, reject) => {
       // /models/* is served with an immutable cache; the build id busts it on redeploy
-      gltfLoader.load(`${url}?v=${__BUILD_ID__}`, (gltf) => resolve(gltf.scene), undefined, (err) => reject(err));
+      gltfLoader.load(`${path}?v=${__BUILD_ID__}`, (gltf) => resolve(gltf.scene), undefined, (err) => reject(err));
     });
+    if (url === ISS_MODEL) {
+      p = fetchModel(ISS_MODEL).catch((error) => {
+        console.warn('ISS VTAD load failed; using existing ISS model', error);
+        return fetchModel(ISS_FALLBACK_MODEL);
+      });
+    } else {
+      p = fetchModel(url);
+    }
     modelCache.set(url, p);
   }
   return p;
+}
+
+/** Share the existing model cache with development-only local encounters. */
+export function loadReachSpacecraftModel(url: string): Promise<Group> {
+  return loadModel(url).then((source) => source.clone(true));
 }
 
 export class BodyView {
@@ -99,6 +216,11 @@ export class BodyView {
   /** spacecraft model, once loaded */
   model: Group | null = null;
   private modelRequested = false;
+  /** The Reach's framing and light for a pointed spacecraft. */
+  private craftLook: CraftLook | null = null;
+  private disposed = false;
+  /** Parts still to be shown. Each uploads its geometry in the frame that first draws it, so they are spread out. */
+  private readonly craftParts: Mesh[] = [];
   private ground: Mesh | null = null;
   clouds?: Mesh;
   cloudsMat?: ShaderMaterial;
@@ -106,6 +228,17 @@ export class BodyView {
   atmosphereMat?: ShaderMaterial;
   rings?: Mesh;
   ringsMat?: ShaderMaterial;
+  /**
+   * Another renderer draws this body's rings (Stage 03D Saturn integration). The annulus stays hidden; the ring uniforms
+   * stay set so the globe's ring shadow, which that renderer re-points to its own tables, still runs.
+   */
+  ringsReplaced = false;
+  /**
+   * The atmosphere shell is not drawn (Stage 03D-R1, Saturn integration). The shell is a sphere of the equatorial radius,
+   * so on a strongly oblate globe (Saturn, flattening 0.098) it stands up to a tenth of a radius off the polar limb as a
+   * second, detached rim and veils the rings; the globe shader's own limb term already follows the oblate limb.
+   */
+  shellHidden = false;
   corona?: Mesh;
   coronaMat?: ShaderMaterial;
   /** procedural (primitive-built) model whose GPU resources belong to this view */
@@ -115,6 +248,12 @@ export class BodyView {
   beamMat?: ShaderMaterial;
   /** pulsar: unit magnetic axis in group-local space */
   private magAxis?: Vector3;
+  /** Spin axes of the beam copies (body frame). One axis when the spin can be sampled, several when integrated. */
+  private beamAxes: Vector3[] = [];
+  /** Rotation too fast for the presentation cadence: show the rotation-averaged beam envelope. */
+  readonly beamIntegrated: boolean;
+  /** Noise-time rate of the surface material (AnimationClock.AMBIENT_RATE). */
+  private surfaceRate = 0;
   occluders: CelestialBody[] = [];
   /** cloud deck visibility 0..1 — eases toward the setting instead of popping (tours strip Venus) */
   private cloudFade = 1;
@@ -130,21 +269,28 @@ export class BodyView {
   /** streamed imagery layer, replaces the procedural surface once loaded */
   tiles: TileGlobe | null = null;
   imageryActive = false;
+  /** Authored geometry, present only near the body or on the way to it. */
+  irregular: IrregularBody | null = null;
+  small: SmallBody | null = null;
+  private scene: Scene | null = null;
   private cylindricalTexture: Texture | null = null;
 
   private lit: Uniforms[] = [];
+  /** The Reach's Earth materials. Null for every other body, the explorer and the procedural mode. */
+  private earth: EarthLook | null = null;
 
   constructor(body: CelestialBody, sphereGeo: SphereGeometry, starRadius: number, maxAnisotropy = 1,
-    reachVisuals?: ReachVisualAssets) {
+    reachVisuals?: ReachVisualAssets, private readonly irregularHost?: IrregularHost) {
     this.body = body;
     const d = body.data;
     const a = d.appearance;
 
     const irregular = d.radius < 50 ? 1.0 : d.radius < 300 && (d.type === 'asteroid' || d.type === 'comet') ? 0.5 : 0;
+    this.beamIntegrated = a.kind === 'pulsar' && spinNeedsIntegration(body.rotationPeriodS);
 
     const baseUniforms: Uniforms = {
       uSeed: { value: a.seed },
-      uTime: { value: 0 },
+      uAmbient: { value: new Vector3() },
       uIrregular: { value: irregular },
       uFlattening: { value: d.flattening ?? 0 },
     };
@@ -163,34 +309,20 @@ export class BodyView {
     if (a.kind === 'star' || a.kind === 'pulsar') {
       // neutron stars: million-kelvin surface → render as a blue-white star
       const T = a.kind === 'star' ? a.temperature : 28_000;
-      this.surfaceMat = new ShaderMaterial({
-        vertexShader: Shaders.surfaceVert,
-        fragmentShader: Shaders.starFrag,
-        uniforms: { ...baseUniforms, uTemperature: { value: T }, uIntensity: { value: a.kind === 'pulsar' ? 1.8 : 0.75 } },
-      });
+      this.surfaceRate = AMBIENT_RATE.star;
+      const convection = stellarConvection(d.id);
+      this.surfaceMat = starSurfaceMaterial(baseUniforms, T, a.kind === 'pulsar' ? 1.8 : 0.75, convection);
       // Corona billboard, tinted by the photosphere temperature
       const [cr, cg, cb] = temperatureToRgb(T);
       const warm = new Color(cr, cg, cb).lerp(new Color(1.0, 0.85, 0.6), T > 5000 && T < 6500 ? 0.6 : 0.15);
       if (a.kind === 'pulsar') warm.lerp(new Color(a.beamColor[0], a.beamColor[1], a.beamColor[2]), 0.5);
-      this.coronaMat = new ShaderMaterial({
-        vertexShader: Shaders.billboardVert,
-        fragmentShader: Shaders.coronaFrag,
-        uniforms: {
-          uTime: { value: 0 },
-          uColor: { value: warm },
-          uIntensity: { value: 1.0 },
-          uCoreRadius: { value: 1 / 7 },
-        },
-        transparent: true,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        depthTest: true,
-      });
+      this.coronaMat = coronaMaterial(warm, convection);
       this.corona = new Mesh(new PlaneGeometry(2, 2), this.coronaMat);
       this.corona.renderOrder = 5;
       this.corona.frustumCulled = false;
       if (a.kind === 'pulsar' && !a.quiet) this.buildBeams(a.magneticTilt, a.beamHalfAngle, a.beamLength, a.beamColor);
     } else if (a.kind === 'gas') {
+      this.surfaceRate = AMBIENT_RATE.gas;
       const bands = a.bands.slice(0, 6).map(vec3);
       while (bands.length < 6) bands.push(bands[bands.length - 1].clone());
       const lit = lightingUniforms();
@@ -206,8 +338,10 @@ export class BodyView {
           uTurbulence: { value: a.turbulence },
           uStorm: { value: a.storm ? new Vector4(a.storm[0] * DEG, a.storm[1] * DEG, a.storm[2], 1) : new Vector4(0, 0, 0, 0) },
           uStormColor: { value: a.storm ? new Vector3(a.storm[3], a.storm[4], a.storm[5]) : new Vector3() },
+          uStormPhase: { value: 0 },
+          uIceGiant: { value: a.iceGiant ? new Vector3(1, a.iceGiant.pole, a.iceGiant.clouds) : new Vector3() },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
-          uAtmDensity: { value: d.id === 'jupiter' ? 0 : d.atmosphere ? d.atmosphere.density : 0 },
+          uAtmDensity: { value: d.id === 'jupiter' ? 0 : d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0 },
           uCylindricalMap: { value: null },
           uUseCylindricalMap: { value: 0 },
         },
@@ -242,19 +376,26 @@ export class BodyView {
           uRoughness: { value: a.roughness ?? 1 },
           uCityLights: { value: a.cityLights ? 1 : 0 },
           uVolcanic: { value: a.volcanic ? 1 : 0 },
+          uLavaPhase: { value: 0 },
           uVariation: { value: a.variation ?? 0.5 },
+          uPlain: { value: a.plain ? 1 : 0 },
           uAtmColor: { value: d.atmosphere ? vec3(d.atmosphere.color) : new Vector3(1, 1, 1) },
-          uAtmDensity: { value: d.atmosphere ? d.atmosphere.density : 0 },
+          uAtmDensity: { value: d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0 },
           uSunsetColor: { value: d.atmosphere?.sunsetColor ? vec3(d.atmosphere.sunsetColor) : new Vector3(1, 0.6, 0.35) },
         },
       });
       const img = reachVisuals ? reachImagery(d.id, reachVisuals) : IMAGERY[d.id];
+      if (img && reachVisuals && d.id === 'earth') {
+        const cloudLit = lightingUniforms();
+        this.lit.push(cloudLit);
+        this.earth = new EarthLook(body, cloudLit, starRadius, maxAnisotropy, () => this.useProceduralClouds(cloudLit));
+      }
       if (img) {
         this.tiles = new TileGlobe(body, img, lit, {
           atmColor: this.surfaceMat.uniforms.uAtmColor.value as Vector3,
-          atmDensity: d.atmosphere ? d.atmosphere.density : 0,
+          atmDensity: d.atmosphere ? d.atmosphere.density * (d.atmosphere.glow ?? 1) : 0,
           sunsetColor: this.surfaceMat.uniforms.uSunsetColor.value as Vector3,
-        }, maxAnisotropy);
+        }, maxAnisotropy, this.earth);
         this.group.add(this.tiles.group);
       }
     }
@@ -265,35 +406,22 @@ export class BodyView {
 
     // Clouds
     if (d.clouds) {
-      const lit = lightingUniforms();
-      this.lit.push(lit);
-      this.cloudsMat = new ShaderMaterial({
-        vertexShader: Shaders.surfaceVert,
-        fragmentShader: Shaders.cloudsFrag,
-        uniforms: {
-          uSeed: { value: d.clouds.seed },
-          uTime: { value: 0 },
-          uIrregular: { value: 0 },
-          uFlattening: { value: d.flattening ?? 0 },
-          ...lit,
-          uColor: { value: vec3(d.clouds.color) },
-          uCoverage: { value: d.clouds.coverage },
-          uOpacity: { value: d.clouds.opacity },
-        },
-        transparent: true,
-        blending: NormalBlending,
-        depthWrite: false,
-      });
+      if (this.earth) this.cloudsMat = this.earth.cloudsMat;
+      else {
+        const lit = lightingUniforms();
+        this.lit.push(lit);
+        this.cloudsMat = this.proceduralClouds(lit);
+      }
       this.clouds = new Mesh(sphereGeo, this.cloudsMat);
-      this.clouds.scale.setScalar(body.equatorialRadius * (1 + d.clouds.height));
+      this.clouds.scale.setScalar(this.earth?.cloudScale ?? body.equatorialRadius * (1 + d.clouds.height));
       this.clouds.renderOrder = 2;
       this.clouds.frustumCulled = false;
       this.group.add(this.clouds);
     }
 
     // Atmosphere shell
-    if (d.atmosphere && d.id !== 'jupiter') {
-      this.atmosphereMat = new ShaderMaterial({
+    if (d.atmosphere && d.id !== 'jupiter' && d.atmosphere.glow !== 0) {
+      this.atmosphereMat = this.earth?.atmosphereMat ?? new ShaderMaterial({
         vertexShader: Shaders.atmosphereVert,
         fragmentShader: Shaders.atmosphereFrag,
         uniforms: {
@@ -301,12 +429,18 @@ export class BodyView {
           uSunRadius: { value: starRadius },
           uSunColor: { value: new Vector3(1, 1, 1) },
           uBodyPos: { value: new Vector3() },
-          uBodyRadius: { value: body.radius },
+          uBodyRadius: { value: body.radius * (1 + (d.atmosphere.aboveClouds ? d.clouds?.height ?? 0 : 0)) },
           uOuterRadius: { value: body.radius * (1 + d.atmosphere.height * 3.2) },
           uColor: { value: vec3(d.atmosphere.color) },
           uSunsetColor: { value: d.atmosphere.sunsetColor ? vec3(d.atmosphere.sunsetColor) : vec3(d.atmosphere.color) },
-          uDensity: { value: d.atmosphere.density },
+          uDensity: { value: d.atmosphere.density * (d.atmosphere.glow ?? 1) },
+          uFalloff: { value: d.atmosphere.falloff ?? 3.5 },
+          uForward: { value: d.atmosphere.forward ?? 0.6 },
+          uDetachedColor: { value: vec3(d.atmosphere.detached?.color ?? [0, 0, 0]) },
+          uDetached: { value: new Vector2(...(d.atmosphere.detached
+            ? [d.atmosphere.detached.altitude, d.atmosphere.detached.thickness] as const : [0, 0] as const)) },
           uOccluders: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
+          uInside: { value: 0 },
           uAlpha: { value: 1 },
         },
         transparent: true,
@@ -315,7 +449,7 @@ export class BodyView {
         side: FrontSide,
       });
       this.atmosphere = new Mesh(sphereGeo, this.atmosphereMat);
-      this.atmosphere.scale.setScalar(body.radius * (1 + d.atmosphere.height * 3.2));
+      this.atmosphere.scale.setScalar(this.earth?.shellScale ?? body.radius * (1 + d.atmosphere.height * 3.2));
       this.atmosphere.renderOrder = 3;
       this.atmosphere.frustumCulled = false;
     }
@@ -349,7 +483,43 @@ export class BodyView {
     }
   }
 
+  private proceduralClouds(lit: Uniforms): ShaderMaterial {
+    const d = this.body.data, clouds = d.clouds!;
+    return new ShaderMaterial({
+      vertexShader: Shaders.surfaceVert,
+      fragmentShader: Shaders.cloudsFrag,
+      uniforms: {
+        uSeed: { value: clouds.seed },
+        uAmbient: { value: new Vector3() },
+        uIrregular: { value: 0 },
+        uFlattening: { value: d.flattening ?? 0 },
+        ...lit,
+        uColor: { value: vec3(clouds.color) },
+        uCoverage: { value: clouds.coverage },
+        uOpacity: { value: clouds.opacity },
+        uLimb: { value: clouds.limb ?? 0.25 },
+      },
+      transparent: true,
+      blending: NormalBlending,
+      depthWrite: false,
+    });
+  }
+
+  /** Earth's observed cloud map could not be loaded. */
+  private useProceduralClouds(lit: Uniforms): void {
+    if (!this.clouds || !this.cloudsMat) return;
+    this.cloudsMat.dispose();
+    this.cloudsMat = this.proceduralClouds(lit);
+    this.clouds.material = this.cloudsMat;
+  }
+
+  /** Map sources of the Reach's Earth while they are drawn. */
+  get earthCredit(): string | null {
+    return this.earth && this.imageryActive ? this.tiles?.credit ?? null : null;
+  }
+
   addTo(scene: Scene): void {
+    this.scene = scene;
     scene.add(this.group);
     if (this.atmosphere) scene.add(this.atmosphere);
     if (this.corona) scene.add(this.corona);
@@ -369,7 +539,12 @@ export class BodyView {
   }
 
   /** Release GPU resources owned by this view (the sphere geometry is shared and kept). */
-  /** Two additive radiation cones along the (tilted) magnetic axis; they spin with `group`. */
+  /**
+   * Two additive radiation cones along the (tilted) magnetic axis; they spin with `group`.
+   * A spin faster than the presentation cadence can sample is shown instead as its
+   * rotation-averaged envelope: BEAM_EXPOSURE_COPIES cones evenly spaced over one full turn,
+   * held in the pole frame, so every frame shows the same time-averaged emission.
+   */
   private buildBeams(tiltDeg: number, halfAngleDeg: number, lengthRadii: number, color: [number, number, number]): void {
     const R = this.body.radius;
     const L = R * lengthRadii;
@@ -377,7 +552,7 @@ export class BodyView {
     this.beamMat = new ShaderMaterial({
       vertexShader: Shaders.beamVert,
       fragmentShader: Shaders.beamFrag,
-      uniforms: { uTime: { value: 0 }, uColor: { value: new Vector3(color[0], color[1], color[2]) }, uIntensity: { value: 1 } },
+      uniforms: { uStreakPhase: { value: 0 }, uColor: { value: new Vector3(color[0], color[1], color[2]) }, uIntensity: { value: 1 } },
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -388,34 +563,174 @@ export class BodyView {
     this.beams = new Group();
     this.magAxis = new Vector3(Math.sin(tiltDeg * DEG), Math.cos(tiltDeg * DEG), 0);
     const tilt = tiltDeg * DEG;
-    const up = new Mesh(geo, this.beamMat);
-    up.rotation.z = -tilt;
-    const down = new Mesh(geo, this.beamMat);
-    down.rotation.z = Math.PI - tilt;
-    for (const m of [up, down]) { m.frustumCulled = false; m.renderOrder = 4; this.beams.add(m); }
+    const copies = this.beamIntegrated ? BEAM_EXPOSURE_COPIES : 1;
+    if (this.beamIntegrated) {
+      // One instanced draw holds every sampled spin phase (up and down cone each). Additive blending
+      // without depth writes sums the copies the same way as separate meshes, at a fraction of the
+      // draw calls; the shared cone geometry and shader are unchanged.
+      const envelope = new InstancedMesh(geo, this.beamMat, copies * 2);
+      let index = 0;
+      for (let k = 0; k < copies; k++) {
+        const spin = (2 * Math.PI * k) / copies;
+        _pivot.makeRotationY(spin);
+        for (const z of [-tilt, Math.PI - tilt])
+          envelope.setMatrixAt(index++, _m4.multiplyMatrices(_pivot, _cone.makeRotationZ(z)));
+        this.beamAxes.push(this.magAxis.clone().applyAxisAngle(_yAxis, spin));
+      }
+      envelope.frustumCulled = false;
+      envelope.renderOrder = 4;
+      this.beams.add(envelope);
+      this.group.add(this.beams);
+      return;
+    }
+    for (let k = 0; k < copies; k++) {
+      const spin = (2 * Math.PI * k) / copies;
+      const pivot = new Group();
+      pivot.rotation.y = spin;
+      const up = new Mesh(geo, this.beamMat);
+      up.rotation.z = -tilt;
+      const down = new Mesh(geo, this.beamMat);
+      down.rotation.z = Math.PI - tilt;
+      for (const m of [up, down]) { m.frustumCulled = false; m.renderOrder = 4; pivot.add(m); }
+      this.beams.add(pivot);
+      this.beamAxes.push(this.magAxis.clone().applyAxisAngle(_yAxis, spin));
+    }
     this.group.add(this.beams);
   }
 
+  /** Settles true when the authored shape can be drawn, false if it is disposed first; null when none is requested. */
+  get irregularReady(): Promise<boolean> | null { return this.irregular?.whenReady ?? this.small?.whenReady ?? null; }
+
+  /** Start building the authored shape now (its worker runs off the main thread). */
+  requestIrregular(): void {
+    const shape = this.body.data.shape;
+    if (shape && this.irregularHost && !this.irregular)
+      this.irregular = new IrregularBody(shape, IRREGULAR_SKINS[shape], this.lit[0], this.irregularHost);
+    this.requestSmall();
+  }
+  private requestSmall(): void {
+    const id = this.body.data.small;
+    if (id && this.irregularHost && !this.small)
+      this.small = new SmallBody(id, this.lit[0], this.irregularHost, import.meta.env.BASE_URL);
+  }
+
+  /** The same life cycle as an irregular body: prepared on the way in, released on the way out. */
+  private updateSmall(settings: RenderSettings, sunRel: Vector3): void {
+    if (!this.body.data.small || !this.irregularHost) return;
+    const upcoming = settings.upcoming === this.body.id;
+    // A comet is prepared and kept for as long as its coma and tails could fill a pixel, not its nucleus.
+    const comet = SMALL_BODIES[this.body.data.small].comet;
+    const extent = comet ? this.apparentRadiusPx * comet.reach / this.body.radius : this.apparentRadiusPx;
+    if (!this.small && (upcoming || extent > 1.2)) this.requestSmall();
+    else if (this.small && !upcoming && extent < .6) {
+      this.small.dispose();
+      this.small = null;
+    }
+    const own = this.small, near = this.apparentRadiusPx > 4;
+    if (own?.ready && !own.group.parent) {
+      this.scene!.add(own.group);
+      if (near) own.emerge();
+      renderReadiness.mark(own.subject, 'attached');
+      renderReadiness.note(own.subject, 'attachedRadiusPx', this.apparentRadiusPx);
+    }
+    const shown = Boolean(own?.ready) && (this.meshVisible || Boolean(comet)) && settings.smallBody !== undefined;
+    // While the files are on their way the sky stays empty; a plain ball never stands in for a body of known shape.
+    this.surface!.visible = !shown && !(own && !own.whenSettled && near);
+    if (!own) return;
+    own.group.visible = shown;
+    if (!shown) return;
+    if (comet) own.nucleusVisible = this.meshVisible;
+    own.group.position.copy(this.relPos);
+    this.lit[0].uAlpha.value *= own.light01;
+    const toSun = _v2.copy(sunRel).sub(this.relPos).normalize();
+    own.update(settings.smallBody!(this.body.id, toSun), toSun);
+    if (renderReadiness.enabled) {
+      renderReadiness.mark(own.subject, 'first-submit');
+      if (this.apparentRadiusPx > 4 && own.light01 > .05) renderReadiness.mark(own.subject, 'first-visible');
+      if (this.apparentRadiusPx > 12 && own.light01 >= 1) renderReadiness.mark(own.subject, 'recognizable');
+    }
+  }
+
+  /** Build authored geometry on the way in, hand over from the spheroid, and release it on the way out. */
+  private updateIrregular(upcoming: string | null | undefined, sunRel: Vector3): void {
+    const shape = this.body.data.shape;
+    if (!shape || !this.irregularHost) return;
+    if (!this.irregular && (upcoming === this.body.id || this.apparentRadiusPx > 1.2))
+      this.irregular = new IrregularBody(shape, IRREGULAR_SKINS[shape], this.lit[0], this.irregularHost);
+    else if (this.irregular && upcoming !== this.body.id && this.apparentRadiusPx < .6) {
+      this.irregular.dispose();
+      this.irregular = null;
+    }
+    const own = this.irregular;
+    // A restart can land beside the body before its shape exists. Building it here would stop the picture for seconds,
+    // so show the sky until the worker delivers. The spheroid stands in only while it is too small to have a shape.
+    const near = this.apparentRadiusPx > 4;
+    if (own && !own.visible && near && own.overdue) own.finish();
+    if (own?.mesh && own.visible && !own.mesh.parent) {
+      this.group.add(own.mesh);
+      if (near) own.emerge();
+      renderReadiness.mark(`irregular:${shape}`, 'attached');
+      renderReadiness.note(`irregular:${shape}`, 'attachedRadiusPx', this.apparentRadiusPx);
+    }
+    if (renderReadiness.enabled && own?.mesh?.parent && this.meshVisible) {
+      renderReadiness.mark(`irregular:${shape}`, 'first-submit');
+      // Geometric thresholds only: a lit shape of at least 4 px radius, then fully lit at 12 px.
+      if (this.apparentRadiusPx > 4 && own.light01 > 0.05) renderReadiness.mark(`irregular:${shape}`, 'first-visible');
+      if (this.apparentRadiusPx > 12 && own.light01 >= 1) renderReadiness.mark(`irregular:${shape}`, 'recognizable');
+    }
+    if (own) this.lit[0].uAlpha.value *= own.light01;
+    this.surface!.visible = !own?.mesh?.parent && !(own && near);
+    if (own?.mesh && this.meshVisible) own.castShadows(_v2.copy(sunRel).sub(this.relPos), this.body.rotation);
+  }
+
   dispose(scene: Scene): void {
+    this.irregular?.dispose();
+    this.small?.dispose();
     scene.remove(this.group);
     if (this.atmosphere) scene.remove(this.atmosphere);
     if (this.corona) { scene.remove(this.corona); this.corona.geometry.dispose(); }
     if (this.rings) this.rings.geometry.dispose();
     for (const m of [this.surfaceMat, this.cloudsMat, this.atmosphereMat, this.ringsMat, this.coronaMat, this.beamMat]) m?.dispose();
-    if (this.beams) for (const m of this.beams.children) (m as Mesh).geometry.dispose();
+    this.beams?.traverse((m) => {
+      if (m instanceof InstancedMesh) m.dispose();
+      if (m instanceof Mesh) m.geometry.dispose();
+    });
     if (this.ground) { this.ground.geometry.dispose(); (this.ground.material as MeshStandardMaterial).dispose(); }
     this.tiles?.dispose();
     this.cylindricalTexture?.dispose();
     // model geometries/materials stay in the shared cache (procedural ships own theirs)
     if (this.ownsModel && this.model) disposeGroup(this.model);
+    this.craftLook?.dispose();
+    this.disposed = true;
+  }
+
+  /** Finish a pointed craft out of sight, compile it, and only then show it. */
+  private async attachCraft(model: Group, centre: readonly [number, number, number], url: string,
+    prepare: RenderSettings['prepareCraft']): Promise<void> {
+    const look = new CraftLook(model, url, this.body.radius);
+    // `centre` is in bounding radii, and the model's bounding radius is the body's.
+    model.position.set(...centre).multiplyScalar(-this.body.radius);
+    // One part per material is enough to compile them all; JWST has over 1,600 parts.
+    const probe = new Scene(), seen = new Set<unknown>();
+    model.traverse((o) => {
+      if (!(o instanceof Mesh) || seen.has(o.material)) return;
+      seen.add(o.material);
+      probe.add(new Mesh(o.geometry, o.material));
+    });
+    await prepare?.(probe)?.catch(() => {});
+    if (this.disposed) { look.dispose(); return; }
+    this.craftLook = look;
+    model.traverse((o) => { if (o instanceof Mesh) { o.visible = false; this.craftParts.push(o); } });
+    this.model = model;
+    this.group.add(model);
   }
 
   /** Fetch and fit the spacecraft model: centred, bounding radius = body.radius (km). */
-  private requestModel(): void {
+  private requestModel(settings: RenderSettings): void {
     const a = this.body.data.appearance;
     if (a.kind !== 'spacecraft' || this.modelRequested) return;
     this.modelRequested = true;
-    const fit = (model: Group) => {
+    const fit = (model: Group): Group => {
       const box = new Box3().setFromObject(model);
       const sphere = box.getBoundingSphere(new Sphere());
       const s = this.body.radius / Math.max(sphere.radius, 1e-9);
@@ -424,17 +739,23 @@ export class BodyView {
       wrapper.add(model);
       wrapper.scale.setScalar(s);
       wrapper.traverse((o) => { o.frustumCulled = false; });
-      this.model = wrapper;
-      this.group.add(wrapper);
+      return wrapper;
+    };
+    const show = (model: Group) => {
+      this.model = model;
+      this.group.add(model);
     };
     if (a.procedural) {
       const g = buildProceduralShip(a.procedural, a.glow);
       this.ownsModel = true;
-      fit(g);
+      show(fit(g));
       return;
     }
     loadModel(a.model).then((src) => {
-      fit(src.clone(true));
+      const model = fit(repairCraftModel(src.clone(true), a.model));
+      const centre = settings.craftAttitude && reachCraftCentre(this.body.id);
+      if (centre) return this.attachCraft(model, centre, a.model, settings.prepareCraft);
+      show(model);
       if (this.body.data.orbit?.kind === 'surface') this.addGroundPatch();
     }).catch((err) => console.warn(`Model yüklenemedi: ${a.model}`, err));
   }
@@ -474,9 +795,23 @@ export class BodyView {
     this.meshVisible = this.apparentRadiusPx > 0.35 || b.data.type === 'star' || b.data.type === 'pulsar';
     this.group.visible = this.meshVisible;
     this.group.position.copy(this.relPos);
-    this.group.quaternion.copy(b.rotation);
+    // An integrated (unsampleable) spin is presented in the pole frame; see buildBeams.
+    if (this.beamIntegrated) this.group.quaternion.setFromRotationMatrix(_m4.setFromMatrix3(b.poleBasis));
+    else this.group.quaternion.copy(b.rotation);
     if (b.data.type === 'spacecraft') {
-      if (this.apparentRadiusPx > 0.2) this.requestModel();
+      const attitude = this.meshVisible ? settings.craftAttitude?.(b) : null;
+      if (attitude) {
+        this.group.quaternion.copy(attitude);
+        // The camera holds the craft in the middle of the picture. Subtracting two positions at 170 AU misses that by
+        // a few millimetres, differently each frame, which shows as a tremor at this range.
+        _v.set(0, 0, -1).applyQuaternion(camQuat);
+        const along = this.relPos.dot(_v);
+        _v.multiplyScalar(along);
+        if (along > 0 && _v.distanceTo(this.relPos) < 4 * Number.EPSILON * b.position.length()) this.group.position.copy(_v);
+        for (const part of this.craftParts.splice(0, CRAFT_PARTS_PER_FRAME)) part.visible = true;
+        this.craftLook?.update(camQuat);
+      }
+      if (this.apparentRadiusPx > 0.2 || (settings.prepareCraft && settings.upcoming === b.id)) this.requestModel(settings);
       if (this.ground) this.ground.visible = dist < 12; // km
       return;
     }
@@ -489,7 +824,7 @@ export class BodyView {
     _v.copy(sunPos).sub(camPos);
 
     const ringsOn = !!this.rings && settings.rings;
-    if (this.rings) this.rings.visible = ringsOn;
+    if (this.rings) this.rings.visible = ringsOn && !this.ringsReplaced;
     if (this.clouds) {
       // ease the deck in/out over ~2.5 s of real time
       const now = performance.now();
@@ -528,9 +863,22 @@ export class BodyView {
         lit.uRing.value.set(0, 0, 0, 0);
       }
     }
-    if (this.surfaceMat) this.surfaceMat.uniforms.uTime.value = time;
-    if (this.cloudsMat && b.data.clouds) {
-      this.cloudsMat.uniforms.uTime.value = time;
+    this.updateIrregular(settings.upcoming, _v);
+    this.updateSmall(settings, _v);
+    if (this.surfaceMat) {
+      const u = this.surfaceMat.uniforms;
+      ambientClock(time, this.surfaceRate, u.uAmbient.value as Vector3);
+      if (u.uStormPhase) u.uStormPhase.value = cyclePhase(time, CYCLE_RATE.storm);
+      if (u.uLavaPhase) u.uLavaPhase.value = cyclePhase(time, CYCLE_RATE.lava);
+      const phase = this.surfaceMat.uniforms.uConvectionPhase;
+      if (phase) {
+        const seconds = Date.now() * 0.001;
+        setStellarConvectionPhase(stellarConvection(b.data.id)!, seconds, phase.value as Vector3);
+      }
+    }
+    this.earth?.update(b, this.cloudFade * this.cloudFade * (3 - 2 * this.cloudFade));
+    if (this.cloudsMat?.uniforms.uAmbient && b.data.clouds) {
+      ambientClock(time, AMBIENT_RATE.clouds, this.cloudsMat.uniforms.uAmbient.value as Vector3);
       // smoothstep on the fade so the deck thins gently at both ends of the transition
       const f = this.cloudFade * this.cloudFade * (3 - 2 * this.cloudFade);
       this.cloudsMat.uniforms.uOpacity.value = b.data.clouds.opacity * f;
@@ -539,7 +887,7 @@ export class BodyView {
     // Imagery tiles take over from the procedural globe as soon as the base level is loaded
     if (this.tiles && this.surface) {
       if (settings.imagery && this.meshVisible) {
-        this.tiles.update(camPos, camera, pxPerRad);
+        this.tiles.update(camPos, camera, pxPerRad, settings.tileCameras);
         this.imageryActive = this.tiles.active;
       } else {
         this.tiles.hide();
@@ -548,7 +896,7 @@ export class BodyView {
       this.tiles.group.visible = this.imageryActive;
       this.surface.visible = !this.imageryActive;
       // The procedural cloud deck reads as blobs from low orbit; thin it out over real imagery
-      if (this.cloudsMat && b.data.clouds) {
+      if (this.cloudsMat?.uniforms.uOpacity && b.data.clouds) {
         const alt = dist - b.radius;
         const k = this.imageryActive ? smooth01((alt - 600) / 1900) : 1;
         this.cloudsMat.uniforms.uOpacity.value *= k;
@@ -561,7 +909,7 @@ export class BodyView {
     }
 
     if (this.atmosphere && this.atmosphereMat) {
-      const on = settings.atmospheres && this.meshVisible && this.apparentRadiusPx > 1.5;
+      const on = settings.atmospheres && this.meshVisible && this.apparentRadiusPx > 1.5 && !this.shellHidden;
       this.atmosphere.visible = on;
       if (on) {
         this.atmosphere.position.copy(this.relPos);
@@ -579,30 +927,30 @@ export class BodyView {
         }
         const outer = u.uOuterRadius.value as number;
         const inside = dist < outer * 1.02;
-        // Inside the shell: render the back faces without depth test so the sky is visible
-        if (inside) {
-          this.atmosphereMat.side = BackSide;
-          this.atmosphereMat.depthTest = false;
-        } else {
-          this.atmosphereMat.side = FrontSide;
-          this.atmosphereMat.depthTest = true;
-        }
+        // Inside the shell: render the back faces so the sky is visible; the shader supplies their depth
+        this.atmosphereMat.side = inside ? BackSide : FrontSide;
+        u.uInside.value = inside ? 1 : 0;
       }
     }
 
     // Pulsar: brightness pulse when a beam sweeps across the line of sight
     let pulse = 0;
     if (this.beams && this.magAxis && this.beamMat && b.data.appearance.kind === 'pulsar') {
-      _n.copy(this.magAxis).applyQuaternion(b.rotation);
-      const cosA = Math.abs(_n.dot(_v2.copy(this.relPos).normalize()));
+      // Line-of-sight pulse, averaged over the beam copies: one instantaneous sample, or the
+      // average over a full turn when the spin is rotation-averaged.
+      _v2.copy(this.relPos).normalize();
       const half = Math.max(1, b.data.appearance.beamHalfAngle) * DEG;
-      const ang = Math.acos(Math.min(1, cosA));
-      pulse = Math.exp(-(ang * ang) / (half * half * 0.5));
+      for (const axis of this.beamAxes) {
+        const cosA = Math.abs(_n.copy(axis).applyQuaternion(this.group.quaternion).dot(_v2));
+        const ang = Math.acos(Math.min(1, cosA));
+        pulse += Math.exp(-(ang * ang) / (half * half * 0.5));
+      }
+      pulse /= this.beamAxes.length;
       // beams are a close-range effect; fade them out as the star shrinks to a point
       const k = Math.min(1, Math.max(0, (this.apparentRadiusPx * 40 - 0.5) / 6));
       this.beams.visible = k > 0.01 && settings.atmospheres;
-      this.beamMat.uniforms.uTime.value = time;
-      this.beamMat.uniforms.uIntensity.value = k;
+      this.beamMat.uniforms.uStreakPhase.value = cyclePhase(time, CYCLE_RATE.beam);
+      this.beamMat.uniforms.uIntensity.value = k * (this.beamIntegrated ? BEAM_EXPOSURE_GAIN / BEAM_EXPOSURE_COPIES : 1);
     }
 
     if (this.corona && this.coronaMat) {
@@ -620,7 +968,7 @@ export class BodyView {
       this.corona.quaternion.copy(camQuat);
       this.corona.scale.setScalar(size);
       this.corona.visible = t < 0.999;
-      this.coronaMat.uniforms.uTime.value = time;
+      ambientClock(time, AMBIENT_RATE.corona, this.coronaMat.uniforms.uAmbient.value as Vector3);
       this.coronaMat.uniforms.uCoreRadius.value = Math.min(0.5, (b.radius / size) * 0.98);
       // Near the star the disc dominates; far away the glow reads as a bright star
       const far = Math.min(1, Math.max(0, (dist / b.radius - 20) / 400));
@@ -642,7 +990,7 @@ export class BodyRenderer {
   imageryCredit: string | null = null;
 
   constructor(private readonly scene: Scene, private readonly maxAnisotropy = 1,
-    private readonly reachVisuals?: ReachVisualAssets) {
+    private readonly reachVisuals?: ReachVisualAssets, private readonly irregularHost?: IrregularHost) {
     this.sunLight.target.position.set(0, 0, 0);
     scene.add(this.sunLight, this.sunLight.target, this.fillLight);
   }
@@ -654,7 +1002,7 @@ export class BodyRenderer {
     this.byId.clear();
     const star = system.star;
     for (const b of system.bodies) {
-      const v = new BodyView(b, this.sphereGeo, star.radius, this.maxAnisotropy, this.reachVisuals);
+      const v = new BodyView(b, this.sphereGeo, star.radius, this.maxAnisotropy, this.reachVisuals, this.irregularHost);
       v.addTo(this.scene);
       this.views.push(v);
       this.byId.set(b.id, v);
@@ -662,10 +1010,20 @@ export class BodyRenderer {
     for (const v of this.views) v.computeOccluders();
   }
 
+  /** Start the shape worker for an upcoming irregular body before its first frame (cold restore). */
+  /** Settles true when body `id`'s requested authored shape can be drawn, false if disposed first; null when none is requested. */
+  irregularReady(id: string | null | undefined): Promise<boolean> | null {
+    return id ? this.byId.get(id)?.irregularReady ?? null : null;
+  }
+
+  requestIrregular(id: string | null | undefined): void {
+    if (id) this.byId.get(id)?.requestIrregular();
+  }
+
   /** Add a view for a body created at runtime (mission vehicles). */
   addBody(b: CelestialBody, system: StarSystem): BodyView {
     this.removeBody(b.id);
-    const v = new BodyView(b, this.sphereGeo, system.star.radius, this.maxAnisotropy, this.reachVisuals);
+    const v = new BodyView(b, this.sphereGeo, system.star.radius, this.maxAnisotropy, this.reachVisuals, this.irregularHost);
     v.addTo(this.scene);
     v.computeOccluders();
     this.views.push(v);
@@ -697,7 +1055,7 @@ export class BodyRenderer {
       v.update(camPos, camQuat, camera, viewportH, fovRad, sunPos, sunRadius, sunColor, time, settings);
       if (v.imageryActive && v.tiles && v.apparentRadiusPx > best) {
         best = v.apparentRadiusPx;
-        credit = v.tiles.imagery.credit;
+        credit = v.tiles.credit;
       }
     }
     this.imageryCredit = credit;

@@ -104,11 +104,11 @@ export class OrbitLines {
    */
   update(
     camPos: Vector3, visible: boolean, showMoons: boolean, pxPerRad: number,
-    apparent: (id: string) => number, selectedId: string | null,
+    apparent: (id: string) => number, selectedId: string | null, retainInside = false, strength = 1,
   ): void {
     for (const l of this.lines) {
       const b = l.body;
-      if (!visible || !b.resolved || !b.parent) {
+      if (!visible || strength <= 0 || !b.resolved || !b.parent) {
         l.line.visible = false;
         continue;
       }
@@ -138,7 +138,10 @@ export class OrbitLines {
         continue;
       }
       // Camera inside (or near) this orbit: it would sweep across the whole sky → fade it out
-      const insideFade = selectedId === b.id ? 1 : Math.min(1, Math.max(0, (dParent / b.resolved.a - 0.9) / 0.6));
+      const distanceFade = selectedId === b.id ? 1 : Math.min(1, Math.max(0, (dParent / b.resolved.a - 0.9) / 0.6));
+      // Reach may observe an authored star from inside its planets' orbits. Keep
+      // their existing geometry softly visible instead of dropping the lines.
+      const insideFade = retainInside ? 0.18 + 0.82 * distanceFade : distanceFade;
       if (insideFade <= 0) {
         l.line.visible = false;
         continue;
@@ -146,7 +149,7 @@ export class OrbitLines {
       l.line.visible = true;
       // fade in gradually
       const fade = Math.min(1, (orbitPx - 4) / 30) * nearFade * insideFade * Math.min(1, Math.max(0, (600 - bodyPx) / 300));
-      l.material.uniforms.uOpacity.value = (selectedId === b.id ? 0.95 : 0.55) * fade;
+      l.material.uniforms.uOpacity.value = (selectedId === b.id ? 0.95 : 0.55) * fade * strength;
       l.update(camPos);
     }
   }

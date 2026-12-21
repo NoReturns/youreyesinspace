@@ -1,0 +1,31 @@
+# Line endings are part of the release: shaders are bundled as text, and the built web files are compared byte for byte
+# with the published package. The files below were released with Windows line endings.
+* text=auto eol=lf
+LICENSE text eol=crlf
+index.html text eol=crlf
+src/reach/ReachAudit02Order.json text eol=crlf
+src/render/earth/atmosphere.frag text eol=crlf
+src/render/earth/clouds.frag text eol=crlf
+src/render/shaders/atmosphere.frag text eol=crlf
+src/render/shaders/atmosphere.vert text eol=crlf
+src/render/shaders/beam.vert text eol=crlf
+src/render/shaders/belt.frag text eol=crlf
+src/render/shaders/billboard.vert text eol=crlf
+src/render/shaders/galaxy.frag text eol=crlf
+src/render/shaders/galaxy.vert text eol=crlf
+src/render/shaders/galaxycloud.vert text eol=crlf
+src/render/shaders/landmark.frag text eol=crlf
+src/render/shaders/lighting.glsl text eol=crlf
+src/render/shaders/nebulacloud.vert text eol=crlf
+src/render/shaders/orbit.frag text eol=crlf
+src/render/shaders/orbit.vert text eol=crlf
+src/render/shaders/points.frag text eol=crlf
+src/render/shaders/points.vert text eol=crlf
+src/render/shaders/rings.frag text eol=crlf
+src/render/shaders/rings.vert text eol=crlf
+src/render/shaders/stars.vert text eol=crlf
+src/render/shaders/surface.vert text eol=crlf
+src/render/shaders/terrestrial.frag text eol=crlf
+src/render/shaders/tile.frag text eol=crlf
+src/render/shaders/tile.vert text eol=crlf
+src/style.css text eol=crlf

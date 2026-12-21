@@ -9,7 +9,12 @@ uniform float uOuterRadius;
 uniform vec3 uColor;
 uniform vec3 uSunsetColor;
 uniform float uDensity;
+uniform float uFalloff;        // how quickly the air thins with height; 3.5 unless the body states its own
+uniform float uForward;        // extra brightness when the Sun is behind the air
+uniform vec3 uDetachedColor;   // a separate thin haze layer outside the main air, black when there is none
+uniform vec2 uDetached;        // its altitude and half thickness, as fractions of the shell
 uniform vec4 uOccluders[4];
+uniform float uInside;  // 1 while the far side of the shell is drawn from within it
 uniform float uAlpha;   // brightness (tours fade comparison bodies in/out)
 
 varying vec3 vWorldPos;
@@ -42,6 +47,15 @@ void main() {
   float path = tExit - tEntry;
   if (path <= 0.0) discard;
 
+  #if defined( USE_LOGARITHMIC_DEPTH_BUFFER )
+  // The far side of the shell lies behind the planet, so its own depth cannot be tested. Use the middle of
+  // the air column: in front of the ground it veils, but behind a spacecraft beside the camera.
+  if (uInside > 0.5) {
+    float viewDepth = (tEntry + path * 0.5) * (vFragDepth - 1.0) / length(vWorldPos);
+    gl_FragDepth = log2(1.0 + viewDepth) * logDepthBufFC * 0.5;
+  }
+  #endif
+
   vec3 L = normalize(uSunPos - uBodyPos);
   float H = uOuterRadius - uBodyRadius;
   const int STEPS = 8;
@@ -52,7 +66,7 @@ void main() {
     vec3 s = ro + rd * t;
     vec3 up = normalize(s - uBodyPos);
     float alt = (length(s - uBodyPos) - uBodyRadius) / H;
-    float dens = exp(-alt * 3.5) * (1.0 - smoothstep(0.85, 1.0, alt));
+    float dens = exp(-alt * uFalloff) * (1.0 - smoothstep(0.85, 1.0, alt));
     float mu = dot(up, L);
     float light = smoothstep(-0.22, 0.25, mu);
     float shadow = 1.0;
@@ -62,13 +76,20 @@ void main() {
     }
     float sunset = smoothstep(0.3, -0.05, mu) * smoothstep(-0.3, 0.0, mu);
     // forward scattering brightens the limb toward the sun
-    float forward = pow(max(dot(rd, L), 0.0), 8.0) * 0.6;
+    float forward = pow(max(dot(rd, L), 0.0), 8.0) * uForward;
     vec3 c = mix(uColor, uSunsetColor, sunset * 0.7) * (1.0 + forward);
     col += c * dens * light * shadow;
   }
   // Optical depth scales with the path length through the shell relative to its thickness:
   // ~1 at the disc centre (thin haze), ~2*sqrt(2R/H) at the limb (bright rim).
   col *= (path / H) / float(STEPS) * uDensity * 0.16 * uSunColor;
+
+  // A layer this thin would fall between the samples, so it is placed at the ray's lowest point instead.
+  if (uDetached.y > 0.0 && !hitPlanet) {
+    vec3 low = ro + rd * max(dot(uBodyPos - ro, rd), 0.0) - uBodyPos;
+    float off = ((length(low) - uBodyRadius) / H - uDetached.x) / uDetached.y;
+    col += uDetachedColor * exp(-off * off) * smoothstep(-0.22, 0.25, dot(normalize(low), L)) * uSunColor;
+  }
 
   // soften extreme values
   col = col / (1.0 + col * 0.6);

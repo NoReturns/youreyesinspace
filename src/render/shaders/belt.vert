@@ -1,8 +1,8 @@
 #include <common>
 #include <logdepthbuf_pars_vertex>
 attribute vec4 elems0; // a (km), e, i (rad), node (rad)
-attribute vec4 elems1; // argPeri (rad), M0 (rad), n (rad/s), brightness
-uniform float uTime;   // seconds since J2000
+attribute vec4 elems1; // argPeri (rad), M0 at the belt epoch (rad), n (rad/s), brightness
+uniform float uTime;   // seconds since the belt epoch (Belts / AnimationClock.beltEpoch)
 uniform vec3 uSunPos;  // camera-relative
 uniform float uPixelRatio;
 uniform mat3 uBasis;   // orbit reference plane → scene (identity = ecliptic)

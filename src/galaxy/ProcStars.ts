@@ -46,7 +46,8 @@ export class ProcTier {
   readonly absMags: Float32Array;
   readonly colors: Float32Array;
   readonly ids: string[] = [];
-  readonly indexOf = new Map<string, number>();
+  private readonly index = new Map<string, number>();
+  private indexVersion = -1;
   readonly origin = new Vector3();
   count = 0;
   version = 0;
@@ -61,7 +62,33 @@ export class ProcTier {
     this.absMags = new Float32Array(this.capacity);
     this.colors = new Float32Array(this.capacity * 3);
   }
+
+  /** Buffer index of each generated id, built on first use after a regeneration. */
+  get indexOf(): ReadonlyMap<string, number> {
+    if (this.indexVersion !== this.version) {
+      this.index.clear();
+      for (let i = 0; i < this.count; i++) this.index.set(this.ids[i], i);
+      this.indexVersion = this.version;
+    }
+    return this.index;
+  }
 }
+
+/** One generated cell: absolute scene positions (float64) and the per-star outputs, in draw order. */
+interface ProcCell {
+  count: number;
+  scene: Float64Array;
+  absMags: Float32Array;
+  colors: Float32Array;
+  ids: string[];
+}
+
+/**
+ * Cells kept beyond the current block, per tier. Crossing one cell face reuses 100 of 125 cells.
+ * The bound keeps the previous face slab plus some diagonal movement (about 4 MB for the densest
+ * 40 pc tier); generation remains deterministic, so the cache never changes output.
+ */
+const CELL_CACHE_EXTRA = 50;
 
 const _local = new Vector3();
 const _scene = new Vector3();
@@ -75,6 +102,7 @@ const _tmp = new Vector3();
  */
 export class ProcStars {
   readonly tiers: ProcTier[] = TIERS.map((t) => new ProcTier(t));
+  private readonly cells: Map<string, ProcCell>[] = TIERS.map(() => new Map());
   /** galaxy the tiers were last generated for */
   galaxy: number | null = null;
   private readonly infoCache = new Map<string, StarInfo>();
@@ -86,8 +114,9 @@ export class ProcStars {
     const changed: ProcTier[] = [];
     if (galaxy === null) {
       for (const t of this.tiers) {
-        if (t.count !== 0 || t.galaxy !== -1) { t.count = 0; t.ids.length = 0; t.indexOf.clear(); t.galaxy = -1; t.cell = [NaN, NaN, NaN]; t.version++; changed.push(t); }
+        if (t.count !== 0 || t.galaxy !== -1) { t.count = 0; t.ids.length = 0; t.galaxy = -1; t.cell = [NaN, NaN, NaN]; t.version++; changed.push(t); }
       }
+      for (const cells of this.cells) cells.clear();
       this.galaxy = null;
       return changed;
     }
@@ -110,37 +139,62 @@ export class ProcStars {
     t.galaxy = g;
     t.count = 0;
     t.ids.length = 0;
-    t.indexOf.clear();
     // buffer origin: centre of the camera cell, scene frame
     _tmp.set((ci + 0.5) * s, (cj + 0.5) * s, (ck + 0.5) * s);
     model.toScene(_tmp, t.origin);
     const r = t.spec.reach;
     const tierIdx = this.tiers.indexOf(t);
-    const sample: StarSample = { local: new Vector3(), massSolar: 1, luminosity: 1, temperature: 5772, lumClass: 5 };
+    const cells = this.cells[tierIdx];
+    const ox = t.origin.x, oy = t.origin.y, oz = t.origin.z;
     for (let i = ci - r; i <= ci + r; i++) {
       for (let j = cj - r; j <= cj + r; j++) {
         for (let k = ck - r; k <= ck + r; k++) {
-          const n = this.cellCount(t.spec, model, g, i, j, k);
-          if (n === 0) continue;
-          const rng = this.cellRng(t.spec, g, i, j, k);
-          for (let q = 0; q < n; q++) {
-            this.sampleStar(rng, t.spec, model, g, i, j, k, sample);
-            if (sample.luminosity <= 0) continue;
-            if (t.count >= t.capacity) break;
-            model.toScene(sample.local, _scene).sub(t.origin);
+          const key = `${g}:${i}:${j}:${k}`;
+          let cell = cells.get(key);
+          if (cell) cells.delete(key);
+          else cell = this.generateCell(t.spec, model, g, tierIdx, i, j, k);
+          cells.set(key, cell);
+          // Identical arithmetic to direct generation: float64 scene position minus origin, then float32.
+          for (let q = 0; q < cell.count && t.count < t.capacity; q++) {
             const idx = t.count++;
-            t.positions[idx * 3] = _scene.x; t.positions[idx * 3 + 1] = _scene.y; t.positions[idx * 3 + 2] = _scene.z;
-            t.absMags[idx] = absMagOf(sample.luminosity, sample.temperature);
-            const [cr, cg, cb] = temperatureToRgb(sample.temperature);
-            t.colors[idx * 3] = cr; t.colors[idx * 3 + 1] = cg; t.colors[idx * 3 + 2] = cb;
-            const id = `p${g}:${tierIdx}:${i}:${j}:${k}:${q}`;
-            t.ids.push(id);
-            t.indexOf.set(id, idx);
+            t.positions[idx * 3] = cell.scene[q * 3] - ox;
+            t.positions[idx * 3 + 1] = cell.scene[q * 3 + 1] - oy;
+            t.positions[idx * 3 + 2] = cell.scene[q * 3 + 2] - oz;
+            t.absMags[idx] = cell.absMags[q];
+            t.colors[idx * 3] = cell.colors[q * 3]; t.colors[idx * 3 + 1] = cell.colors[q * 3 + 1]; t.colors[idx * 3 + 2] = cell.colors[q * 3 + 2];
+            t.ids.push(cell.ids[q]);
           }
         }
       }
     }
+    // Least recently used cells go first; the current block was just re-inserted.
+    const limit = Math.pow(r * 2 + 1, 3) + CELL_CACHE_EXTRA;
+    for (const key of cells.keys()) {
+      if (cells.size <= limit) break;
+      cells.delete(key);
+    }
     t.version++;
+  }
+
+  private generateCell(spec: TierSpec, model: GalaxyModel, g: number, tierIdx: number, i: number, j: number, k: number): ProcCell {
+    const n = this.cellCount(spec, model, g, i, j, k);
+    const cell: ProcCell = { count: 0, scene: new Float64Array(n * 3), absMags: new Float32Array(n),
+      colors: new Float32Array(n * 3), ids: [] };
+    if (n === 0) return cell;
+    const rng = this.cellRng(spec, g, i, j, k);
+    const sample: StarSample = { local: new Vector3(), massSolar: 1, luminosity: 1, temperature: 5772, lumClass: 5 };
+    for (let q = 0; q < n; q++) {
+      this.sampleStar(rng, spec, model, g, i, j, k, sample);
+      if (sample.luminosity <= 0) continue;
+      model.toScene(sample.local, _scene);
+      const idx = cell.count++;
+      cell.scene[idx * 3] = _scene.x; cell.scene[idx * 3 + 1] = _scene.y; cell.scene[idx * 3 + 2] = _scene.z;
+      cell.absMags[idx] = absMagOf(sample.luminosity, sample.temperature);
+      const [cr, cg, cb] = temperatureToRgb(sample.temperature);
+      cell.colors[idx * 3] = cr; cell.colors[idx * 3 + 1] = cg; cell.colors[idx * 3 + 2] = cb;
+      cell.ids.push(`p${g}:${tierIdx}:${i}:${j}:${k}:${q}`);
+    }
+    return cell;
   }
 
   private cellRng(spec: TierSpec, g: number, i: number, j: number, k: number): Rng {

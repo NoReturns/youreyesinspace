@@ -4,6 +4,7 @@
 // the switch from the procedural globe is seamless.
 uniform sampler2D uDay;
 uniform vec3 uDayMap;        // xy = uv offset, z = uv scale into the (ancestor) day tile
+uniform vec4 uDayLayout;     // full map: x = apply, yzw = centre longitude, bad left edge, seam balance (turns)
 uniform sampler2D uNight;
 uniform vec3 uNightMap;
 uniform float uHasNight;
@@ -16,11 +17,42 @@ varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec2 vUv;
 
+// Full map with a declared layout (data/imagery.ts). Each side of the wrap join is sampled without crossing it
+// and without its defective edge columns, at every mip level. The few texels either side stretch to cover them.
+vec3 layoutAlbedo(vec2 uv) {
+  vec2 dx = dFdx(uv), dy = dFdy(uv);             // before fract(), which is discontinuous at the join
+  float u = fract(uv.x - uDayLayout.y);
+  float texel = 1.0 / float(textureSize(uDay, 0).x);
+  float block = clamp(2.0 * max(abs(dx.x), abs(dy.x)), texel, 0.005);   // widest texel the filter can read here
+  float first = (ceil(uDayLayout.z / texel) + 0.5) * texel + 1.5 * (block - texel);
+  float last = 0.5 * block;
+  float band = 8.0 * max(first, last);
+  float s = u < band ? first + u * (1.0 - first / band)
+    : u > 1.0 - band ? 1.0 - last - (1.0 - u) * (1.0 - last / band) : u;
+  vec3 c = textureGrad(uDay, vec2(s, uv.y), dx, dy).rgb;
+  if (uDayLayout.w > 0.0) {
+    // Even out the tone step: move each side half way to the other at the join, fading to nothing.
+    float side = u < 0.5 ? u : u - 1.0;
+    float k = 1.0 - smoothstep(0.0, uDayLayout.w, abs(side));
+    if (k > 0.0) {
+      float lod = log2(0.004 / texel);
+      vec3 tone = vec3(0.0);
+      for (int i = -2; i <= 2; i++) {
+        float v = uv.y + 0.008 * float(i);
+        tone += textureLod(uDay, vec2(0.994, v), lod).rgb - textureLod(uDay, vec2(0.007, v), lod).rgb;
+      }
+      c = max(c + tone / 10.0 * k * (side < 0.0 ? -1.0 : 1.0), 0.0);
+    }
+  }
+  return c;
+}
+
 void main() {
   #include <logdepthbuf_fragment>
 
   vec2 uvDay = uDayMap.xy + vUv * uDayMap.z;
-  vec3 albedo = texture2D(uDay, uvDay).rgb;   // sRGB texture → sampled linear by the GPU
+  // sRGB texture → sampled linear by the GPU
+  vec3 albedo = uDayLayout.x > 0.0 ? layoutAlbedo(uvDay) : texture2D(uDay, uvDay).rgb;
 
   // Mild contrast/saturation compensation for the ACES tone mapper (as the procedural globe)
   {
