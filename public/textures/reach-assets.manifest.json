@@ -257,7 +257,7 @@
       "assetId": "mercury-day-basic",
       "destinationBodyId": "mercury",
       "sourceAttribution": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington / MESSENGER PIA15063",
-      "licenseUsageTerms": "NASA media usage guidelines and MESSENGER image use policy: credit required; no endorsement. Brightness raised 4 times. The burnt-out strip at the south pole and small areas without data at the north pole are a plain tone. Prepared by scripts/prepare-reach-body-maps.py.",
+      "licenseUsageTerms": "NASA media usage guidelines and MESSENGER image use policy: non-commercial educational and public information purposes only; credit required; no endorsement. Brightness raised 4 times. The burnt-out strip at the south pole and small areas without data at the north pole are a plain tone. Prepared by scripts/prepare-reach-body-maps.py.",
       "sourceUrl": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia15/pia15063/PIA15063.jpg",
       "downloadPath": "textures/reach-mercury-messenger.jpg",
       "localRelativePath": "textures/reach-mercury-messenger.jpg",
