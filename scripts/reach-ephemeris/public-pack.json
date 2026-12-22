@@ -1,6 +1,6 @@
 {
-  "note": "The only ephemeris pack that a release build accepts. Redistribution: owner accepted it provisionally on 2026-12-21; do not publish before NAIF's answer or a rebuild.",
-  "clearance": "unresolved",
+  "note": "The only ephemeris pack that a release build accepts. Redistribution: cleared in writing by NAIF on 2026-12-22 for the described use; keep PROVENANCE.txt and the credits. Record: Screensaver development/v18-licensing/REACH-LICENSING-SPICE-01-CLOSEOUT.md.",
+  "clearance": "cleared",
   "files": {
     "positions.bin": "6ee0ad65fcf49edd5f45f0751d62983bf7c45f9f18e3c03b324c78945fe7b108",
     "index.json": "2f95b882529865a024268623fea123e32c3033c950f1bcd66a296c3da9d3ce06",

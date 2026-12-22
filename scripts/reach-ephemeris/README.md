@@ -41,10 +41,10 @@ and pilot parameter. The browser has no runtime Python or network dependency.
 The Reach named as producer in every track label and in `PROVENANCE.txt`, as the
 [NAIF rules](https://naif.jpl.nasa.gov/naif/rules.html) ask of a modified kernel. `public-pack.json` records its hashes.
 A release build accepts that pack and no other, with `REACH_PACKAGE=1`, `REACH_PUBLIC_EPHEMERIS=1`,
-`VITE_REACH_LOCAL_171=1` and `REACH_KERNEL_INPUT`. Its `clearance` field stays `unresolved`, and the package must not be
-published, until NAIF confirms or the pack is rebuilt from other sources.
+`VITE_REACH_LOCAL_171=1` and `REACH_KERNEL_INPUT`. NAIF cleared this use in writing on December 22, 2026, with no
+restrictions or additional conditions, so its `clearance` field is `cleared`. Keep `PROVENANCE.txt` and the credits with it.
 
 Keep raw SPKs, downloaded responses, generated index and coefficients,
 and the isolated web output outside source and public assets. See
-[NOTICE.md](../../NOTICE.md) for attribution. Public redistribution of the
-combined transformed pack remains blocked pending source-specific rights review.
+[NOTICE.md](../../NOTICE.md) for attribution. Only the public pack above is
+cleared for redistribution, in the form that `public-pack.json` records.
